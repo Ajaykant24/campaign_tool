@@ -1,0 +1,119 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Send, Info } from "lucide-react";
+import api from "../utils/api";
+
+export default function ClipperSubmit() {
+  const [campaigns, setCampaigns] = useState([]);
+  const [form, setForm] = useState({ campaign_id: "", video_url: "", title: "", views: "" });
+  const [loading, setLoading] = useState(false);
+  const [success, setSuccess] = useState("");
+  const [error, setError] = useState("");
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    api.get("/campaigns").then((res) => {
+      const active = res.data.filter((c) => c.status === "active");
+      setCampaigns(active);
+      if (active.length === 1) setForm((f) => ({ ...f, campaign_id: active[0].id }));
+    });
+  }, []);
+
+  const selectedCampaign = campaigns.find((c) => c.id === parseInt(form.campaign_id));
+  const estimatedEarnings = selectedCampaign && form.views
+    ? ((parseFloat(selectedCampaign.cpm) * parseInt(form.views)) / 1000).toFixed(2)
+    : null;
+
+  const handleSubmit = async () => {
+    setError("");
+    if (!form.campaign_id || !form.video_url || !form.views)
+      return setError("Campaign, video URL and views are required");
+
+    setLoading(true);
+    try {
+      await api.post("/submissions", {
+        campaign_id: parseInt(form.campaign_id),
+        video_url: form.video_url,
+        title: form.title,
+        views: parseInt(form.views),
+      });
+      setSuccess("Video submitted! Waiting for admin review.");
+      setTimeout(() => navigate("/dashboard"), 2000);
+    } catch (err) {
+      setError(err.response?.data?.error || "Submission failed");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="max-w-lg">
+      <div className="mb-6">
+        <h1 className="text-xl font-bold text-white font-mono">SUBMIT VIDEO</h1>
+        <p className="text-sm text-[#555]">Submit your clip for review and earnings</p>
+      </div>
+
+      {success && (
+        <div className="mb-4 p-3 rounded-xl bg-green-900/20 border border-green-800/30 text-green-400 text-sm">{success}</div>
+      )}
+      {error && (
+        <div className="mb-4 p-3 rounded-xl bg-red-900/20 border border-red-800/30 text-red-400 text-sm">{error}</div>
+      )}
+
+      <div className="card space-y-4">
+        <div>
+          <label className="text-xs text-[#777] mb-1 block">Campaign *</label>
+          {campaigns.length === 0 ? (
+            <div className="flex items-center gap-2 p-3 rounded-xl bg-[#0A0A0A] border border-[#1E1E1E] text-sm text-[#555]">
+              <Info size={14} /> No active campaigns available
+            </div>
+          ) : (
+            <select value={form.campaign_id} onChange={(e) => setForm({ ...form, campaign_id: e.target.value })}>
+              <option value="">Select campaign...</option>
+              {campaigns.map((c) => (
+                <option key={c.id} value={c.id}>{c.name} — ₹{c.cpm} CPM</option>
+              ))}
+            </select>
+          )}
+        </div>
+
+        {selectedCampaign && (
+          <div className="flex items-start gap-2 p-3 rounded-xl bg-[#FF6B00]/5 border border-[#FF6B00]/20">
+            <Info size={14} className="text-[#FF6B00] mt-0.5 flex-shrink-0" />
+            <div>
+              <div className="text-xs text-[#FF6B00] font-medium">{selectedCampaign.name}</div>
+              <div className="text-xs text-[#777] mt-0.5">{selectedCampaign.description || "No description"}</div>
+            </div>
+          </div>
+        )}
+
+        <div>
+          <label className="text-xs text-[#777] mb-1 block">Video Title</label>
+          <input placeholder="Give your video a title..." value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+        </div>
+
+        <div>
+          <label className="text-xs text-[#777] mb-1 block">Video URL * (Instagram, YouTube, TikTok, Drive...)</label>
+          <input placeholder="https://instagram.com/reel/..." value={form.video_url} onChange={(e) => setForm({ ...form, video_url: e.target.value })} />
+        </div>
+
+        <div>
+          <label className="text-xs text-[#777] mb-1 block">Current View Count *</label>
+          <input type="number" placeholder="e.g. 25000" value={form.views} onChange={(e) => setForm({ ...form, views: e.target.value })} />
+        </div>
+
+        {estimatedEarnings && (
+          <div className="p-3 rounded-xl bg-[#FF6B00]/5 border border-[#FF6B00]/20 flex items-center justify-between">
+            <span className="text-xs text-[#777]">Estimated Earnings</span>
+            <span className="text-lg font-bold text-[#FF6B00] font-mono">₹{estimatedEarnings}</span>
+          </div>
+        )}
+
+        <button onClick={handleSubmit} disabled={loading || campaigns.length === 0} className="btn-primary w-full flex items-center justify-center gap-2">
+          <Send size={15} />
+          {loading ? "Submitting..." : "Submit Video"}
+        </button>
+      </div>
+    </div>
+  );
+}

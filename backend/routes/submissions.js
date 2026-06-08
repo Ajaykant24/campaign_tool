@@ -1,0 +1,202 @@
+const express = require("express");
+const router = express.Router();
+const { db } = require("../db");
+const { authMiddleware, adminOnly } = require("../middleware/auth");
+const { fetchViews } = require("../services/viewFetcher");
+const { trackSubmission } = require("../services/viewTracker");
+
+// Admin stats
+router.get("/admin/stats", authMiddleware, adminOnly, async (req, res) => {
+  const viewsRes = await db.execute("SELECT SUM(views) as total FROM submissions WHERE status='approved'");
+  const earningsRes = await db.execute(`
+    SELECT SUM(CASE WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END) as total
+    FROM submissions s JOIN campaigns c ON s.campaign_id = c.id
+    WHERE s.status='approved'`);
+  const statusRes = await db.execute("SELECT status, COUNT(*) as count FROM submissions GROUP BY status");
+  const topRes = await db.execute(`
+    SELECT u.name, u.email, SUM(s.views) as total_views,
+      SUM(CASE WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END) as total_earned,
+      COUNT(s.id) as submission_count
+    FROM submissions s
+    JOIN users u ON s.clipper_id = u.id
+    JOIN campaigns c ON s.campaign_id = c.id
+    WHERE s.status = 'approved'
+    GROUP BY s.clipper_id
+    ORDER BY total_views DESC
+    LIMIT 10`);
+  res.json({
+    totalViews: Number(viewsRes.rows[0]?.total || 0),
+    totalEarnings: Math.round(Number(earningsRes.rows[0]?.total || 0) * 100) / 100,
+    statusCounts: statusRes.rows,
+    topClippers: topRes.rows,
+  });
+});
+
+// Check video URL - returns platform, views, canAutoFetch
+router.post("/check-url", authMiddleware, async (req, res) => {
+  const { video_url } = req.body;
+  if (!video_url) return res.status(400).json({ error: "URL required" });
+  try {
+    const result = await fetchViews(video_url);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: "Could not check URL" });
+  }
+});
+
+// List submissions
+router.get("/", authMiddleware, async (req, res) => {
+  const { status, campaign_id, sort } = req.query;
+  let sql = `
+    SELECT s.id, s.video_url, s.title, s.views, s.status, s.admin_note, s.submitted_at, s.reviewed_at,
+      s.last_view_update, s.clipper_id, s.campaign_id,
+      u.name as clipper_name, u.email as clipper_email,
+      c.name as campaign_name, c.cpm, c.flat_rate, c.payment_type, c.min_views, c.status as campaign_status,
+      ROUND(CASE WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END, 2) as earnings
+    FROM submissions s
+    JOIN users u ON s.clipper_id = u.id
+    JOIN campaigns c ON s.campaign_id = c.id
+    WHERE 1=1`;
+  const args = [];
+  if (req.user.role !== "admin") { sql += " AND s.clipper_id = ?"; args.push(req.user.id); }
+  if (status) { sql += " AND s.status = ?"; args.push(status); }
+  if (campaign_id) { sql += " AND s.campaign_id = ?"; args.push(campaign_id); }
+  if (sort === "views_desc") sql += " ORDER BY s.views DESC";
+  else if (sort === "earnings_desc") sql += " ORDER BY earnings DESC";
+  else sql += " ORDER BY s.submitted_at DESC";
+  const result = await db.execute({ sql, args });
+  res.json(result.rows);
+});
+
+// Get single submission
+router.get("/:id", authMiddleware, async (req, res) => {
+  const result = await db.execute({
+    sql: `SELECT s.*, u.name as clipper_name, u.email as clipper_email,
+      c.name as campaign_name, c.cpm, c.flat_rate, c.payment_type, c.min_views,
+      ROUND(CASE WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END, 2) as earnings
+      FROM submissions s JOIN users u ON s.clipper_id = u.id JOIN campaigns c ON s.campaign_id = c.id
+      WHERE s.id = ?`,
+    args: [req.params.id]
+  });
+  if (!result.rows.length) return res.status(404).json({ error: "Not found" });
+  const sub = result.rows[0];
+  if (req.user.role !== "admin" && Number(sub.clipper_id) !== req.user.id)
+    return res.status(403).json({ error: "Forbidden" });
+  res.json(sub);
+});
+
+// Submit a clip
+router.post("/", authMiddleware, async (req, res) => {
+  const { campaign_id, video_url, title } = req.body;
+  if (!campaign_id || !video_url)
+    return res.status(400).json({ error: "Campaign and video URL are required" });
+
+  const cleanUrl = video_url.trim();
+
+  // Check campaign exists and is active
+  const campRes = await db.execute({
+    sql: "SELECT * FROM campaigns WHERE id = ? AND status = 'active'",
+    args: [campaign_id]
+  });
+  if (!campRes.rows.length)
+    return res.status(404).json({ error: "Campaign not found or inactive" });
+
+  // Duplicate check — same URL already submitted for this campaign
+  const dupCheck = await db.execute({
+    sql: "SELECT id FROM submissions WHERE campaign_id = ? AND video_url = ?",
+    args: [campaign_id, cleanUrl]
+  });
+  if (dupCheck.rows.length)
+    return res.status(400).json({ error: "This video has already been submitted for this campaign" });
+
+  // Block same clipper submitting same URL to any campaign
+  const dupGlobal = await db.execute({
+    sql: "SELECT id FROM submissions WHERE clipper_id = ? AND video_url = ?",
+    args: [req.user.id, cleanUrl]
+  });
+  if (dupGlobal.rows.length)
+    return res.status(400).json({ error: "You have already submitted this video in another campaign" });
+
+  // Save immediately with 0 views — tracker will update in background
+  const result = await db.execute({
+    sql: "INSERT INTO submissions (clipper_id, campaign_id, video_url, title, views, status) VALUES (?, ?, ?, ?, 0, 'pending')",
+    args: [req.user.id, campaign_id, cleanUrl, title || ""]
+  });
+
+  const newId = Number(result.lastInsertRowid);
+
+  // Fire-and-forget background view fetch (does NOT block the response)
+  trackSubmission(newId).catch(() => {});
+
+  res.json({ id: newId, message: "Clip submitted! Views will be tracked automatically." });
+});
+
+// Admin: update views
+router.patch("/:id/views", authMiddleware, async (req, res) => {
+  const { views } = req.body;
+  const result = await db.execute({ sql: "SELECT * FROM submissions WHERE id = ?", args: [req.params.id] });
+  if (!result.rows.length) return res.status(404).json({ error: "Not found" });
+  const sub = result.rows[0];
+  if (req.user.role !== "admin" && Number(sub.clipper_id) !== req.user.id)
+    return res.status(403).json({ error: "Forbidden" });
+  await db.execute({ sql: "UPDATE submissions SET views = ? WHERE id = ?", args: [parseInt(views), req.params.id] });
+  res.json({ message: "Views updated" });
+});
+
+// Admin: review (approve/reject)
+router.patch("/:id/review", authMiddleware, adminOnly, async (req, res) => {
+  const { status, admin_note, views } = req.body;
+  if (!["approved", "rejected", "pending"].includes(status))
+    return res.status(400).json({ error: "Invalid status" });
+
+  // If admin provides views during review, update them too
+  if (views !== undefined) {
+    await db.execute({
+      sql: "UPDATE submissions SET status = ?, admin_note = ?, views = ?, reviewed_at = CURRENT_TIMESTAMP WHERE id = ?",
+      args: [status, admin_note || null, parseInt(views), req.params.id]
+    });
+  } else {
+    await db.execute({
+      sql: "UPDATE submissions SET status = ?, admin_note = ?, reviewed_at = CURRENT_TIMESTAMP WHERE id = ?",
+      args: [status, admin_note || null, req.params.id]
+    });
+  }
+  res.json({ message: `Submission ${status}` });
+});
+
+// Admin: manually trigger view refresh for all active submissions
+router.post("/refresh-views", authMiddleware, adminOnly, async (req, res) => {
+  const { runTracker } = require("../services/viewTracker");
+  res.json({ message: "View refresh started in background" });
+  runTracker().catch(() => {});
+});
+
+// Admin: check tracking config status
+router.get("/tracking-status", authMiddleware, adminOnly, async (req, res) => {
+  const igSession = !!process.env.INSTAGRAM_SESSION_ID;
+  const ytKey = !!process.env.YOUTUBE_API_KEY;
+
+  // Quick test if Instagram session actually works
+  let igWorking = false;
+  if (igSession) {
+    try {
+      const { fetchViews } = require("../services/viewFetcher");
+      // Test with a known public reel
+      const result = await fetchViews("https://www.instagram.com/reel/test_check/");
+      igWorking = result.error !== "Set INSTAGRAM_SESSION_ID in .env to enable auto-tracking";
+    } catch { igWorking = false; }
+  }
+
+  res.json({
+    instagram: { configured: igSession, working: igWorking },
+    youtube: { configured: ytKey },
+    interval: "4 hours",
+  });
+});
+
+router.delete("/:id", authMiddleware, adminOnly, async (req, res) => {
+  await db.execute({ sql: "DELETE FROM submissions WHERE id = ?", args: [req.params.id] });
+  res.json({ message: "Submission deleted" });
+});
+
+module.exports = router;

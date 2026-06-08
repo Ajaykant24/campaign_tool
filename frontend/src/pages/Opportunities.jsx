@@ -1,0 +1,182 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Search, Eye } from "lucide-react";
+import api from "../utils/api";
+
+const GRADIENTS = [
+  "linear-gradient(160deg,#1a3a1a,#2d5a2d)",
+  "linear-gradient(160deg,#3a1a00,#5a2d00)",
+  "linear-gradient(160deg,#1a1a3a,#2d2d5a)",
+  "linear-gradient(160deg,#3a001a,#5a002d)",
+  "linear-gradient(160deg,#1a2a1a,#FF6B0022)",
+  "linear-gradient(160deg,#2a1a00,#FF6B0033)",
+  "linear-gradient(160deg,#001a2a,#0044aa22)",
+  "linear-gradient(160deg,#1a001a,#aa004422)",
+];
+
+export default function Opportunities() {
+  const [campaigns, setCampaigns] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("All");
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    api.get("/campaigns").then((res) => setCampaigns(res.data)).finally(() => setLoading(false));
+  }, []);
+
+  const active = campaigns.filter((c) => c.status === "active");
+  const completed = campaigns.filter((c) => c.status !== "active");
+
+  const filterList = (list) => {
+    if (!search) return list;
+    return list.filter((c) => c.name.toLowerCase().includes(search.toLowerCase()));
+  };
+
+  const showActive = filter !== "Completed";
+  const showCompleted = filter !== "Active";
+
+  return (
+    <div>
+      {/* Search bar */}
+      <div className="relative mb-4">
+        <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#484f58]" />
+        <input
+          placeholder="Search opportunities..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          style={{ paddingLeft: "2.25rem" }}
+        />
+      </div>
+
+      {/* Filter tabs */}
+      <div className="flex gap-1.5 mb-6">
+        {["All", "Active", "Completed"].map((t) => (
+          <button key={t} onClick={() => setFilter(t)}
+            className={`tab-pill ${filter === t ? "active" : ""}`}>
+            {t}
+          </button>
+        ))}
+      </div>
+
+      {loading ? (
+        <div className="text-center py-24 text-[#484f58] text-sm animate-pulse">Loading campaigns...</div>
+      ) : (
+        <>
+          {showActive && filterList(active).length > 0 && (
+            <section className="mb-8">
+              <h2 className="text-sm font-semibold text-white mb-3">Active Campaigns</h2>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                {filterList(active).map((c, i) => (
+                  <CampaignCard key={c.id} campaign={c} gradient={GRADIENTS[i % GRADIENTS.length]}
+                    onClick={() => navigate(`/dashboard/campaign/${c.id}`)} />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {showCompleted && filterList(completed).length > 0 && (
+            <section>
+              <h2 className="text-sm font-semibold text-white mb-3">Completed Campaigns</h2>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                {filterList(completed).map((c, i) => (
+                  <CampaignCard key={c.id} campaign={c} gradient={GRADIENTS[(i + 4) % GRADIENTS.length]}
+                    onClick={() => navigate(`/dashboard/campaign/${c.id}`)} dim />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {filterList(active).length === 0 && filterList(completed).length === 0 && (
+            <div className="text-center py-24 text-[#484f58] text-sm">No campaigns found.</div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function CampaignCard({ campaign: c, gradient, onClick, dim }) {
+  const totalPaid = parseFloat(c.total_earned || 0);
+  const maxPayout = parseFloat(c.max_payout || 0);
+  const progress = maxPayout > 0 ? Math.min((totalPaid / maxPayout) * 100, 100) : 8;
+
+  const rateLabel = c.payment_type === "flat"
+    ? `₹${c.flat_rate}/video`
+    : `₹${c.cpm}/1K views`;
+
+  return (
+    <div
+      onClick={onClick}
+      className="rounded-xl cursor-pointer overflow-hidden group transition-transform hover:-translate-y-0.5"
+      style={{
+        border: "1px solid rgba(255,107,0,0.15)",
+        opacity: dim ? 0.6 : 1,
+        minHeight: 240,
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "flex-end",
+        position: "relative",
+      }}
+    >
+      {/* Background: cover image or gradient */}
+      {c.cover_image ? (
+        <>
+          <img
+            src={c.cover_image}
+            alt=""
+            className="absolute inset-0 w-full h-full object-cover"
+            onError={(e) => { e.target.style.display = "none"; }}
+          />
+          {/* Dark overlay so text is readable */}
+          <div className="absolute inset-0" style={{ background: "linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.3) 50%, rgba(0,0,0,0.15) 100%)" }} />
+        </>
+      ) : (
+        <div className="absolute inset-0" style={{ background: gradient }} />
+      )}
+
+      {/* Platform icons top-right */}
+      <div className="absolute top-3 right-3 flex gap-1">
+        <PlatformDot color="#ff0050" />
+        <PlatformDot color="#E1306C" />
+        <PlatformDot color="#FF0000" />
+      </div>
+
+      {/* Status badge */}
+      {c.status !== "active" && (
+        <div className="absolute top-3 left-3 text-[10px] bg-[#21262d] text-[#8b949e] px-2 py-0.5 rounded-full border border-[#30363d]">
+          {c.status}
+        </div>
+      )}
+
+      {/* Bottom content */}
+      <div className="relative z-10 p-3.5">
+        <div className="text-white font-semibold text-sm leading-tight mb-1 group-hover:text-[#FF9900] transition-colors">
+          {c.name}
+        </div>
+        <div className="text-[#FF6B00] text-xs font-medium mb-2.5">
+          {rateLabel}
+        </div>
+
+        {/* Progress bar */}
+        <div className="progress-bar mb-1.5">
+          <div className="progress-fill" style={{ width: `${progress}%` }} />
+        </div>
+
+        <div className="flex items-center justify-between text-[10px] text-[#8b949e]">
+          <span className="flex items-center gap-1">
+            <Eye size={10} />
+            {(c.total_views || 0).toLocaleString()} views
+          </span>
+          <span>₹{totalPaid.toFixed(0)} paid</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PlatformDot({ color }) {
+  return (
+    <div className="w-4 h-4 rounded-full" style={{ background: color, opacity: 0.85 }} />
+  );
+}

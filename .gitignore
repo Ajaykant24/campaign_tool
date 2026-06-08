@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Secrets / environment
+.env
+.env.local
+.env.*.local
+backend/.env
+frontend/.env
+frontend/.env.local
+
+# Build output
+frontend/dist/
+dist/
+
+# SQLite database (recreated/seeded on the server; back up separately)
+*.db
+*.db-journal
+*.sqlite
+
+# Logs / OS junk
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

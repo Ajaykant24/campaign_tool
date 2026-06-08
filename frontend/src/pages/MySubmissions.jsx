@@ -1,0 +1,156 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Eye, Film, Info } from "lucide-react";
+import api from "../utils/api";
+
+const GRADIENTS = [
+  "linear-gradient(135deg,#1a3a1a,#2d5a2d)",
+  "linear-gradient(135deg,#3a1a00,#5a2d00)",
+  "linear-gradient(135deg,#1a1a3a,#2d2d5a)",
+  "linear-gradient(135deg,#3a001a,#5a002d)",
+  "linear-gradient(135deg,#2a1a00,#FF6B0022)",
+  "linear-gradient(135deg,#001a2a,#0044aa22)",
+];
+
+export default function MySubmissions() {
+  const [submissions, setSubmissions] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [sort, setSort] = useState("recent");
+  const navigate = useNavigate();
+  const user = JSON.parse(localStorage.getItem("ct_user") || "{}");
+
+  useEffect(() => {
+    api.get("/submissions").then((res) => setSubmissions(res.data)).finally(() => setLoading(false));
+  }, []);
+
+  // Group submissions by campaign
+  const campaignMap = {};
+  submissions.forEach((s) => {
+    if (!campaignMap[s.campaign_id]) {
+      campaignMap[s.campaign_id] = {
+        id: s.campaign_id,
+        name: s.campaign_name,
+        cpm: s.cpm,
+        flat_rate: s.flat_rate,
+        payment_type: s.payment_type,
+        clips: [],
+      };
+    }
+    campaignMap[s.campaign_id].clips.push(s);
+  });
+
+  let groups = Object.values(campaignMap).map((g) => {
+    const approved = g.clips.filter((c) => c.status === "approved");
+    const minViews = parseInt(g.clips[0]?.min_views || 0);
+    // Only count views/earnings for clips that meet min_views threshold
+    const qualifying = approved.filter((c) => minViews === 0 || parseInt(c.views) >= minViews);
+    return {
+      ...g,
+      minViews,
+      totalEarned: qualifying.reduce((a, c) => a + parseFloat(c.earnings || 0), 0),
+      totalViews: qualifying.reduce((a, c) => a + parseInt(c.views), 0),
+      clipCount: g.clips.length,
+      pendingViews: approved.filter((c) => minViews > 0 && parseInt(c.views) < minViews).length,
+    };
+  });
+
+  if (sort === "views") groups.sort((a, b) => b.totalViews - a.totalViews);
+  else if (sort === "earnings") groups.sort((a, b) => b.totalEarned - a.totalEarned);
+
+  return (
+    <div>
+      {/* Info banner */}
+      <div className="info-banner mb-5">
+        <Info size={14} />
+        <span>Views are only counted after clips are accepted by a moderator. Stats refresh when admin reviews — changes won't appear immediately.</span>
+      </div>
+
+      {/* Header row */}
+      <div className="flex items-center justify-between mb-4">
+        <div className="text-sm text-[#8b949e]">
+          {groups.length} campaign{groups.length !== 1 ? "s" : ""}
+        </div>
+        <select value={sort} onChange={(e) => setSort(e.target.value)} style={{ width: "auto" }}>
+          <option value="recent">Most Recent</option>
+          <option value="views">Views: High to Low</option>
+          <option value="earnings">Earnings: High to Low</option>
+        </select>
+      </div>
+
+      {loading ? (
+        <div className="text-center py-24 text-[#484f58] text-sm animate-pulse">Loading...</div>
+      ) : groups.length === 0 ? (
+        <div className="text-center py-24">
+          <Film size={36} className="mx-auto text-[#30363d] mb-3" />
+          <p className="text-[#8b949e] text-sm">No submissions yet.</p>
+          <button onClick={() => navigate("/dashboard")} className="text-[#FF6B00] text-sm hover:underline mt-1">
+            Browse opportunities →
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {groups.map((g, i) => (
+            <CampaignSummaryCard
+              key={g.id}
+              group={g}
+              gradient={GRADIENTS[i % GRADIENTS.length]}
+              onClick={() => navigate(`/dashboard/campaign/${g.id}`)}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CampaignSummaryCard({ group: g, gradient, onClick }) {
+  const maxDisplay = 3700; // fake cap for progress display
+  const progress = Math.min((g.totalEarned / maxDisplay) * 100, 100);
+
+  return (
+    <div
+      onClick={onClick}
+      className="rounded-xl cursor-pointer p-4 hover:-translate-y-0.5 transition-transform group"
+      style={{ background: "#161b22", border: "1px solid #21262d" }}
+    >
+      {/* Gradient top strip */}
+      <div className="rounded-lg h-2 mb-3" style={{ background: gradient, opacity: 0.8 }} />
+
+      <div className="text-white font-semibold text-sm mb-1 group-hover:text-[#FF9900] transition-colors leading-tight">
+        {g.name}
+      </div>
+
+      {/* Earned */}
+      <div className="flex items-end justify-between mb-2 mt-2">
+        <div>
+          <div className="text-xl font-bold text-white font-mono">
+            ₹{g.totalEarned.toFixed(2)}
+          </div>
+        </div>
+        <div className="text-xs text-[#484f58] text-right">
+          {g.payment_type === "flat" ? `₹${g.flat_rate}/video` : `₹${g.cpm}/1K`}
+        </div>
+      </div>
+
+      {/* Progress */}
+      <div className="progress-bar mb-2">
+        <div className="progress-fill" style={{ width: `${Math.max(progress, 3)}%` }} />
+      </div>
+
+      {/* Footer stats */}
+      <div className="flex items-center justify-between text-xs text-[#8b949e] mt-1">
+        <span className="flex items-center gap-1">
+          <Eye size={11} />
+          {g.totalViews.toLocaleString()} views
+        </span>
+        <span>{g.clipCount} clip{g.clipCount !== 1 ? "s" : ""}</span>
+      </div>
+      {g.pendingViews > 0 && (
+        <div className="text-[10px] text-[#e3b341] mt-1.5 flex items-center gap-1">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#e3b341] inline-block" />
+          {g.pendingViews} clip{g.pendingViews !== 1 ? "s" : ""} need {g.minViews.toLocaleString()} min views
+        </div>
+      )}
+    </div>
+  );
+}

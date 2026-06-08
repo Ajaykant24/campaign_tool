@@ -1,0 +1,236 @@
+import { useEffect, useState } from "react";
+import { Plus, Pencil, Trash2, Megaphone } from "lucide-react";
+import api from "../utils/api";
+
+const EMPTY_FORM = {
+  name: "", description: "", payment_type: "cpm", cpm: "", flat_rate: "",
+  max_payout: "", min_views: "", cover_image: "", status: "active"
+};
+
+export default function AdminCampaigns() {
+  const [campaigns, setCampaigns] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState(EMPTY_FORM);
+
+  useEffect(() => { fetchCampaigns(); }, []);
+
+  const fetchCampaigns = () => {
+    api.get("/campaigns").then((res) => setCampaigns(res.data)).finally(() => setLoading(false));
+  };
+
+  const handleSave = async () => {
+    try {
+      if (editing) {
+        await api.patch(`/campaigns/${editing.id}`, form);
+      } else {
+        await api.post("/campaigns", form);
+      }
+      setShowForm(false);
+      setEditing(null);
+      setForm(EMPTY_FORM);
+      fetchCampaigns();
+    } catch (err) {
+      alert(err.response?.data?.error || "Failed to save campaign");
+    }
+  };
+
+  const handleDelete = async (id) => {
+    if (!confirm("Delete this campaign?")) return;
+    await api.delete(`/campaigns/${id}`);
+    setCampaigns((prev) => prev.filter((c) => c.id !== id));
+  };
+
+  const startEdit = (c) => {
+    setEditing(c);
+    setForm({
+      name: c.name,
+      description: c.description || "",
+      payment_type: c.payment_type || "cpm",
+      cpm: c.cpm || "",
+      flat_rate: c.flat_rate || "",
+      max_payout: c.max_payout || "",
+      min_views: c.min_views || "",
+      cover_image: c.cover_image || "",
+      status: c.status,
+    });
+    setShowForm(true);
+  };
+
+  const f = (k, v) => setForm((p) => ({ ...p, [k]: v }));
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h1 className="text-xl font-bold text-white font-mono">CAMPAIGNS</h1>
+          <p className="text-sm text-[#555]">Manage campaigns for your clippers</p>
+        </div>
+        <button className="btn-primary flex items-center gap-2"
+          onClick={() => { setEditing(null); setForm(EMPTY_FORM); setShowForm(true); }}>
+          <Plus size={16} /> New Campaign
+        </button>
+      </div>
+
+      {/* Form */}
+      {showForm && (
+        <div className="card mb-4 border-[#FF6B00]/20">
+          <h2 className="text-sm font-bold text-white mb-4">{editing ? "Edit Campaign" : "New Campaign"}</h2>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+            {/* Name */}
+            <div>
+              <label className="text-xs text-[#777] mb-1 block">Campaign Name *</label>
+              <input placeholder="e.g. June Reels Push" value={form.name} onChange={(e) => f("name", e.target.value)} />
+            </div>
+
+            {/* Cover image */}
+            <div>
+              <label className="text-xs text-[#777] mb-1 block">Cover Image URL <span className="text-[#444]">(optional)</span></label>
+              <input placeholder="https://..." value={form.cover_image} onChange={(e) => f("cover_image", e.target.value)} />
+            </div>
+
+            {/* Description — full width */}
+            <div className="sm:col-span-2">
+              <label className="text-xs text-[#777] mb-1 block">Description <span className="text-[#444]">(optional)</span></label>
+              <input placeholder="Details about this campaign..." value={form.description} onChange={(e) => f("description", e.target.value)} />
+            </div>
+
+            {/* Payment type toggle */}
+            <div className="sm:col-span-2">
+              <label className="text-xs text-[#777] mb-2 block">Payment Type *</label>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => f("payment_type", "cpm")}
+                  className={`flex-1 py-2.5 rounded-lg text-sm font-medium transition-all border ${
+                    form.payment_type === "cpm"
+                      ? "bg-[#FF6B00]/10 border-[#FF6B00] text-[#FF6B00]"
+                      : "bg-[#0d1117] border-[#30363d] text-[#8b949e] hover:border-[#555]"
+                  }`}
+                >
+                  CPM — per 1,000 views
+                </button>
+                <button
+                  type="button"
+                  onClick={() => f("payment_type", "flat")}
+                  className={`flex-1 py-2.5 rounded-lg text-sm font-medium transition-all border ${
+                    form.payment_type === "flat"
+                      ? "bg-[#FF6B00]/10 border-[#FF6B00] text-[#FF6B00]"
+                      : "bg-[#0d1117] border-[#30363d] text-[#8b949e] hover:border-[#555]"
+                  }`}
+                >
+                  Flat Rate — per video
+                </button>
+              </div>
+            </div>
+
+            {/* Rate field — depends on payment type */}
+            {form.payment_type === "cpm" ? (
+              <div>
+                <label className="text-xs text-[#777] mb-1 block">CPM Rate (₹ per 1,000 views) *</label>
+                <input type="number" placeholder="e.g. 50" value={form.cpm} onChange={(e) => f("cpm", e.target.value)} />
+              </div>
+            ) : (
+              <div>
+                <label className="text-xs text-[#777] mb-1 block">Flat Rate (₹ per approved video) *</label>
+                <input type="number" placeholder="e.g. 10" value={form.flat_rate} onChange={(e) => f("flat_rate", e.target.value)} />
+              </div>
+            )}
+
+            {/* Min views */}
+            <div>
+              <label className="text-xs text-[#777] mb-1 block">Min Views per Clip</label>
+              <input type="number" placeholder="e.g. 500 (0 = no minimum)" value={form.min_views} onChange={(e) => f("min_views", e.target.value)} />
+            </div>
+
+            {/* Max payout */}
+            <div>
+              <label className="text-xs text-[#777] mb-1 block">Max Payout Cap (₹)</label>
+              <input type="number" placeholder="e.g. 5000 (0 = no cap)" value={form.max_payout} onChange={(e) => f("max_payout", e.target.value)} />
+            </div>
+
+            {/* Status */}
+            <div>
+              <label className="text-xs text-[#777] mb-1 block">Status</label>
+              <select value={form.status} onChange={(e) => f("status", e.target.value)}>
+                <option value="active">Active</option>
+                <option value="paused">Paused</option>
+                <option value="closed">Closed</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Preview cover image */}
+          {form.cover_image && (
+            <div className="mb-3">
+              <div className="text-xs text-[#555] mb-1">Cover preview:</div>
+              <img src={form.cover_image} alt="cover" className="h-16 rounded-lg object-cover w-full" onError={(e) => (e.target.style.display = "none")} />
+            </div>
+          )}
+
+          <div className="flex gap-2">
+            <button className="btn-primary" onClick={handleSave}>{editing ? "Save Changes" : "Create Campaign"}</button>
+            <button className="btn-ghost" onClick={() => setShowForm(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="text-center py-16 text-[#555] text-sm animate-pulse">Loading...</div>
+      ) : campaigns.length === 0 ? (
+        <div className="text-center py-16">
+          <Megaphone size={32} className="mx-auto text-[#333] mb-3" />
+          <p className="text-[#555] text-sm">No campaigns yet. Create your first one!</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {campaigns.map((c) => (
+            <div key={c.id} className="card hover:border-[#333] transition-all">
+              <div className="flex items-start justify-between mb-3">
+                <div className="flex items-start gap-3">
+                  {c.cover_image && (
+                    <img src={c.cover_image} alt="" className="w-12 h-12 rounded-lg object-cover flex-shrink-0" onError={(e) => (e.target.style.display = "none")} />
+                  )}
+                  <div>
+                    <h3 className="text-sm font-bold text-white">{c.name}</h3>
+                    {c.description && <p className="text-xs text-[#555] mt-0.5">{c.description}</p>}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className={`text-xs px-2 py-1 rounded-full ${
+                    c.status === "active" ? "badge-approved" : "badge-pending"
+                  }`}>{c.status}</span>
+                  <button onClick={() => startEdit(c)} className="text-[#555] hover:text-white transition-colors p-1"><Pencil size={14} /></button>
+                  <button onClick={() => handleDelete(c.id)} className="text-[#555] hover:text-red-400 transition-colors p-1"><Trash2 size={14} /></button>
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <Stat
+                  label={c.payment_type === "flat" ? "Flat Rate" : "CPM Rate"}
+                  value={c.payment_type === "flat" ? `₹${c.flat_rate}/video` : `₹${c.cpm}/1K`}
+                />
+                <Stat label="Submissions" value={c.total_submissions || 0} />
+                <Stat label="Total Views" value={(c.total_views || 0).toLocaleString()} />
+              </div>
+              <div className="mt-2 text-xs text-[#FF6B00] font-mono">
+                Total Paid Out: ₹{parseFloat(c.total_earned || 0).toFixed(2)}
+                {c.min_views > 0 && <span className="text-[#555] ml-3">· Min {c.min_views.toLocaleString()} views</span>}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Stat({ label, value }) {
+  return (
+    <div className="bg-[#0A0A0A] rounded-lg p-2.5 border border-[#1E1E1E]">
+      <div className="text-sm font-bold text-white font-mono">{value}</div>
+      <div className="text-xs text-[#555]">{label}</div>
+    </div>
+  );
+}
