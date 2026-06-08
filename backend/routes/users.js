@@ -36,6 +36,26 @@ router.post("/invite", authMiddleware, adminOnly, async (req, res) => {
   }
 });
 
+// Admin resets a user's password. Optionally pass { password }; otherwise one is
+// generated. Returns the new plaintext password so the admin can share it.
+router.patch("/:id/password", authMiddleware, adminOnly, async (req, res) => {
+  let { password } = req.body;
+  if (!password) {
+    // Generate a readable random password, e.g. "ct-7f3a9c2b"
+    password = "ct-" + Math.random().toString(36).slice(2, 10);
+  }
+  if (password.length < 6) return res.status(400).json({ error: "Password must be at least 6 characters" });
+  try {
+    const result = await db.execute({ sql: "SELECT id FROM users WHERE id = ?", args: [req.params.id] });
+    if (!result.rows.length) return res.status(404).json({ error: "User not found" });
+    const hashed = await bcrypt.hash(password, 10);
+    await db.execute({ sql: "UPDATE users SET password = ? WHERE id = ?", args: [hashed, req.params.id] });
+    res.json({ message: "Password reset", password });
+  } catch {
+    res.status(500).json({ error: "Could not reset password" });
+  }
+});
+
 router.delete("/:id", authMiddleware, adminOnly, async (req, res) => {
   await db.execute({ sql: "DELETE FROM users WHERE id = ?", args: [req.params.id] });
   res.json({ message: "User deleted" });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus, UserCheck, UserX, Trash2, Users } from "lucide-react";
+import { Plus, UserCheck, UserX, Trash2, Users, KeyRound } from "lucide-react";
 import api from "../utils/api";
 
 export default function AdminUsers() {
@@ -23,6 +23,23 @@ export default function AdminUsers() {
     if (!confirm("Remove this user?")) return;
     await api.delete(`/users/${id}`);
     setUsers((prev) => prev.filter((u) => u.id !== id));
+  };
+
+  const resetPassword = async (user) => {
+    const input = prompt(
+      `Set a new password for ${user.name} (${user.email}).\nLeave blank to auto-generate one:`
+    );
+    if (input === null) return; // cancelled
+    try {
+      const res = await api.patch(`/users/${user.id}/password`, input ? { password: input } : {});
+      const newPass = res.data.password;
+      window.prompt(
+        `New password for ${user.email}\n\nCopy it and share it with them:`,
+        newPass
+      );
+    } catch (err) {
+      alert(err.response?.data?.error || "Failed to reset password");
+    }
   };
 
   const handleInvite = async () => {
@@ -87,7 +104,7 @@ export default function AdminUsers() {
           <h2 className="text-xs font-bold text-yellow-400 uppercase tracking-widest mb-3">Pending Approval ({pending.length})</h2>
           <div className="space-y-2">
             {pending.map((u) => (
-              <UserRow key={u.id} user={u} onToggle={() => toggleApprove(u)} onDelete={() => deleteUser(u.id)} />
+              <UserRow key={u.id} user={u} onToggle={() => toggleApprove(u)} onDelete={() => deleteUser(u.id)} onResetPassword={() => resetPassword(u)} />
             ))}
           </div>
         </div>
@@ -106,7 +123,7 @@ export default function AdminUsers() {
         ) : (
           <div className="space-y-2">
             {approved.map((u) => (
-              <UserRow key={u.id} user={u} onToggle={() => toggleApprove(u)} onDelete={() => deleteUser(u.id)} />
+              <UserRow key={u.id} user={u} onToggle={() => toggleApprove(u)} onDelete={() => deleteUser(u.id)} onResetPassword={() => resetPassword(u)} />
             ))}
           </div>
         )}
@@ -115,7 +132,7 @@ export default function AdminUsers() {
   );
 }
 
-function UserRow({ user, onToggle, onDelete }) {
+function UserRow({ user, onToggle, onDelete, onResetPassword }) {
   const me = JSON.parse(localStorage.getItem("ct_user") || "{}");
   const isSelf = user.id === me.id;
 
@@ -134,17 +151,23 @@ function UserRow({ user, onToggle, onDelete }) {
       <div className={`text-xs px-2 py-1 rounded-full ${user.approved ? "badge-approved" : "badge-pending"}`}>
         {user.approved ? "approved" : "pending"}
       </div>
-      {!isSelf && (
-        <div className="flex gap-1">
-          <button onClick={onToggle} title={user.approved ? "Revoke" : "Approve"}
-            className={`p-1.5 rounded-lg transition-colors ${user.approved ? "text-[#555] hover:text-yellow-400 hover:bg-yellow-900/20" : "text-[#555] hover:text-green-400 hover:bg-green-900/20"}`}>
-            {user.approved ? <UserX size={14} /> : <UserCheck size={14} />}
-          </button>
-          <button onClick={onDelete} className="p-1.5 rounded-lg text-[#555] hover:text-red-400 hover:bg-red-900/20 transition-colors">
-            <Trash2 size={14} />
-          </button>
-        </div>
-      )}
+      <div className="flex gap-1">
+        <button onClick={onResetPassword} title="Reset password"
+          className="p-1.5 rounded-lg text-[#555] hover:text-[#FF6B00] hover:bg-[#FF6B00]/10 transition-colors">
+          <KeyRound size={14} />
+        </button>
+        {!isSelf && (
+          <>
+            <button onClick={onToggle} title={user.approved ? "Revoke" : "Approve"}
+              className={`p-1.5 rounded-lg transition-colors ${user.approved ? "text-[#555] hover:text-yellow-400 hover:bg-yellow-900/20" : "text-[#555] hover:text-green-400 hover:bg-green-900/20"}`}>
+              {user.approved ? <UserX size={14} /> : <UserCheck size={14} />}
+            </button>
+            <button onClick={onDelete} className="p-1.5 rounded-lg text-[#555] hover:text-red-400 hover:bg-red-900/20 transition-colors">
+              <Trash2 size={14} />
+            </button>
+          </>
+        )}
+      </div>
     </div>
   );
 }
