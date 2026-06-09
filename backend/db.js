@@ -4,6 +4,7 @@ const path = require("path");
 
 const db = createClient({
   url: process.env.DB_URL || `file:${path.join(__dirname, "companion.db")}`,
+  authToken: process.env.DB_AUTH_TOKEN,
 });
 
 const initDb = async () => {
@@ -63,4 +64,28 @@ const initDb = async () => {
   }
 };
 
-module.exports = { db, initDb };
+// Seed the configurable admin user (env-driven). Idempotent.
+const seedAdmin = async () => {
+  const adminEmail = process.env.ADMIN_EMAIL || "admin@compantiontool.com";
+  const adminPass = process.env.ADMIN_PASSWORD || "admin123";
+  const existing = await db.execute({ sql: "SELECT id FROM users WHERE email = ?", args: [adminEmail] });
+  if (!existing.rows.length) {
+    const hashed = await bcrypt.hash(adminPass, 10);
+    await db.execute({
+      sql: "INSERT INTO users (email, password, name, role, approved) VALUES (?, ?, 'Admin', 'admin', 1)",
+      args: [adminEmail, hashed],
+    });
+    console.log(`✅ Admin seeded: ${adminEmail}`);
+  }
+};
+
+// Run schema init + admin seeding exactly once per process. Safe to call on
+// every serverless request — the cached promise prevents re-running / racing.
+let _ready;
+const ensureReady = () =>
+  (_ready ??= (async () => {
+    await initDb();
+    await seedAdmin();
+  })());
+
+module.exports = { db, initDb, seedAdmin, ensureReady };

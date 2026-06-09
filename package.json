@@ -1,0 +1,15 @@
+{
+  "name": "companion-tool",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Companion Tool — deployed on Vercel (static frontend + serverless API).",
+  "comment": "Dependencies here are installed by Vercel so the api/index.js serverless function can resolve the backend's modules. Keep in sync with backend/package.json.",
+  "dependencies": {
+    "@libsql/client": "^0.14.0",
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.18.3",
+    "jsonwebtoken": "^9.0.2"
+  }
+}
