@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { Outlet, NavLink, useNavigate, Link } from "react-router-dom";
-import { LayoutDashboard, Video, Megaphone, Users, LogOut, Settings, User, ChevronDown } from "lucide-react";
+import { LayoutDashboard, Video, Megaphone, Users, LogOut, Settings, User, ChevronDown, Menu, X } from "lucide-react";
 
 const adminLinks = [
   { to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
@@ -76,12 +76,12 @@ function ClipperLayout({ user, logout, navigate }) {
   return (
     <div className="min-h-screen" style={{ background: "#0d1117" }}>
       <nav className="topnav">
-        <Link to="/dashboard" className="flex items-center gap-2 mr-8">
+        <Link to="/dashboard" className="flex items-center gap-2 mr-3 sm:mr-8 shrink-0">
           <div className="w-7 h-7 rounded-lg bg-[#FF6B00] flex items-center justify-center text-xs font-bold text-white">C</div>
           <span className="font-bold text-sm text-white tracking-wide">Companion</span>
         </Link>
 
-        <div className="flex items-center gap-1 flex-1">
+        <div className="flex items-center gap-1 flex-1 min-w-0">
           <NavLink to="/dashboard" end
             className={({ isActive }) =>
               `px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${isActive ? "text-white bg-[#21262d]" : "text-[#8b949e] hover:text-white hover:bg-[#21262d]"}`}>
@@ -108,20 +108,59 @@ function ClipperLayout({ user, logout, navigate }) {
 }
 
 function AdminLayout({ user, logout }) {
+  const [open, setOpen] = useState(false);
+
+  // Close the drawer whenever the viewport grows to desktop size, so it can't
+  // get stuck "open" with the backdrop showing after a rotate/resize.
+  useEffect(() => {
+    const onResize = () => { if (window.innerWidth >= 768) setOpen(false); };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
   return (
-    <div className="flex min-h-screen" style={{ background: "#0d1117" }}>
-      <aside className="w-56 bg-[#161b22] border-r border-[#21262d] flex flex-col fixed h-full z-10">
-        <div className="px-5 py-4 border-b border-[#21262d]">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-[#FF6B00] flex items-center justify-center text-xs font-bold text-white">C</div>
-            <span className="font-bold text-sm text-white tracking-wide">Companion</span>
+    <div className="min-h-screen" style={{ background: "#0d1117" }}>
+      {/* Mobile top bar with hamburger (hidden on desktop) */}
+      <header className="md:hidden topnav">
+        <button onClick={() => setOpen(true)} aria-label="Open menu"
+          className="text-[#8b949e] hover:text-white p-1 -ml-1 transition-colors">
+          <Menu size={22} />
+        </button>
+        <div className="flex items-center gap-2 ml-3">
+          <div className="w-7 h-7 rounded-lg bg-[#FF6B00] flex items-center justify-center text-xs font-bold text-white">C</div>
+          <span className="font-bold text-sm text-white tracking-wide">Companion</span>
+        </div>
+      </header>
+
+      {/* Backdrop (mobile only, when drawer open) */}
+      {open && (
+        <div onClick={() => setOpen(false)}
+          className="fixed inset-0 bg-black/60 z-40 md:hidden" aria-hidden="true" />
+      )}
+
+      {/* Sidebar drawer: off-canvas on mobile, fixed-visible on desktop */}
+      <aside
+        className={`w-64 sm:w-56 bg-[#161b22] border-r border-[#21262d] flex flex-col fixed inset-y-0 left-0 z-50 transform transition-transform duration-200 ease-in-out ${
+          open ? "translate-x-0" : "-translate-x-full"
+        } md:translate-x-0`}>
+        <div className="px-5 py-4 border-b border-[#21262d] flex items-start justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-lg bg-[#FF6B00] flex items-center justify-center text-xs font-bold text-white">C</div>
+              <span className="font-bold text-sm text-white tracking-wide">Companion</span>
+            </div>
+            <div className="mt-1.5 text-xs text-[#484f58]">Admin Panel</div>
           </div>
-          <div className="mt-1.5 text-xs text-[#484f58]">Admin Panel</div>
+          {/* Close button (mobile only) */}
+          <button onClick={() => setOpen(false)} aria-label="Close menu"
+            className="md:hidden text-[#8b949e] hover:text-white p-1 -mr-1 transition-colors">
+            <X size={20} />
+          </button>
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-0.5">
+        <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
           {adminLinks.map(({ to, label, icon: Icon, end }) => (
-            <NavLink key={to} to={to} end={end}
+            <NavLink key={to} to={to} end={end} onClick={() => setOpen(false)}
               className={({ isActive }) =>
                 `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all ${
                   isActive ? "bg-[#FF6B00]/10 text-[#FF6B00] border border-[#FF6B00]/20" : "text-[#8b949e] hover:text-[#c9d1d9] hover:bg-[#21262d]"
@@ -143,7 +182,7 @@ function AdminLayout({ user, logout }) {
         </div>
       </aside>
 
-      <main className="ml-56 flex-1 p-6 min-h-screen">
+      <main className="md:ml-56 p-4 sm:p-6 min-h-screen">
         <Outlet />
       </main>
     </div>
