@@ -4,6 +4,13 @@
 
 * { box-sizing: border-box; }
 
+html, body {
+  /* Prevent the page from being wider than the device (kills mobile auto-zoom
+     and sideways scrolling caused by any off-canvas / wide element). */
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
 body {
   background: #0d1117;
   color: #c9d1d9;
