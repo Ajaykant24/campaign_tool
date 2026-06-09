@@ -62,12 +62,12 @@ export default function AdminCampaigns() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
           <h1 className="text-xl font-bold text-white font-mono">CAMPAIGNS</h1>
           <p className="text-sm text-[#555]">Manage campaigns for your clippers</p>
         </div>
-        <button className="btn-primary flex items-center gap-2"
+        <button className="btn-primary flex items-center gap-2 shrink-0"
           onClick={() => { setEditing(null); setForm(EMPTY_FORM); setShowForm(true); }}>
           <Plus size={16} /> New Campaign
         </button>

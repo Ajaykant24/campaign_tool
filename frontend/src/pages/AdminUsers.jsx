@@ -59,12 +59,12 @@ export default function AdminUsers() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
           <h1 className="text-xl font-bold text-white font-mono">USERS</h1>
           <p className="text-sm text-[#555]">Manage clipper access and approvals</p>
         </div>
-        <button className="btn-primary flex items-center gap-2" onClick={() => setShowInvite(true)}>
+        <button className="btn-primary flex items-center gap-2 shrink-0" onClick={() => setShowInvite(true)}>
           <Plus size={16} /> Invite Clipper
         </button>
       </div>
