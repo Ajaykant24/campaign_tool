@@ -1,4 +1,5 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { useEffect } from "react";
+import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router-dom";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import AdminDashboard from "./pages/AdminDashboard";
@@ -26,54 +27,67 @@ const ProtectedRoute = ({ children, adminOnly = false }) => {
   return children;
 };
 
-export default function App() {
+function AppRoutes() {
   const user = getUser();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const handleAuthExpired = () => navigate("/login", { replace: true });
+    window.addEventListener("ct:auth-expired", handleAuthExpired);
+    return () => window.removeEventListener("ct:auth-expired", handleAuthExpired);
+  }, [navigate]);
 
   return (
+    <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+
+      {/* Admin Routes */}
+      <Route path="/admin" element={
+        <ProtectedRoute adminOnly>
+          <Layout role="admin" />
+        </ProtectedRoute>
+      }>
+        <Route index element={<AdminDashboard />} />
+        <Route path="submissions" element={<AdminSubmissions />} />
+        <Route path="campaigns" element={<AdminCampaigns />} />
+        <Route path="users" element={<AdminUsers />} />
+      </Route>
+
+      {/* Clipper Routes */}
+      <Route path="/dashboard" element={
+        <ProtectedRoute>
+          <Layout role="clipper" />
+        </ProtectedRoute>
+      }>
+        <Route index element={<Opportunities />} />
+        <Route path="campaign/:id" element={<CampaignDetail />} />
+        <Route path="submissions" element={<MySubmissions />} />
+
+        {/* Settings nested */}
+        <Route path="settings" element={<SettingsLayout />}>
+          <Route index element={<SettingsOverview />} />
+          <Route path="account" element={<AccountInfo />} />
+          <Route path="social-accounts" element={<SocialAccounts />} />
+          <Route path="payments" element={<Payments />} />
+        </Route>
+      </Route>
+
+      {/* Root redirect */}
+      <Route path="/" element={
+        user
+          ? <Navigate to={user.role === "admin" ? "/admin" : "/dashboard"} replace />
+          : <Navigate to="/login" replace />
+      } />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
+
+export default function App() {
+  return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-
-        {/* Admin Routes */}
-        <Route path="/admin" element={
-          <ProtectedRoute adminOnly>
-            <Layout role="admin" />
-          </ProtectedRoute>
-        }>
-          <Route index element={<AdminDashboard />} />
-          <Route path="submissions" element={<AdminSubmissions />} />
-          <Route path="campaigns" element={<AdminCampaigns />} />
-          <Route path="users" element={<AdminUsers />} />
-        </Route>
-
-        {/* Clipper Routes */}
-        <Route path="/dashboard" element={
-          <ProtectedRoute>
-            <Layout role="clipper" />
-          </ProtectedRoute>
-        }>
-          <Route index element={<Opportunities />} />
-          <Route path="campaign/:id" element={<CampaignDetail />} />
-          <Route path="submissions" element={<MySubmissions />} />
-
-          {/* Settings nested */}
-          <Route path="settings" element={<SettingsLayout />}>
-            <Route index element={<SettingsOverview />} />
-            <Route path="account" element={<AccountInfo />} />
-            <Route path="social-accounts" element={<SocialAccounts />} />
-            <Route path="payments" element={<Payments />} />
-          </Route>
-        </Route>
-
-        {/* Root redirect */}
-        <Route path="/" element={
-          user
-            ? <Navigate to={user.role === "admin" ? "/admin" : "/dashboard"} replace />
-            : <Navigate to="/login" replace />
-        } />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <AppRoutes />
     </BrowserRouter>
   );
 }

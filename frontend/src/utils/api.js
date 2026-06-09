@@ -20,7 +20,7 @@ api.interceptors.response.use(
     if (err.response?.status === 401 && !isAuthRoute) {
       localStorage.removeItem("ct_token");
       localStorage.removeItem("ct_user");
-      window.location.href = "/login";
+      window.dispatchEvent(new Event("ct:auth-expired"));
     }
     return Promise.reject(err);
   }
