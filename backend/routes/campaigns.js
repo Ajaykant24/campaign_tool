@@ -10,6 +10,7 @@ router.get("/", authMiddleware, async (req, res) => {
       SELECT c.id, c.name, c.description, c.cpm, c.flat_rate, c.payment_type,
         c.max_payout, c.min_views, c.cover_image, c.status, c.created_at,
         c.approval_type, c.join_type,
+        c.drive_link, c.audio_link, c.logo_image, c.content_notes,
         COUNT(s.id) as total_submissions,
         SUM(CASE WHEN s.status='approved' THEN 1 ELSE 0 END) as approved_count,
         SUM(CASE WHEN s.status='approved' THEN s.views ELSE 0 END) as total_views,
@@ -37,14 +38,14 @@ router.get("/:id", authMiddleware, async (req, res) => {
 });
 
 router.post("/", authMiddleware, adminOnly, async (req, res) => {
-  const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type } = req.body;
+  const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes } = req.body;
   if (!name) return res.status(400).json({ error: "Campaign name required" });
   if (payment_type === "flat" && !flat_rate) return res.status(400).json({ error: "Flat rate required" });
   if (payment_type !== "flat" && !cpm) return res.status(400).json({ error: "CPM rate required" });
 
   const result = await db.execute({
-    sql: `INSERT INTO campaigns (name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, created_by)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT INTO campaigns (name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, created_by)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       name,
       description || "",
@@ -57,6 +58,10 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
       status || "active",
       approval_type || "manual",
       join_type || "open",
+      drive_link || "",
+      audio_link || "",
+      logo_image || "",
+      content_notes || "",
       req.user.id,
     ],
   });
@@ -64,7 +69,7 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
 });
 
 router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
-  const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type } = req.body;
+  const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes } = req.body;
   await db.execute({
     sql: `UPDATE campaigns SET
       name=COALESCE(?,name), description=COALESCE(?,description),
@@ -73,7 +78,9 @@ router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
       max_payout=COALESCE(?,max_payout), min_views=COALESCE(?,min_views),
       cover_image=COALESCE(?,cover_image), status=COALESCE(?,status),
       approval_type=COALESCE(?,approval_type),
-      join_type=COALESCE(?,join_type)
+      join_type=COALESCE(?,join_type),
+      drive_link=COALESCE(?,drive_link), audio_link=COALESCE(?,audio_link),
+      logo_image=COALESCE(?,logo_image), content_notes=COALESCE(?,content_notes)
       WHERE id=?`,
     args: [
       name || null, description || null,
@@ -85,6 +92,10 @@ router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
       status || null,
       approval_type || null,
       join_type || null,
+      drive_link !== undefined ? drive_link : null,
+      audio_link !== undefined ? audio_link : null,
+      logo_image !== undefined ? logo_image : null,
+      content_notes !== undefined ? content_notes : null,
       req.params.id,
     ],
   });

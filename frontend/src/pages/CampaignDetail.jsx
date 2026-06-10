@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { ArrowLeft, Upload, CheckCircle, Clock, XCircle, ExternalLink, Info, Loader, AlertTriangle, UserCheck, Send } from "lucide-react";
+import { ArrowLeft, Upload, CheckCircle, Clock, XCircle, ExternalLink, Info, Loader, AlertTriangle, UserCheck, Send, HardDrive, Music, Link as LinkIcon } from "lucide-react";
 import api from "../utils/api";
 
 const STATUS_TABS = ["All", "Pending", "Accepted", "Rejected"];
@@ -157,6 +157,43 @@ export default function CampaignDetail() {
       </div>
 
       {campaign.description && <p className="text-[#8b949e] text-sm mb-4">{campaign.description}</p>}
+
+      {/* Content Resources */}
+      {(campaign.drive_link || campaign.audio_link || campaign.logo_image || campaign.content_notes) && (
+        <div className="card mb-4 border-[#FF6B00]/10">
+          <h3 className="text-xs font-semibold text-white mb-3 uppercase tracking-wider">Content Resources</h3>
+          <div className="space-y-2.5">
+            {campaign.logo_image && (
+              <div className="flex items-center gap-3">
+                <img src={campaign.logo_image} alt="logo" className="h-10 w-10 rounded-lg object-contain bg-[#0d1117] border border-[#1E1E1E] flex-shrink-0" onError={(e) => (e.target.style.display = "none")} />
+                <span className="text-xs text-[#8b949e]">Campaign Logo</span>
+              </div>
+            )}
+            {campaign.drive_link && (
+              <a href={campaign.drive_link} target="_blank" rel="noreferrer"
+                className="flex items-center gap-2 text-xs text-[#8b949e] hover:text-white transition-colors group">
+                <HardDrive size={13} className="text-[#FF6B00] flex-shrink-0" />
+                <span className="flex-1 truncate">{campaign.drive_link}</span>
+                <ExternalLink size={11} className="flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
+              </a>
+            )}
+            {campaign.audio_link && (
+              <a href={campaign.audio_link} target="_blank" rel="noreferrer"
+                className="flex items-center gap-2 text-xs text-[#8b949e] hover:text-white transition-colors group">
+                <Music size={13} className="text-[#FF6B00] flex-shrink-0" />
+                <span className="flex-1 truncate">{campaign.audio_link}</span>
+                <ExternalLink size={11} className="flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
+              </a>
+            )}
+            {campaign.content_notes && (
+              <div className="flex items-start gap-2">
+                <LinkIcon size={13} className="text-[#FF6B00] flex-shrink-0 mt-0.5" />
+                <p className="text-xs text-[#8b949e] whitespace-pre-wrap">{campaign.content_notes}</p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Your stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">

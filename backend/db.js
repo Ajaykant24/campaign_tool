@@ -52,6 +52,10 @@ const initDb = async () => {
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN cover_image TEXT DEFAULT ''"); } catch (_) {}
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN approval_type TEXT DEFAULT 'manual'"); } catch (_) {}
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN join_type TEXT DEFAULT 'open'"); } catch (_) {}
+  try { await db.execute("ALTER TABLE campaigns ADD COLUMN drive_link TEXT DEFAULT ''"); } catch (_) {}
+  try { await db.execute("ALTER TABLE campaigns ADD COLUMN audio_link TEXT DEFAULT ''"); } catch (_) {}
+  try { await db.execute("ALTER TABLE campaigns ADD COLUMN logo_image TEXT DEFAULT ''"); } catch (_) {}
+  try { await db.execute("ALTER TABLE campaigns ADD COLUMN content_notes TEXT DEFAULT ''"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN last_view_update DATETIME"); } catch (_) {}
 
   await db.execute(`CREATE TABLE IF NOT EXISTS campaign_members (

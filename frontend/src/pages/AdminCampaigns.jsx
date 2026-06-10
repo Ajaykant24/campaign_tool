@@ -1,11 +1,12 @@
 import { useEffect, useState, useRef } from "react";
-import { Plus, Pencil, Trash2, Megaphone, ImageIcon, Users, ChevronDown, ChevronUp, Check, X } from "lucide-react";
+import { Plus, Pencil, Trash2, Megaphone, ImageIcon, Users, ChevronDown, ChevronUp, Check, X, HardDrive, Music, Link as LinkIcon } from "lucide-react";
 import api from "../utils/api";
 
 const EMPTY_FORM = {
   name: "", description: "", payment_type: "cpm", cpm: "", flat_rate: "",
   max_payout: "", min_views: "", cover_image: "", status: "active",
   approval_type: "manual", join_type: "open",
+  drive_link: "", audio_link: "", logo_image: "", content_notes: "",
 };
 
 export default function AdminCampaigns() {
@@ -59,6 +60,10 @@ export default function AdminCampaigns() {
       status: c.status,
       approval_type: c.approval_type || "manual",
       join_type: c.join_type || "open",
+      drive_link: c.drive_link || "",
+      audio_link: c.audio_link || "",
+      logo_image: c.logo_image || "",
+      content_notes: c.content_notes || "",
     });
     setShowForm(true);
   };
@@ -87,6 +92,33 @@ export default function AdminCampaigns() {
         dataUrl = canvas.toDataURL("image/jpeg", quality);
       }
       f("cover_image", dataUrl);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); alert("Could not read this image file"); };
+    img.src = url;
+  };
+
+  const handleLogoUpload = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) { alert("Image must be under 10 MB"); return; }
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const MAX_DIM = 400;
+      const scale = Math.min(1, MAX_DIM / img.width, MAX_DIM / img.height);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      let quality = 0.85;
+      let dataUrl = canvas.toDataURL("image/png");
+      if (dataUrl.length > 150 * 1024) dataUrl = canvas.toDataURL("image/jpeg", quality);
+      while (dataUrl.length > 150 * 1024 && quality > 0.4) {
+        quality -= 0.1;
+        dataUrl = canvas.toDataURL("image/jpeg", quality);
+      }
+      f("logo_image", dataUrl);
     };
     img.onerror = () => { URL.revokeObjectURL(url); alert("Could not read this image file"); };
     img.src = url;
@@ -258,6 +290,56 @@ export default function AdminCampaigns() {
             </div>
           </div>
 
+          {/* Content Resources */}
+          <div className="border-t border-[#1E1E1E] pt-3 mb-3">
+            <p className="text-xs font-semibold text-white mb-3">Content Resources <span className="text-[#444] font-normal">(shown to clippers)</span></p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Drive link */}
+              <div>
+                <label className="text-xs text-[#777] mb-1 flex items-center gap-1 block"><HardDrive size={11} /> Google Drive Link</label>
+                <input placeholder="https://drive.google.com/..." value={form.drive_link} onChange={(e) => f("drive_link", e.target.value)} />
+              </div>
+
+              {/* Audio link */}
+              <div>
+                <label className="text-xs text-[#777] mb-1 flex items-center gap-1 block"><Music size={11} /> Audio / Music Link</label>
+                <input placeholder="Instagram audio, Spotify..." value={form.audio_link} onChange={(e) => f("audio_link", e.target.value)} />
+              </div>
+
+              {/* Logo upload */}
+              <div>
+                <label className="text-xs text-[#777] mb-1 block">Campaign Logo <span className="text-[#444]">(optional)</span></label>
+                <div className="flex gap-2 items-center">
+                  <button type="button" onClick={() => { const el = document.getElementById("logo-img-input"); el && el.click(); }}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#30363d] bg-[#0d1117] text-xs text-[#8b949e] hover:border-[#555] transition-all">
+                    <ImageIcon size={13} /> Upload Logo
+                  </button>
+                  <input id="logo-img-input" type="file" accept="image/*" className="hidden" onChange={handleLogoUpload} />
+                  {form.logo_image && <span className="text-[10px] text-green-500">Logo uploaded</span>}
+                  {form.logo_image && (
+                    <button type="button" onClick={() => f("logo_image", "")} className="text-[10px] text-red-400 hover:text-red-300">✕ Remove</button>
+                  )}
+                </div>
+                {form.logo_image && (
+                  <img src={form.logo_image} alt="logo" className="mt-2 h-10 w-10 rounded-lg object-contain bg-[#0d1117] border border-[#1E1E1E]" onError={(e) => (e.target.style.display = "none")} />
+                )}
+              </div>
+
+              {/* Content notes */}
+              <div>
+                <label className="text-xs text-[#777] mb-1 flex items-center gap-1 block"><LinkIcon size={11} /> Additional Links / Notes</label>
+                <textarea
+                  rows={3}
+                  placeholder={"Extra links, hashtags, posting instructions..."}
+                  value={form.content_notes}
+                  onChange={(e) => f("content_notes", e.target.value)}
+                  className="w-full resize-none text-sm"
+                  style={{ background: "var(--input-bg, #0d1117)", border: "1px solid #30363d", borderRadius: "0.5rem", padding: "0.5rem 0.75rem", color: "#c9d1d9", outline: "none" }}
+                />
+              </div>
+            </div>
+          </div>
+
           {/* Preview cover image */}
           {form.cover_image && (
             <div className="mb-3">
@@ -284,22 +366,22 @@ export default function AdminCampaigns() {
         <div className="space-y-3">
           {campaigns.map((c) => (
             <div key={c.id} className="card hover:border-[#333] transition-all">
-              <div className="flex items-start justify-between mb-3">
-                <div className="flex items-start gap-3">
+              <div className="flex items-start justify-between gap-3 mb-3">
+                <div className="flex items-start gap-3 min-w-0">
                   {c.cover_image && (
                     <img src={c.cover_image} alt="" className="w-12 h-12 rounded-lg object-cover flex-shrink-0" onError={(e) => (e.target.style.display = "none")} />
                   )}
-                  <div>
+                  <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h3 className="text-sm font-bold text-white">{c.name}</h3>
                       {c.join_type === "approval" && (
                         <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-blue-900/30 border border-blue-700/40 text-blue-400">Application Required</span>
                       )}
                     </div>
-                    {c.description && <p className="text-xs text-[#555] mt-0.5">{c.description}</p>}
+                    {c.description && <p className="text-xs text-[#555] mt-0.5 line-clamp-2">{c.description}</p>}
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-shrink-0">
                   <span className={`text-xs px-2 py-1 rounded-full ${
                     c.status === "active" ? "badge-approved" : "badge-pending"
                   }`}>{c.status}</span>
