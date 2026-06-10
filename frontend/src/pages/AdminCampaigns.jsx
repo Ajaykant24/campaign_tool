@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import { Plus, Pencil, Trash2, Megaphone, ImageIcon, Users, ChevronDown, ChevronUp, Check, X, HardDrive, Music, Link as LinkIcon } from "lucide-react";
+import { Plus, Pencil, Trash2, Megaphone, ImageIcon, Users, ChevronDown, ChevronUp, Check, X, HardDrive, Music, Link as LinkIcon, Settings2 } from "lucide-react";
 import api from "../utils/api";
 
 const EMPTY_FORM = {
@@ -386,8 +386,14 @@ export default function AdminCampaigns() {
                   <span className={`text-xs px-2 py-1 rounded-full ${
                     c.status === "active" ? "badge-approved" : "badge-pending"
                   }`}>{c.status}</span>
-                  <button onClick={() => startEdit(c)} className="text-[#555] hover:text-white transition-colors p-1"><Pencil size={14} /></button>
-                  <button onClick={() => handleDelete(c.id)} className="text-[#555] hover:text-red-400 transition-colors p-1"><Trash2 size={14} /></button>
+                  <button onClick={() => startEdit(c)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-[#8b949e] hover:text-white hover:bg-[#21262d] border border-[#30363d] hover:border-[#555] transition-all">
+                    <Pencil size={13} /> Edit
+                  </button>
+                  <button onClick={() => handleDelete(c.id)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-[#8b949e] hover:text-red-400 hover:bg-red-400/10 border border-[#30363d] hover:border-red-400/30 transition-all">
+                    <Trash2 size={13} /> Delete
+                  </button>
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-3">
