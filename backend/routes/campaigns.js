@@ -70,36 +70,44 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
 
 router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
   const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes } = req.body;
-  await db.execute({
-    sql: `UPDATE campaigns SET
-      name=COALESCE(?,name), description=COALESCE(?,description),
-      cpm=COALESCE(?,cpm), flat_rate=COALESCE(?,flat_rate),
-      payment_type=COALESCE(?,payment_type),
-      max_payout=COALESCE(?,max_payout), min_views=COALESCE(?,min_views),
-      cover_image=COALESCE(?,cover_image), status=COALESCE(?,status),
-      approval_type=COALESCE(?,approval_type),
-      join_type=COALESCE(?,join_type),
-      drive_link=COALESCE(?,drive_link), audio_link=COALESCE(?,audio_link),
-      logo_image=COALESCE(?,logo_image), content_notes=COALESCE(?,content_notes)
-      WHERE id=?`,
-    args: [
-      name || null, description || null,
-      cpm ? parseFloat(cpm) : null, flat_rate !== undefined ? parseFloat(flat_rate) : null,
-      payment_type || null,
-      max_payout !== undefined ? parseFloat(max_payout) : null,
-      min_views !== undefined ? parseInt(min_views) : null,
-      cover_image !== undefined ? cover_image : null,
-      status || null,
-      approval_type || null,
-      join_type || null,
-      drive_link !== undefined ? drive_link : null,
-      audio_link !== undefined ? audio_link : null,
-      logo_image !== undefined ? logo_image : null,
-      content_notes !== undefined ? content_notes : null,
-      req.params.id,
-    ],
-  });
-  res.json({ message: "Campaign updated" });
+
+  const num = (v) => (v !== undefined && v !== "" && v !== null ? parseFloat(v) : null);
+  const int = (v) => (v !== undefined && v !== "" && v !== null ? parseInt(v) : null);
+
+  try {
+    await db.execute({
+      sql: `UPDATE campaigns SET
+        name=COALESCE(?,name), description=COALESCE(?,description),
+        cpm=COALESCE(?,cpm), flat_rate=COALESCE(?,flat_rate),
+        payment_type=COALESCE(?,payment_type),
+        max_payout=COALESCE(?,max_payout), min_views=COALESCE(?,min_views),
+        cover_image=COALESCE(?,cover_image), status=COALESCE(?,status),
+        approval_type=COALESCE(?,approval_type),
+        join_type=COALESCE(?,join_type),
+        drive_link=COALESCE(?,drive_link), audio_link=COALESCE(?,audio_link),
+        logo_image=COALESCE(?,logo_image), content_notes=COALESCE(?,content_notes)
+        WHERE id=?`,
+      args: [
+        name || null, description || null,
+        num(cpm), num(flat_rate),
+        payment_type || null,
+        num(max_payout), int(min_views),
+        cover_image !== undefined ? cover_image : null,
+        status || null,
+        approval_type || null,
+        join_type || null,
+        drive_link !== undefined ? drive_link : null,
+        audio_link !== undefined ? audio_link : null,
+        logo_image !== undefined ? logo_image : null,
+        content_notes !== undefined ? content_notes : null,
+        req.params.id,
+      ],
+    });
+    res.json({ message: "Campaign updated" });
+  } catch (err) {
+    console.error("PATCH /campaigns/:id error:", err.message);
+    res.status(500).json({ error: err.message || "Failed to update campaign" });
+  }
 });
 
 router.delete("/:id", authMiddleware, adminOnly, async (req, res) => {

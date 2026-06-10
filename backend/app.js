@@ -13,4 +13,10 @@ app.use("/api/submissions", require("./routes/submissions"));
 app.use("/api/cron", require("./routes/cron"));
 app.get("/api/health", (req, res) => res.json({ status: "ok" }));
 
+// Global error handler — catches unhandled async route errors and returns JSON
+app.use((err, req, res, next) => {
+  console.error("Unhandled error:", err.message);
+  res.status(err.status || 500).json({ error: err.message || "Internal server error" });
+});
+
 module.exports = app;

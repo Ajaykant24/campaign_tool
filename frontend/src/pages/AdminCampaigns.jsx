@@ -36,7 +36,8 @@ export default function AdminCampaigns() {
       setForm(EMPTY_FORM);
       fetchCampaigns();
     } catch (err) {
-      alert(err.response?.data?.error || "Failed to save campaign");
+      const e = err.response?.data?.error;
+      alert(typeof e === "string" ? e : (err.response?.data?.message || "Failed to save campaign"));
     }
   };
 
