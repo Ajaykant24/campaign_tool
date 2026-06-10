@@ -125,10 +125,12 @@ router.post("/", authMiddleware, async (req, res) => {
   if (dupGlobal.rows.length)
     return res.status(400).json({ error: "You have already submitted this video in another campaign" });
 
-  // Save immediately with 0 views — tracker will update in background
+  // Direct-approval campaigns skip the review queue
+  const initialStatus = campRes.rows[0].approval_type === "direct" ? "approved" : "pending";
+
   const result = await db.execute({
-    sql: "INSERT INTO submissions (clipper_id, campaign_id, video_url, title, views, status) VALUES (?, ?, ?, ?, 0, 'pending')",
-    args: [req.user.id, campaign_id, cleanUrl, title || ""]
+    sql: "INSERT INTO submissions (clipper_id, campaign_id, video_url, title, views, status) VALUES (?, ?, ?, ?, 0, ?)",
+    args: [req.user.id, campaign_id, cleanUrl, title || "", initialStatus]
   });
 
   const newId = Number(result.lastInsertRowid);

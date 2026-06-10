@@ -108,15 +108,13 @@ export default function CampaignDetail() {
       {campaign.description && <p className="text-[#8b949e] text-sm mb-4">{campaign.description}</p>}
 
       {/* Your stats */}
-      {approved.length > 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-          <EarnedCard label="EARNED" value={`₹${totalEarned.toFixed(2)}`} accent />
-          <EarnedCard label="VIEWS" value={totalViews.toLocaleString()} />
-          <EarnedCard label={campaign.payment_type === "flat" ? "PER VIDEO" : "PER 1K VIEWS"}
-            value={campaign.payment_type === "flat" ? `₹${campaign.flat_rate}` : `₹${campaign.cpm}`} />
-          <EarnedCard label="CLIPS" value={approved.length} />
-        </div>
-      )}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+        <EarnedCard label="EARNED" value={`₹${totalEarned.toFixed(2)}`} accent />
+        <EarnedCard label="VIEWS" value={totalViews.toLocaleString()} />
+        <EarnedCard label={campaign.payment_type === "flat" ? "PER VIDEO" : "PER 1K VIEWS"}
+          value={campaign.payment_type === "flat" ? `₹${campaign.flat_rate}` : `₹${campaign.cpm}`} />
+        <EarnedCard label="CLIPS" value={campaign.total_submissions || 0} />
+      </div>
 
       {/* Section tabs */}
       <div className="flex gap-1 mb-4 border-b border-[#21262d]">
@@ -188,7 +186,19 @@ export default function CampaignDetail() {
                 <AlertTriangle size={11} /> Minimum {campaign.min_views.toLocaleString()} views required per clip
               </div>
             )}
-            <div className="text-xs text-[#8b949e] mt-1">Instagram views are auto-tracked when possible; otherwise an admin verifies them.</div>
+            {campaign.approval_type === "direct" && (
+              <div className="text-xs text-green-400 mt-1 flex items-center gap-1">
+                <CheckCircle size={11} /> Clips are approved instantly on submission
+              </div>
+            )}
+            {campaign.approval_type === "auto_min_views" && (
+              <div className="text-xs text-blue-400 mt-1 flex items-center gap-1">
+                <Info size={11} /> Clips are auto-approved once they reach the view threshold
+              </div>
+            )}
+            {campaign.approval_type === "manual" && (
+              <div className="text-xs text-[#8b949e] mt-1">Views are tracked automatically. An admin reviews each clip.</div>
+            )}
           </div>
 
           <div className="space-y-3">
