@@ -65,10 +65,29 @@ export default function AdminCampaigns() {
   const handleImageUpload = (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    if (file.size > 500 * 1024) { alert("Image must be under 500 KB"); return; }
-    const reader = new FileReader();
-    reader.onload = (ev) => f("cover_image", ev.target.result);
-    reader.readAsDataURL(file);
+    if (file.size > 10 * 1024 * 1024) { alert("Image must be under 10 MB"); return; }
+    // Resize + compress in the browser — the image is stored as base64 in the
+    // DB and sent on every request, so it has to stay small (~200 KB max).
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const MAX_W = 1280;
+      const scale = Math.min(1, MAX_W / img.width);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      let quality = 0.85;
+      let dataUrl = canvas.toDataURL("image/jpeg", quality);
+      while (dataUrl.length > 280 * 1024 && quality > 0.4) {
+        quality -= 0.1;
+        dataUrl = canvas.toDataURL("image/jpeg", quality);
+      }
+      f("cover_image", dataUrl);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); alert("Could not read this image file"); };
+    img.src = url;
   };
 
   return (
@@ -98,7 +117,7 @@ export default function AdminCampaigns() {
 
             {/* Cover image */}
             <div>
-              <label className="text-xs text-[#777] mb-1 block">Cover Image <span className="text-[#444]">(optional, max 500 KB)</span></label>
+              <label className="text-xs text-[#777] mb-1 block">Cover Image <span className="text-[#444]">(optional, up to 10 MB — auto-compressed)</span></label>
               <input type="hidden" ref={imgRef} />
               <div className="flex gap-2 items-center">
                 <button type="button" onClick={() => { const el = document.getElementById("cover-img-input"); el && el.click(); }}
