@@ -1,14 +1,10 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
-<<<<<<< Updated upstream
-import { ArrowLeft, Upload, CheckCircle, Clock, XCircle, ExternalLink, Info, Loader, AlertTriangle, Eye } from "lucide-react";
-=======
 import {
   ArrowLeft, Upload, CheckCircle, Clock, XCircle, ExternalLink, Info,
-  Loader, AlertTriangle, UserCheck, Send, HardDrive, Music, Link as LinkIcon,
-  Trophy, Eye, Film,
+  Loader, AlertTriangle, UserCheck, Send, HardDrive, Music,
+  Trophy, Film,
 } from "lucide-react";
->>>>>>> Stashed changes
 import api from "../utils/api";
 
 const STATUS_TABS = ["All", "Pending", "Accepted", "Rejected"];
@@ -25,32 +21,15 @@ export default function CampaignDetail() {
   const [filter, setFilter] = useState("All");
   const [activeSection, setActiveSection] = useState("Details");
 
-<<<<<<< Updated upstream
-=======
-  // Apply flow
   const [applying, setApplying] = useState(false);
   const [applyError, setApplyError] = useState("");
   const [membership, setMembership] = useState(null);
 
->>>>>>> Stashed changes
-  // Submit form
   const [form, setForm] = useState({ video_url: "", title: "" });
   const [submitting, setSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState("");
   const [submitError, setSubmitError] = useState("");
 
-<<<<<<< Updated upstream
-  useEffect(() => {
-    Promise.all([api.get("/campaigns"), api.get("/submissions")])
-      .then(([campRes, subRes]) => {
-        const found = campRes.data.find((c) => c.id === parseInt(id));
-        if (!found) { navigate("/dashboard"); return; }
-        setCampaign(found);
-        setSubmissions(subRes.data.filter((s) => s.campaign_id === parseInt(id)));
-      })
-      .finally(() => setLoading(false));
-  }, [id]);
-=======
   const loadData = () =>
     Promise.all([
       api.get("/campaigns"),
@@ -66,7 +45,19 @@ export default function CampaignDetail() {
     }).finally(() => setLoading(false));
 
   useEffect(() => { loadData(); }, [id]);
->>>>>>> Stashed changes
+
+  const handleApply = async () => {
+    setApplying(true);
+    setApplyError("");
+    try {
+      await api.post(`/campaigns/${id}/apply`);
+      setMembership("pending");
+    } catch (err) {
+      setApplyError(err.response?.data?.error || "Failed to apply");
+    } finally {
+      setApplying(false);
+    }
+  };
 
   const handleSubmit = async () => {
     setSubmitError("");
@@ -100,44 +91,15 @@ export default function CampaignDetail() {
   const maxPayout = parseFloat(campaign.max_payout || 0);
   const progress = maxPayout > 0 ? Math.min((totalPaid / maxPayout) * 100, 100) : 5;
 
-  // Leaderboard rank for current user
   const myRank = leaderboard.findIndex((r) => Number(r.clipper_id) === currentUser.id) + 1;
-  const myLeaderboardEntry = leaderboard.find((r) => Number(r.clipper_id) === currentUser.id);
+
+  const isApprovalCampaign = campaign.join_type === "approval";
+  const canSubmit = !isApprovalCampaign || membership === "approved";
 
   const filteredSubs = filter === "All"
     ? submissions
     : submissions.filter((s) => s.status === filter.toLowerCase().replace("accepted", "approved"));
 
-<<<<<<< Updated upstream
-  return (
-    <div>
-      <Link to="/dashboard" className="inline-flex items-center gap-1.5 text-sm text-[#8b949e] hover:text-white mb-4 transition-colors">
-        <ArrowLeft size={15} /> Back to Opportunities
-      </Link>
-
-      {/* Hero */}
-      <div className="campaign-hero mb-4">
-        <div className="flex items-start justify-between mb-4">
-          <div>
-            <h1 className="text-2xl font-bold text-white">{campaign.name}</h1>
-            <p className="text-[#FF6B00] text-base font-medium mt-1">
-              {campaign.payment_type === "flat" ? `₹${campaign.flat_rate} / video` : `₹${campaign.cpm} / 1K views`}
-            </p>
-          </div>
-          <button className="btn-primary" onClick={() => setActiveSection("Submit")}>
-            <Upload size={15} /> Submit Clips
-          </button>
-        </div>
-
-        <div className="grid grid-cols-3 sm:grid-cols-4 gap-3 mb-4">
-          <HeroStat label={campaign.payment_type === "flat" ? "FLAT RATE" : "CPM RATE"}
-            value={campaign.payment_type === "flat" ? `₹${campaign.flat_rate}/vid` : `₹${campaign.cpm}/1K`} />
-          <HeroStat label="MIN VIEWS" value={campaign.min_views > 0 ? campaign.min_views.toLocaleString() : "None"} />
-          <HeroStat label="SUBMISSIONS" value={campaign.total_submissions || 0} />
-          <HeroStat label="TOTAL VIEWS" value={(campaign.total_views || 0).toLocaleString()} />
-        </div>
-=======
-  // Hero CTA button
   const heroButton = isApprovalCampaign ? (
     membership === "approved" ? (
       <button className="btn-primary" onClick={() => setActiveSection("Submit")}>
@@ -165,11 +127,7 @@ export default function CampaignDetail() {
   return (
     <div>
       {/* Hero — full-bleed cover or gradient */}
-      <div
-        className="rounded-2xl overflow-hidden mb-4 relative"
-        style={{ minHeight: 240 }}
-      >
-        {/* Background */}
+      <div className="rounded-2xl overflow-hidden mb-4 relative" style={{ minHeight: 240 }}>
         {campaign.cover_image ? (
           <>
             <img src={campaign.cover_image} alt="" className="absolute inset-0 w-full h-full object-cover" onError={(e) => { e.target.style.display = "none"; }} />
@@ -181,15 +139,11 @@ export default function CampaignDetail() {
           </div>
         )}
 
-        {/* Content overlay */}
         <div className="relative z-10 p-5 flex flex-col" style={{ minHeight: 240 }}>
-          {/* Back link */}
           <Link to="/dashboard" className="inline-flex items-center gap-1.5 text-xs text-white/60 hover:text-white mb-auto transition-colors self-start">
             <ArrowLeft size={14} /> Back
           </Link>
->>>>>>> Stashed changes
 
-          {/* Bottom section */}
           <div>
             {applyError && (
               <div className="mb-3 p-2.5 rounded-lg bg-red-900/40 border border-red-800/40 text-red-300 text-xs flex items-center gap-1.5">
@@ -207,7 +161,6 @@ export default function CampaignDetail() {
               {heroButton}
             </div>
 
-            {/* Progress */}
             <div className="flex items-center justify-between text-[11px] text-white/50 mb-1.5">
               <span>₹{totalPaid.toFixed(0)} paid out</span>
               {maxPayout > 0 && <span>of ₹{maxPayout.toLocaleString()}</span>}
@@ -216,7 +169,6 @@ export default function CampaignDetail() {
               <div className="h-full rounded-full" style={{ width: `${progress}%`, background: "linear-gradient(90deg, #FF6B00, #FF9900)" }} />
             </div>
 
-            {/* Stat pills */}
             <div className="flex gap-2 mt-3 flex-wrap">
               <StatPill label="MAX PAYOUT" value={maxPayout > 0 ? `₹${maxPayout.toLocaleString()}` : "None"} />
               <StatPill label="MIN VIEWS" value={campaign.min_views > 0 ? campaign.min_views.toLocaleString() : "None"} />
@@ -231,17 +183,6 @@ export default function CampaignDetail() {
         </div>
       </div>
 
-<<<<<<< Updated upstream
-      {campaign.description && <p className="text-[#8b949e] text-sm mb-4">{campaign.description}</p>}
-
-      {/* Your stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-        <EarnedCard label="EARNED" value={`₹${totalEarned.toFixed(2)}`} accent />
-        <EarnedCard label="VIEWS" value={totalViews.toLocaleString()} />
-        <EarnedCard label={campaign.payment_type === "flat" ? "PER VIDEO" : "PER 1K VIEWS"}
-          value={campaign.payment_type === "flat" ? `₹${campaign.flat_rate}` : `₹${campaign.cpm}`} />
-        <EarnedCard label="CLIPS" value={campaign.total_submissions || 0} />
-=======
       {/* Your Performance */}
       <div className="card mb-4">
         <div className="text-xs font-semibold text-[#484f58] uppercase tracking-wider mb-3">Your Performance</div>
@@ -262,7 +203,6 @@ export default function CampaignDetail() {
             {(parseInt(leaderboard[myRank - 2].total_views || 0) - totalViews + 1).toLocaleString()} more views to reach #{myRank - 1}
           </div>
         )}
->>>>>>> Stashed changes
       </div>
 
       {/* Section tabs */}
@@ -279,30 +219,7 @@ export default function CampaignDetail() {
 
       {/* Details tab */}
       {activeSection === "Details" && (
-<<<<<<< Updated upstream
-        submissions.length === 0 ? (
-          <div className="card text-center py-10">
-            <Upload size={28} className="mx-auto text-[#30363d] mb-3" />
-            <p className="text-white font-medium text-sm">Submit your first clip to start earning!</p>
-            <p className="text-[#484f58] text-xs mt-1">Your stats will appear here once you have views.</p>
-            {campaign.min_views > 0 && (
-              <p className="text-[#e3b341] text-xs mt-2">⚠ Min. {campaign.min_views.toLocaleString()} views required per clip</p>
-            )}
-            <button className="btn-primary mt-4 mx-auto" onClick={() => setActiveSection("Submit")}>
-              <Upload size={14} /> Submit Now
-            </button>
-          </div>
-        ) : (
-          <div className="card p-0 overflow-hidden">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-[#21262d]">
-              <span className="text-sm font-semibold text-white">Submitted Clips</span>
-              <div className="flex gap-1">
-                {STATUS_TABS.map((t) => (
-                  <button key={t} onClick={() => setFilter(t)} className={`tab-pill ${filter === t ? "active" : ""}`}>{t}</button>
-                ))}
-=======
         <div className="space-y-4">
-          {/* Campaign Guidelines */}
           {(campaign.description || campaign.content_notes) && (
             <div className="card">
               <h3 className="text-xs font-semibold text-white uppercase tracking-wider mb-3">Campaign Guidelines</h3>
@@ -311,7 +228,6 @@ export default function CampaignDetail() {
             </div>
           )}
 
-          {/* Campaign Resources */}
           {(campaign.drive_link || campaign.audio_link || campaign.logo_image) && (
             <div className="card">
               <h3 className="text-xs font-semibold text-white uppercase tracking-wider mb-3">Campaign Resources</h3>
@@ -338,12 +254,10 @@ export default function CampaignDetail() {
                     <ExternalLink size={11} className="flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
                   </a>
                 )}
->>>>>>> Stashed changes
               </div>
             </div>
           )}
 
-          {/* Submitted clips */}
           {submissions.length === 0 ? (
             <div className="card text-center py-10">
               <Film size={28} className="mx-auto text-[#30363d] mb-3" />
@@ -400,14 +314,6 @@ export default function CampaignDetail() {
       {/* Submit tab */}
       {activeSection === "Submit" && (
         <div className="card max-w-lg">
-<<<<<<< Updated upstream
-          <h2 className="text-base font-semibold text-white mb-4">Submit a Clip</h2>
-
-          {submitSuccess && (
-            <div className="mb-4 p-3 rounded-lg bg-green-900/20 border border-green-800/30 text-green-400 text-sm flex items-center gap-2">
-              <CheckCircle size={14} /> {submitSuccess}
-            </div>
-=======
           {!canSubmit ? (
             <div className="text-center py-8">
               {membership === "pending" ? (
@@ -491,59 +397,7 @@ export default function CampaignDetail() {
                 </button>
               </div>
             </>
->>>>>>> Stashed changes
           )}
-          {submitError && (
-            <div className="mb-4 p-3 rounded-lg bg-red-900/20 border border-red-800/30 text-red-400 text-sm flex items-center gap-2">
-              <AlertTriangle size={14} /> {submitError}
-            </div>
-          )}
-
-          {/* Campaign info banner */}
-          <div className="p-3 rounded-xl bg-[#FF6B00]/5 border border-[#FF6B00]/20 mb-4">
-            <div className="text-xs text-[#FF6B00] font-medium">
-              {campaign.name} — {campaign.payment_type === "flat" ? `₹${campaign.flat_rate}/video` : `₹${campaign.cpm} CPM`}
-            </div>
-            {campaign.min_views > 0 && (
-              <div className="text-xs text-[#e3b341] mt-1 flex items-center gap-1">
-                <AlertTriangle size={11} /> Minimum {campaign.min_views.toLocaleString()} views required per clip
-              </div>
-            )}
-            {campaign.approval_type === "direct" && (
-              <div className="text-xs text-green-400 mt-1 flex items-center gap-1">
-                <CheckCircle size={11} /> Clips are approved instantly on submission
-              </div>
-            )}
-            {campaign.approval_type === "auto_min_views" && (
-              <div className="text-xs text-blue-400 mt-1 flex items-center gap-1">
-                <Info size={11} /> Clips are auto-approved once they reach the view threshold
-              </div>
-            )}
-            {campaign.approval_type === "manual" && (
-              <div className="text-xs text-[#8b949e] mt-1">Views are tracked automatically. An admin reviews each clip.</div>
-            )}
-          </div>
-
-          <div className="space-y-3">
-            <div>
-              <label className="text-xs text-[#8b949e] mb-1.5 block">Clip Title <span className="text-[#484f58]">(optional)</span></label>
-              <input placeholder="Give your clip a title..." value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
-            </div>
-
-            <div>
-              <label className="text-xs text-[#8b949e] mb-1.5 block">Video URL *</label>
-              <input
-                placeholder="https://www.instagram.com/reel/..."
-                value={form.video_url}
-                onChange={(e) => setForm({ ...form, video_url: e.target.value })}
-              />
-              <p className="text-[10px] text-[#484f58] mt-1">Views are tracked automatically after submission</p>
-            </div>
-
-            <button onClick={handleSubmit} disabled={submitting} className="btn-primary w-full justify-center">
-              {submitting ? <><Loader size={14} className="animate-spin" /> Submitting...</> : <><Upload size={15} /> Submit Clip</>}
-            </button>
-          </div>
         </div>
       )}
 
@@ -555,16 +409,6 @@ export default function CampaignDetail() {
             <span className="text-xs text-[#484f58]">{leaderboard.length} participant{leaderboard.length !== 1 ? "s" : ""}</span>
           </div>
 
-<<<<<<< Updated upstream
-      {/* Bottom CTA */}
-      <div className="mt-6 card" style={{ background: "linear-gradient(135deg, #1a0a00, #0d1117)", borderColor: "#FF6B0020" }}>
-        <div className="text-center py-4">
-          <h3 className="text-white font-bold text-base mb-1">Ready to Submit Your Clips?</h3>
-          <p className="text-[#8b949e] text-sm mb-4">Submit your best clips and get paid for your engaging content.</p>
-          <button className="btn-primary mx-auto" onClick={() => setActiveSection("Submit")}>
-            <Upload size={15} /> Submit Clips Now
-          </button>
-=======
           {leaderboard.length === 0 ? (
             <div className="py-8 text-center text-[#484f58] text-sm">No approved submissions yet.</div>
           ) : (
@@ -572,9 +416,7 @@ export default function CampaignDetail() {
               {leaderboard.map((entry, i) => {
                 const rank = i + 1;
                 const isMe = Number(entry.clipper_id) === currentUser.id;
-                const displayName = isMe
-                  ? entry.name
-                  : `${entry.name?.[0]?.toUpperCase() || "?"}****`;
+                const displayName = isMe ? entry.name : `${entry.name?.[0]?.toUpperCase() || "?"}****`;
                 const views = parseInt(entry.total_views || 0);
                 const earned = parseFloat(entry.total_earned || 0);
 
@@ -583,7 +425,6 @@ export default function CampaignDetail() {
                     className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors ${
                       isMe ? "bg-[#FF6B00]/8 border border-[#FF6B00]/20" : "hover:bg-[#1c2128]"
                     }`}>
-                    {/* Rank / trophy */}
                     <div className="w-7 flex-shrink-0 flex items-center justify-center">
                       {rank === 1 ? <Trophy size={16} className="text-yellow-400" />
                         : rank === 2 ? <Trophy size={16} className="text-slate-300" />
@@ -591,14 +432,10 @@ export default function CampaignDetail() {
                         : <span className="text-xs text-[#484f58] font-mono">#{rank}</span>
                       }
                     </div>
-
-                    {/* Avatar */}
                     <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
                       style={{ background: isMe ? "linear-gradient(135deg,#FF6B00,#FF9900)" : "linear-gradient(135deg,#21262d,#30363d)", color: isMe ? "white" : "#8b949e" }}>
                       {entry.name?.[0]?.toUpperCase() || "?"}
                     </div>
-
-                    {/* Name */}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5">
                         <span className={`text-sm font-medium ${isMe ? "text-white" : "text-[#c9d1d9]"}`}>{displayName}</span>
@@ -606,8 +443,6 @@ export default function CampaignDetail() {
                       </div>
                       <div className="text-[10px] text-[#484f58]">{parseInt(entry.clip_count || 0)} clip{entry.clip_count !== 1 ? "s" : ""}</div>
                     </div>
-
-                    {/* Stats */}
                     <div className="text-right flex-shrink-0">
                       <div className="text-sm font-mono text-white">{views.toLocaleString()}</div>
                       <div className="text-[10px] text-[#484f58]">₹{earned.toFixed(0)} earned</div>
@@ -617,9 +452,8 @@ export default function CampaignDetail() {
               })}
             </div>
           )}
->>>>>>> Stashed changes
         </div>
-      </div>
+      )}
     </div>
   );
 }
@@ -680,7 +514,6 @@ function ClipRow({ sub }) {
         </div>
       </div>
 
-      {/* Views column */}
       <div className="text-right hidden sm:block min-w-[110px]">
         {needsMore ? (
           <div>
@@ -692,7 +525,6 @@ function ClipRow({ sub }) {
         )}
       </div>
 
-      {/* Earnings */}
       <div className="text-sm font-bold font-mono w-20 text-right">
         {sub.status === "approved" && meetsMin
           ? <span className="text-[#FF6B00]">₹{parseFloat(sub.earnings || 0).toFixed(2)}</span>
