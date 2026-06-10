@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { ArrowLeft, Upload, CheckCircle, Clock, XCircle, ExternalLink, Info, Loader, AlertTriangle, Eye } from "lucide-react";
+import { ArrowLeft, Upload, CheckCircle, Clock, XCircle, ExternalLink, Info, Loader, AlertTriangle, UserCheck, Send } from "lucide-react";
 import api from "../utils/api";
 
 const STATUS_TABS = ["All", "Pending", "Accepted", "Rejected"];
@@ -15,6 +15,11 @@ export default function CampaignDetail() {
   const [filter, setFilter] = useState("All");
   const [activeSection, setActiveSection] = useState("Details");
 
+  // Apply flow
+  const [applying, setApplying] = useState(false);
+  const [applyError, setApplyError] = useState("");
+  const [membership, setMembership] = useState(null); // null | 'pending' | 'approved' | 'rejected'
+
   // Submit form
   const [form, setForm] = useState({ video_url: "", title: "" });
   const [submitting, setSubmitting] = useState(false);
@@ -27,10 +32,24 @@ export default function CampaignDetail() {
         const found = campRes.data.find((c) => c.id === parseInt(id));
         if (!found) { navigate("/dashboard"); return; }
         setCampaign(found);
+        setMembership(found.my_membership || null);
         setSubmissions(subRes.data.filter((s) => s.campaign_id === parseInt(id)));
       })
       .finally(() => setLoading(false));
   }, [id]);
+
+  const handleApply = async () => {
+    setApplyError("");
+    setApplying(true);
+    try {
+      await api.post(`/campaigns/${id}/apply`);
+      setMembership("pending");
+    } catch (err) {
+      setApplyError(err.response?.data?.error || "Failed to submit application");
+    } finally {
+      setApplying(false);
+    }
+  };
 
   const handleSubmit = async () => {
     setSubmitError("");
@@ -57,6 +76,9 @@ export default function CampaignDetail() {
   if (loading) return <div className="flex items-center justify-center py-32 text-[#484f58] text-sm animate-pulse">Loading...</div>;
   if (!campaign) return null;
 
+  const isApprovalCampaign = campaign.join_type === "approval";
+  const canSubmit = !isApprovalCampaign || membership === "approved";
+
   const approved = submissions.filter((s) => s.status === "approved");
   const totalViews = approved.reduce((a, s) => a + s.views, 0);
   const totalEarned = approved.reduce((a, s) => a + parseFloat(s.earnings || 0), 0);
@@ -67,6 +89,31 @@ export default function CampaignDetail() {
   const filteredSubs = filter === "All"
     ? submissions
     : submissions.filter((s) => s.status === filter.toLowerCase().replace("accepted", "approved"));
+
+  // Hero CTA button
+  const heroButton = isApprovalCampaign ? (
+    membership === "approved" ? (
+      <button className="btn-primary" onClick={() => setActiveSection("Submit")}>
+        <Upload size={15} /> Submit Clips
+      </button>
+    ) : membership === "pending" ? (
+      <div className="flex items-center gap-1.5 text-xs text-yellow-400 bg-yellow-900/20 border border-yellow-700/30 px-3 py-2 rounded-lg">
+        <Clock size={14} /> Application Pending
+      </div>
+    ) : membership === "rejected" ? (
+      <div className="flex items-center gap-1.5 text-xs text-red-400 bg-red-900/20 border border-red-700/30 px-3 py-2 rounded-lg">
+        <XCircle size={14} /> Application Rejected
+      </div>
+    ) : (
+      <button className="btn-primary" onClick={handleApply} disabled={applying}>
+        {applying ? <><Loader size={14} className="animate-spin" /> Applying...</> : <><Send size={15} /> Apply to Join</>}
+      </button>
+    )
+  ) : (
+    <button className="btn-primary" onClick={() => setActiveSection("Submit")}>
+      <Upload size={15} /> Submit Clips
+    </button>
+  );
 
   return (
     <div>
@@ -83,10 +130,14 @@ export default function CampaignDetail() {
               {campaign.payment_type === "flat" ? `₹${campaign.flat_rate} / video` : `₹${campaign.cpm} / 1K views`}
             </p>
           </div>
-          <button className="btn-primary" onClick={() => setActiveSection("Submit")}>
-            <Upload size={15} /> Submit Clips
-          </button>
+          {heroButton}
         </div>
+
+        {applyError && (
+          <div className="mb-3 p-2.5 rounded-lg bg-red-900/20 border border-red-800/30 text-red-400 text-xs flex items-center gap-1.5">
+            <AlertTriangle size={12} /> {applyError}
+          </div>
+        )}
 
         <div className="grid grid-cols-3 sm:grid-cols-4 gap-3 mb-4">
           <HeroStat label={campaign.payment_type === "flat" ? "FLAT RATE" : "CPM RATE"}
@@ -133,14 +184,36 @@ export default function CampaignDetail() {
         submissions.length === 0 ? (
           <div className="card text-center py-10">
             <Upload size={28} className="mx-auto text-[#30363d] mb-3" />
-            <p className="text-white font-medium text-sm">Submit your first clip to start earning!</p>
-            <p className="text-[#484f58] text-xs mt-1">Your stats will appear here once you have views.</p>
-            {campaign.min_views > 0 && (
-              <p className="text-[#e3b341] text-xs mt-2">⚠ Min. {campaign.min_views.toLocaleString()} views required per clip</p>
+            {canSubmit ? (
+              <>
+                <p className="text-white font-medium text-sm">Submit your first clip to start earning!</p>
+                <p className="text-[#484f58] text-xs mt-1">Your stats will appear here once you have views.</p>
+                {campaign.min_views > 0 && (
+                  <p className="text-[#e3b341] text-xs mt-2">⚠ Min. {campaign.min_views.toLocaleString()} views required per clip</p>
+                )}
+                <button className="btn-primary mt-4 mx-auto" onClick={() => setActiveSection("Submit")}>
+                  <Upload size={14} /> Submit Now
+                </button>
+              </>
+            ) : membership === "pending" ? (
+              <>
+                <p className="text-white font-medium text-sm">Your application is pending review</p>
+                <p className="text-[#484f58] text-xs mt-1">Once the admin approves you, you'll be able to submit clips.</p>
+              </>
+            ) : membership === "rejected" ? (
+              <>
+                <p className="text-white font-medium text-sm">Your application was not approved</p>
+                <p className="text-[#484f58] text-xs mt-1">Contact the admin if you think this is a mistake.</p>
+              </>
+            ) : (
+              <>
+                <p className="text-white font-medium text-sm">This campaign requires an application</p>
+                <p className="text-[#484f58] text-xs mt-1">Apply to join and start earning once approved.</p>
+                <button className="btn-primary mt-4 mx-auto" onClick={handleApply} disabled={applying}>
+                  {applying ? <><Loader size={14} className="animate-spin" /> Applying...</> : <><Send size={14} /> Apply to Join</>}
+                </button>
+              </>
             )}
-            <button className="btn-primary mt-4 mx-auto" onClick={() => setActiveSection("Submit")}>
-              <Upload size={14} /> Submit Now
-            </button>
           </div>
         ) : (
           <div className="card p-0 overflow-hidden">
@@ -163,64 +236,94 @@ export default function CampaignDetail() {
       {/* Submit tab */}
       {activeSection === "Submit" && (
         <div className="card max-w-lg">
-          <h2 className="text-base font-semibold text-white mb-4">Submit a Clip</h2>
-
-          {submitSuccess && (
-            <div className="mb-4 p-3 rounded-lg bg-green-900/20 border border-green-800/30 text-green-400 text-sm flex items-center gap-2">
-              <CheckCircle size={14} /> {submitSuccess}
+          {!canSubmit ? (
+            // Not yet approved — show apply/pending/rejected state
+            <div className="text-center py-8">
+              {membership === "pending" ? (
+                <>
+                  <Clock size={32} className="mx-auto text-yellow-400 mb-3" />
+                  <p className="text-white font-medium text-sm mb-1">Application Pending</p>
+                  <p className="text-[#484f58] text-xs">You'll be notified when the admin reviews your application.</p>
+                </>
+              ) : membership === "rejected" ? (
+                <>
+                  <XCircle size={32} className="mx-auto text-red-400 mb-3" />
+                  <p className="text-white font-medium text-sm mb-1">Application Rejected</p>
+                  <p className="text-[#484f58] text-xs">Contact the admin if you think this is a mistake.</p>
+                </>
+              ) : (
+                <>
+                  <UserCheck size={32} className="mx-auto text-[#FF6B00] mb-3" />
+                  <p className="text-white font-medium text-sm mb-1">Application Required</p>
+                  <p className="text-[#484f58] text-xs mb-4">You need to apply and be approved before submitting clips.</p>
+                  {applyError && (
+                    <div className="mb-3 p-2.5 rounded-lg bg-red-900/20 border border-red-800/30 text-red-400 text-xs flex items-center gap-1.5 text-left">
+                      <AlertTriangle size={12} /> {applyError}
+                    </div>
+                  )}
+                  <button className="btn-primary mx-auto" onClick={handleApply} disabled={applying}>
+                    {applying ? <><Loader size={14} className="animate-spin" /> Applying...</> : <><Send size={15} /> Apply to Join</>}
+                  </button>
+                </>
+              )}
             </div>
+          ) : (
+            <>
+              <h2 className="text-base font-semibold text-white mb-4">Submit a Clip</h2>
+
+              {submitSuccess && (
+                <div className="mb-4 p-3 rounded-lg bg-green-900/20 border border-green-800/30 text-green-400 text-sm flex items-center gap-2">
+                  <CheckCircle size={14} /> {submitSuccess}
+                </div>
+              )}
+              {submitError && (
+                <div className="mb-4 p-3 rounded-lg bg-red-900/20 border border-red-800/30 text-red-400 text-sm flex items-center gap-2">
+                  <AlertTriangle size={14} /> {submitError}
+                </div>
+              )}
+
+              {/* Campaign info banner */}
+              <div className="p-3 rounded-xl bg-[#FF6B00]/5 border border-[#FF6B00]/20 mb-4">
+                <div className="text-xs text-[#FF6B00] font-medium">
+                  {campaign.name} — {campaign.payment_type === "flat" ? `₹${campaign.flat_rate}/video` : `₹${campaign.cpm} CPM`}
+                </div>
+                {campaign.min_views > 0 && (
+                  <div className="text-xs text-[#e3b341] mt-1 flex items-center gap-1">
+                    <AlertTriangle size={11} /> Minimum {campaign.min_views.toLocaleString()} views required per clip
+                  </div>
+                )}
+                {campaign.approval_type === "auto_min_views" && (
+                  <div className="text-xs text-blue-400 mt-1 flex items-center gap-1">
+                    <Info size={11} /> Clips are auto-approved once they reach the view threshold
+                  </div>
+                )}
+                {campaign.approval_type === "manual" && (
+                  <div className="text-xs text-[#8b949e] mt-1">Views are tracked automatically. An admin reviews each clip.</div>
+                )}
+              </div>
+
+              <div className="space-y-3">
+                <div>
+                  <label className="text-xs text-[#8b949e] mb-1.5 block">Clip Title <span className="text-[#484f58]">(optional)</span></label>
+                  <input placeholder="Give your clip a title..." value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+                </div>
+
+                <div>
+                  <label className="text-xs text-[#8b949e] mb-1.5 block">Video URL *</label>
+                  <input
+                    placeholder="https://www.instagram.com/reel/..."
+                    value={form.video_url}
+                    onChange={(e) => setForm({ ...form, video_url: e.target.value })}
+                  />
+                  <p className="text-[10px] text-[#484f58] mt-1">Views are tracked automatically after submission</p>
+                </div>
+
+                <button onClick={handleSubmit} disabled={submitting} className="btn-primary w-full justify-center">
+                  {submitting ? <><Loader size={14} className="animate-spin" /> Submitting...</> : <><Upload size={15} /> Submit Clip</>}
+                </button>
+              </div>
+            </>
           )}
-          {submitError && (
-            <div className="mb-4 p-3 rounded-lg bg-red-900/20 border border-red-800/30 text-red-400 text-sm flex items-center gap-2">
-              <AlertTriangle size={14} /> {submitError}
-            </div>
-          )}
-
-          {/* Campaign info banner */}
-          <div className="p-3 rounded-xl bg-[#FF6B00]/5 border border-[#FF6B00]/20 mb-4">
-            <div className="text-xs text-[#FF6B00] font-medium">
-              {campaign.name} — {campaign.payment_type === "flat" ? `₹${campaign.flat_rate}/video` : `₹${campaign.cpm} CPM`}
-            </div>
-            {campaign.min_views > 0 && (
-              <div className="text-xs text-[#e3b341] mt-1 flex items-center gap-1">
-                <AlertTriangle size={11} /> Minimum {campaign.min_views.toLocaleString()} views required per clip
-              </div>
-            )}
-            {campaign.approval_type === "direct" && (
-              <div className="text-xs text-green-400 mt-1 flex items-center gap-1">
-                <CheckCircle size={11} /> Clips are approved instantly on submission
-              </div>
-            )}
-            {campaign.approval_type === "auto_min_views" && (
-              <div className="text-xs text-blue-400 mt-1 flex items-center gap-1">
-                <Info size={11} /> Clips are auto-approved once they reach the view threshold
-              </div>
-            )}
-            {campaign.approval_type === "manual" && (
-              <div className="text-xs text-[#8b949e] mt-1">Views are tracked automatically. An admin reviews each clip.</div>
-            )}
-          </div>
-
-          <div className="space-y-3">
-            <div>
-              <label className="text-xs text-[#8b949e] mb-1.5 block">Clip Title <span className="text-[#484f58]">(optional)</span></label>
-              <input placeholder="Give your clip a title..." value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
-            </div>
-
-            <div>
-              <label className="text-xs text-[#8b949e] mb-1.5 block">Video URL *</label>
-              <input
-                placeholder="https://www.instagram.com/reel/..."
-                value={form.video_url}
-                onChange={(e) => setForm({ ...form, video_url: e.target.value })}
-              />
-              <p className="text-[10px] text-[#484f58] mt-1">Views are tracked automatically after submission</p>
-            </div>
-
-            <button onClick={handleSubmit} disabled={submitting} className="btn-primary w-full justify-center">
-              {submitting ? <><Loader size={14} className="animate-spin" /> Submitting...</> : <><Upload size={15} /> Submit Clip</>}
-            </button>
-          </div>
         </div>
       )}
 
@@ -236,15 +339,17 @@ export default function CampaignDetail() {
       )}
 
       {/* Bottom CTA */}
-      <div className="mt-6 card" style={{ background: "linear-gradient(135deg, #1a0a00, #0d1117)", borderColor: "#FF6B0020" }}>
-        <div className="text-center py-4">
-          <h3 className="text-white font-bold text-base mb-1">Ready to Submit Your Clips?</h3>
-          <p className="text-[#8b949e] text-sm mb-4">Submit your best clips and get paid for your engaging content.</p>
-          <button className="btn-primary mx-auto" onClick={() => setActiveSection("Submit")}>
-            <Upload size={15} /> Submit Clips Now
-          </button>
+      {canSubmit && (
+        <div className="mt-6 card" style={{ background: "linear-gradient(135deg, #1a0a00, #0d1117)", borderColor: "#FF6B0020" }}>
+          <div className="text-center py-4">
+            <h3 className="text-white font-bold text-base mb-1">Ready to Submit Your Clips?</h3>
+            <p className="text-[#8b949e] text-sm mb-4">Submit your best clips and get paid for your engaging content.</p>
+            <button className="btn-primary mx-auto" onClick={() => setActiveSection("Submit")}>
+              <Upload size={15} /> Submit Clips Now
+            </button>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
@@ -305,7 +410,6 @@ function ClipRow({ sub }) {
         </div>
       </div>
 
-      {/* Views column */}
       <div className="text-right hidden sm:block min-w-[110px]">
         {needsMore ? (
           <div>
@@ -319,7 +423,6 @@ function ClipRow({ sub }) {
         )}
       </div>
 
-      {/* Earnings */}
       <div className="text-sm font-bold font-mono w-20 text-right">
         {sub.status === "approved" && meetsMin
           ? <span className="text-[#FF6B00]">₹{parseFloat(sub.earnings || 0).toFixed(2)}</span>

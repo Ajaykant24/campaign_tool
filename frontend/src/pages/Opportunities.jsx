@@ -142,12 +142,19 @@ function CampaignCard({ campaign: c, gradient, onClick, dim }) {
         <PlatformDot color="#FF0000" />
       </div>
 
-      {/* Status badge */}
-      {c.status !== "active" && (
-        <div className="absolute top-3 left-3 text-[10px] bg-[#21262d] text-[#8b949e] px-2 py-0.5 rounded-full border border-[#30363d]">
-          {c.status}
-        </div>
-      )}
+      {/* Status / access badge */}
+      <div className="absolute top-3 left-3 flex flex-col gap-1">
+        {c.status !== "active" && (
+          <div className="text-[10px] bg-[#21262d] text-[#8b949e] px-2 py-0.5 rounded-full border border-[#30363d]">
+            {c.status}
+          </div>
+        )}
+        {c.join_type === "approval" && (
+          <div className="text-[10px] bg-blue-900/60 text-blue-300 px-2 py-0.5 rounded-full border border-blue-700/40">
+            Apply to Join
+          </div>
+        )}
+      </div>
 
       {/* Bottom content */}
       <div className="relative z-10 p-3.5">

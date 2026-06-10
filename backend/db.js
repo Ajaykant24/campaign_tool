@@ -51,7 +51,18 @@ const initDb = async () => {
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN flat_rate REAL DEFAULT 0"); } catch (_) {}
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN cover_image TEXT DEFAULT ''"); } catch (_) {}
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN approval_type TEXT DEFAULT 'manual'"); } catch (_) {}
+  try { await db.execute("ALTER TABLE campaigns ADD COLUMN join_type TEXT DEFAULT 'open'"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN last_view_update DATETIME"); } catch (_) {}
+
+  await db.execute(`CREATE TABLE IF NOT EXISTS campaign_members (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    campaign_id INTEGER NOT NULL,
+    clipper_id INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    applied_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    reviewed_at DATETIME,
+    UNIQUE(campaign_id, clipper_id)
+  )`);
 
   // Seed admin user if not exists
   const adminEmail = "ajaykant2400@gmail.com";
