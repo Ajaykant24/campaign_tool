@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCircle, Clock, Info } from "lucide-react";
+import { CheckCircle, Clock } from "lucide-react";
 import api from "../../utils/api";
 
 export default function Payments() {
@@ -22,7 +22,7 @@ export default function Payments() {
       {/* Payment Account */}
       <div className="card mb-4">
         <h2 className="text-sm font-semibold text-white mb-1">Payment Account</h2>
-        <p className="text-xs text-[#484f58] mb-4">Payouts are sent via UPI, Bank Transfer, or PayPal.</p>
+        <p className="text-xs text-[#484f58] mb-3">Payouts are sent via UPI, Bank Transfer, or PayPal.</p>
         <div className="flex items-center gap-3 p-3 rounded-xl bg-[#0d1117] border border-[#21262d]">
           <CheckCircle size={18} className="text-green-400 flex-shrink-0" />
           <div>
@@ -59,42 +59,51 @@ export default function Payments() {
             <div className="text-[#484f58] text-xs mt-1">Your admin will add them here</div>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-[#21262d]">
-                  <th className="text-left text-xs text-[#484f58] uppercase tracking-wider pb-2 font-medium">Campaign</th>
-                  <th className="text-right text-xs text-[#484f58] uppercase tracking-wider pb-2 font-medium">Views</th>
-                  <th className="text-right text-xs text-[#484f58] uppercase tracking-wider pb-2 font-medium">CPM</th>
-                  <th className="text-right text-xs text-[#484f58] uppercase tracking-wider pb-2 font-medium">Earning</th>
-                  <th className="text-right text-xs text-[#484f58] uppercase tracking-wider pb-2 font-medium">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {records.map((r) => (
-                  <tr key={r.id} className="border-b border-[#21262d] last:border-0">
-                    <td className="py-3 text-[#c9d1d9] text-xs max-w-[160px] truncate">
-                      <div>{r.campaign_name}</div>
-                      {r.note && <div className="text-[#484f58] mt-0.5">{r.note}</div>}
-                    </td>
-                    <td className="py-3 text-right text-[#8b949e] text-xs font-mono">{Number(r.views).toLocaleString()}</td>
-                    <td className="py-3 text-right text-[#8b949e] text-xs font-mono">₹{parseFloat(r.cpm).toFixed(2)}</td>
-                    <td className="py-3 text-right font-bold font-mono text-white text-xs">₹{parseFloat(r.earning).toFixed(2)}</td>
-                    <td className="py-3 text-right">
-                      {r.status === "completed" ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-green-400/10 text-green-400">
-                          <CheckCircle size={11} /> Completed
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-400/10 text-yellow-400">
-                          <Clock size={11} /> Pending
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="space-y-3">
+            {records.map((r) => (
+              <div key={r.id} className={`rounded-xl border p-4 ${
+                r.status === "completed"
+                  ? "bg-green-400/5 border-green-400/20"
+                  : "bg-[#0d1117] border-[#21262d]"
+              }`}>
+                {/* Top row: campaign name + status badge */}
+                <div className="flex items-start justify-between gap-2 mb-3">
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-white leading-snug">{r.campaign_name}</div>
+                    {r.note && <div className="text-xs text-[#484f58] mt-0.5">{r.note}</div>}
+                  </div>
+                  {r.status === "completed" ? (
+                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-green-400/15 border border-green-400/30 flex-shrink-0">
+                      <CheckCircle size={13} className="text-green-400" />
+                      <span className="text-xs font-semibold text-green-400">Completed</span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-yellow-400/15 border border-yellow-400/30 flex-shrink-0">
+                      <Clock size={13} className="text-yellow-400" />
+                      <span className="text-xs font-semibold text-yellow-400">Pending</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Stats row */}
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="bg-[#161b22] rounded-lg px-3 py-2">
+                    <div className="text-[10px] text-[#484f58] uppercase tracking-wider mb-0.5">Views</div>
+                    <div className="text-sm font-mono font-semibold text-[#c9d1d9]">{Number(r.views).toLocaleString()}</div>
+                  </div>
+                  <div className="bg-[#161b22] rounded-lg px-3 py-2">
+                    <div className="text-[10px] text-[#484f58] uppercase tracking-wider mb-0.5">CPM</div>
+                    <div className="text-sm font-mono font-semibold text-[#c9d1d9]">₹{parseFloat(r.cpm).toFixed(2)}</div>
+                  </div>
+                  <div className="bg-[#161b22] rounded-lg px-3 py-2">
+                    <div className="text-[10px] text-[#484f58] uppercase tracking-wider mb-0.5">Earning</div>
+                    <div className={`text-sm font-mono font-bold ${r.status === "completed" ? "text-green-400" : "text-[#FF6B00]"}`}>
+                      ₹{parseFloat(r.earning).toFixed(2)}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </div>
