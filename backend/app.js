@@ -4,7 +4,7 @@ const cors = require("cors");
 
 const app = express();
 app.use(cors({ origin: process.env.FRONTEND_URL || "*" }));
-app.use(express.json());
+app.use(express.json({ limit: "2mb" }));
 
 app.use("/api/auth", require("./routes/auth"));
 app.use("/api/users", require("./routes/users"));

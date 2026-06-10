@@ -72,15 +72,15 @@ export default function AdminCampaigns() {
     const url = URL.createObjectURL(file);
     img.onload = () => {
       URL.revokeObjectURL(url);
-      const MAX_W = 1280;
-      const scale = Math.min(1, MAX_W / img.width);
+      const MAX_DIM = 800;
+      const scale = Math.min(1, MAX_DIM / img.width, MAX_DIM / img.height);
       const canvas = document.createElement("canvas");
       canvas.width = Math.round(img.width * scale);
       canvas.height = Math.round(img.height * scale);
       canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
       let quality = 0.85;
       let dataUrl = canvas.toDataURL("image/jpeg", quality);
-      while (dataUrl.length > 280 * 1024 && quality > 0.4) {
+      while (dataUrl.length > 200 * 1024 && quality > 0.4) {
         quality -= 0.1;
         dataUrl = canvas.toDataURL("image/jpeg", quality);
       }
