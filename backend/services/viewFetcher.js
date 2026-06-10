@@ -1,21 +1,20 @@
 const https = require("https");
 const http = require("http");
 
-// ─── HTTP helper (follows redirects) ─────────────────────────────────────────
-function httpsGet(url, headers = {}) {
+// ─── HTTP helper (follows redirects, max 2) ───────────────────────────────────
+function httpsGet(url, headers = {}, redirects = 2) {
   return new Promise((resolve, reject) => {
     const lib = url.startsWith("https") ? https : http;
     const req = lib.get(url, { headers }, (res) => {
-      // Follow one redirect
-      if ((res.statusCode === 301 || res.statusCode === 302) && res.headers.location) {
-        return httpsGet(res.headers.location, headers).then(resolve).catch(reject);
+      if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && redirects > 0) {
+        return httpsGet(res.headers.location, headers, redirects - 1).then(resolve).catch(reject);
       }
       let data = "";
       res.on("data", (c) => (data += c));
       res.on("end", () => resolve({ status: res.statusCode, body: data, headers: res.headers }));
     });
     req.on("error", reject);
-    req.setTimeout(12000, () => { req.destroy(); reject(new Error("Timeout")); });
+    req.setTimeout(14000, () => { req.destroy(); reject(new Error("Timeout")); });
   });
 }
 
@@ -33,70 +32,73 @@ function extractInstagramShortcode(url) {
   return m ? m[1] : null;
 }
 
-// ─── Instagram view fetch (requires INSTAGRAM_SESSION_ID in .env) ─────────────
+// ─── Browser-like headers ─────────────────────────────────────────────────────
+const BROWSER_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1";
+
+// ─── Instagram view fetch ─────────────────────────────────────────────────────
 async function fetchInstagramViews(url) {
   const sessionId = process.env.INSTAGRAM_SESSION_ID;
-  if (!sessionId) return { views: null, error: "Set INSTAGRAM_SESSION_ID in .env to enable auto-tracking" };
-
   const shortcode = extractInstagramShortcode(url);
   if (!shortcode) return { views: null, error: "Invalid Instagram URL" };
 
-  const BROWSER_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+  const sessionHeaders = sessionId ? {
+    "Cookie": `sessionid=${sessionId}`,
+    "X-IG-App-ID": "936619743392459",
+    "X-IG-WWW-Claim": "0",
+  } : {};
+
+  const BASE_HEADERS = {
+    "User-Agent": BROWSER_UA,
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "Accept-Language": "en-US,en;q=0.9",
     "Accept-Encoding": "identity",
-    "Cookie": `sessionid=${sessionId}`,
-    "Sec-Fetch-Dest": "document",
-    "Sec-Fetch-Mode": "navigate",
-    "Sec-Fetch-Site": "none",
     "Cache-Control": "no-cache",
   };
 
-  // Attempt 1: Instagram internal API (works with valid session)
-  try {
-    const apiUrl = `https://www.instagram.com/api/v1/media/${shortcode}/info/`;
-    const { status, body } = await httpsGet(apiUrl, {
-      ...BROWSER_HEADERS,
-      "Accept": "application/json",
-      "X-IG-App-ID": "936619743392459",
-      "X-Requested-With": "XMLHttpRequest",
-    });
-    if (status === 200) {
-      const data = JSON.parse(body);
-      const item = data?.items?.[0];
-      const views = item?.play_count ?? item?.view_count ?? item?.video_view_count;
-      if (views !== undefined) return { views: parseInt(views), error: null };
-    }
-  } catch {}
+  // Attempt 1: i.instagram.com media info endpoint (requires session)
+  if (sessionId) {
+    try {
+      const { status, body } = await httpsGet(
+        `https://i.instagram.com/api/v1/media/by/code/?code=${shortcode}`,
+        { ...BASE_HEADERS, ...sessionHeaders, "Accept": "application/json" }
+      );
+      if (status === 200) {
+        const data = JSON.parse(body);
+        const item = data?.items?.[0];
+        const views = item?.play_count ?? item?.view_count ?? item?.video_view_count;
+        if (views !== undefined && views !== null) return { views: parseInt(views), error: null };
+      }
+    } catch {}
 
-  // Attempt 2: GraphQL query (shortcode_media)
-  try {
-    const vars = encodeURIComponent(JSON.stringify({ shortcode }));
-    const gqlUrl = `https://www.instagram.com/graphql/query/?query_hash=2b0673e0dc4580674a88d2953c9f759&variables=${vars}`;
-    const { status, body } = await httpsGet(gqlUrl, {
-      ...BROWSER_HEADERS,
-      "Accept": "application/json",
-      "X-IG-App-ID": "936619743392459",
-    });
-    if (status === 200) {
-      const data = JSON.parse(body);
-      const media = data?.data?.shortcode_media;
-      const views = media?.video_view_count ?? media?.edge_media_preview_like?.count;
-      if (views !== undefined) return { views: parseInt(views), error: null };
-    }
-  } catch {}
+    // Attempt 2: web API info endpoint
+    try {
+      const { status, body } = await httpsGet(
+        `https://www.instagram.com/api/v1/media/${shortcode}/info/`,
+        { ...BASE_HEADERS, ...sessionHeaders, "Accept": "application/json" }
+      );
+      if (status === 200) {
+        const data = JSON.parse(body);
+        const item = data?.items?.[0];
+        const views = item?.play_count ?? item?.view_count ?? item?.video_view_count;
+        if (views !== undefined && views !== null) return { views: parseInt(views), error: null };
+      }
+    } catch {}
+  }
 
-  // Attempt 3: Full page scrape — parse embedded JSON blobs
+  // Attempt 3: Embed page scrape (public — no session needed)
+  // Instagram's captioned embed HTML contains view count data
   try {
-    const pageUrl = `https://www.instagram.com/reel/${shortcode}/`;
-    const { status, body } = await httpsGet(pageUrl, BROWSER_HEADERS);
+    const { status, body } = await httpsGet(
+      `https://www.instagram.com/reel/${shortcode}/embed/captioned/`,
+      { ...BASE_HEADERS, "Accept": "text/html" }
+    );
     if (status === 200) {
-      // Instagram embeds data in script tags — search for play_count patterns
       const patterns = [
         /"play_count"\s*:\s*(\d+)/,
         /"video_view_count"\s*:\s*(\d+)/,
         /"view_count"\s*:\s*(\d+)/,
+        /playCount['"]\s*:\s*['"]?(\d+)/,
+        /viewCount['"]\s*:\s*['"]?(\d+)/,
         /(\d[\d,]+)\s*(?:plays|views)/i,
       ];
       for (const p of patterns) {
@@ -109,7 +111,33 @@ async function fetchInstagramViews(url) {
     }
   } catch {}
 
-  return { views: null, error: "Could not auto-fetch Instagram views. Admin will verify manually." };
+  // Attempt 4: Full page HTML (may contain JSON blobs in script tags)
+  try {
+    const { status, body } = await httpsGet(
+      `https://www.instagram.com/reel/${shortcode}/`,
+      { ...BASE_HEADERS, ...sessionHeaders }
+    );
+    if (status === 200) {
+      const patterns = [
+        /"play_count"\s*:\s*(\d+)/,
+        /"video_view_count"\s*:\s*(\d+)/,
+        /("view_count"|viewCount)\s*[":]\s*["']?(\d+)/,
+      ];
+      for (const p of patterns) {
+        const m = body.match(p);
+        if (m) {
+          const raw = m[2] ?? m[1];
+          const views = parseInt(raw.replace(/,/g, ""));
+          if (views > 0) return { views, error: null };
+        }
+      }
+    }
+  } catch {}
+
+  if (!sessionId) {
+    return { views: null, error: "Set INSTAGRAM_SESSION_ID in Vercel env to enable auto-tracking" };
+  }
+  return { views: null, error: "Could not fetch Instagram views — session may have expired" };
 }
 
 // ─── Main entry ───────────────────────────────────────────────────────────────
@@ -130,7 +158,7 @@ async function fetchViews(videoUrl) {
     platform,
     views: null,
     canAutoFetch: false,
-    error: `${platform} views cannot be auto-fetched. Admin will verify manually.`,
+    error: `${platform} views must be entered manually by an admin.`,
   };
 }
 

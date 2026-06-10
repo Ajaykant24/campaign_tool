@@ -140,6 +140,28 @@ router.get("/:id/members", authMiddleware, adminOnly, async (req, res) => {
   res.json(result.rows);
 });
 
+// Leaderboard — ranked clippers for a campaign (authenticated clippers + admins)
+router.get("/:id/leaderboard", authMiddleware, async (req, res) => {
+  const result = await db.execute({
+    sql: `SELECT s.clipper_id,
+            u.name,
+            SUM(s.views) as total_views,
+            COUNT(s.id) as clip_count,
+            SUM(CASE
+              WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
+              WHEN c.payment_type='flat' THEN c.flat_rate
+              ELSE c.cpm * s.views / 1000.0 END) as total_earned
+          FROM submissions s
+          JOIN users u ON s.clipper_id = u.id
+          JOIN campaigns c ON s.campaign_id = c.id
+          WHERE s.campaign_id = ? AND s.status = 'approved'
+          GROUP BY s.clipper_id
+          ORDER BY total_views DESC`,
+    args: [req.params.id],
+  });
+  res.json(result.rows);
+});
+
 // Admin: approve or reject an applicant
 router.patch("/:id/members/:userId", authMiddleware, adminOnly, async (req, res) => {
   const { status } = req.body;

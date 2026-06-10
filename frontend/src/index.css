@@ -183,6 +183,10 @@ input::placeholder { color: #484f58 !important; }
 .tab-pill:hover { color: #c9d1d9; }
 .tab-pill.active { background: #FF6B00; color: #fff; }
 
+/* Hide scrollbar utility */
+.scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+.scrollbar-hide::-webkit-scrollbar { display: none; }
+
 /* Avatar circle */
 .avatar {
   width: 32px;

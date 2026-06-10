@@ -73,17 +73,20 @@ function AvatarDropdown({ user, logout, navigate }) {
 }
 
 function ClipperLayout({ user, logout }) {
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
 
-  useEffect(() => {
-    const onResize = () => { if (window.innerWidth >= 768) setOpen(false); };
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
+  const close = () => setOpen(false);
+
+  const clipperLinks = [
+    { to: "/dashboard", end: true, icon: LayoutDashboard, label: "Opportunities" },
+    { to: "/dashboard/submissions", icon: Video, label: "My Submissions" },
+    { to: "/dashboard/settings", icon: Settings, label: "Settings" },
+  ];
 
   return (
     <div className="min-h-screen" style={{ background: "#0d1117" }}>
-      {/* Mobile top bar with hamburger (hidden on desktop) */}
+      {/* Mobile top bar (hidden on desktop) */}
       <header className="md:hidden topnav">
         <button onClick={() => setOpen(true)} aria-label="Open menu"
           className="text-[#8b949e] hover:text-white p-1 -ml-1 transition-colors">
@@ -95,57 +98,80 @@ function ClipperLayout({ user, logout }) {
         </div>
       </header>
 
-      {/* Backdrop (mobile only, when drawer open) */}
+      {/* Backdrop — mobile only */}
       {open && (
-        <div onClick={() => setOpen(false)}
-          className="fixed inset-0 bg-black/60 z-40 md:hidden" aria-hidden="true" />
+        <div onClick={close} className="fixed inset-0 bg-black/60 z-40 md:hidden" aria-hidden="true" />
       )}
 
-      {/* Sidebar drawer: off-canvas on mobile, fixed-visible on desktop */}
-      <aside
-        className={`w-64 sm:w-56 bg-[#161b22] border-r border-[#21262d] flex flex-col fixed inset-y-0 left-0 z-50 transform transition-transform duration-200 ease-in-out ${
-          open ? "translate-x-0" : "-translate-x-full"
-        } md:translate-x-0`}>
-        <div className="px-5 py-4 border-b border-[#21262d] flex items-start justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-[#FF6B00] flex items-center justify-center text-xs font-bold text-white">C</div>
-              <span className="font-bold text-sm text-white tracking-wide">Companion</span>
-            </div>
+      {/* Bottom sheet — mobile only */}
+      <div
+        className={`fixed bottom-0 inset-x-0 z-50 md:hidden rounded-t-2xl transform transition-transform duration-300 ease-out ${
+          open ? "translate-y-0" : "translate-y-full"
+        }`}
+        style={{ background: "#161b22", borderTop: "1px solid #21262d" }}
+      >
+        {/* Drag handle */}
+        <div className="flex justify-center pt-3 pb-1">
+          <div className="w-10 h-1 rounded-full bg-[#30363d]" />
+        </div>
+
+        {/* User info */}
+        <div className="flex items-center gap-3 px-5 py-3 border-b border-[#21262d]">
+          <div className="avatar">{user.name?.[0]?.toUpperCase() || "C"}</div>
+          <div className="min-w-0">
+            <div className="text-sm font-semibold text-white truncate">{user.name}</div>
+            <div className="text-xs text-[#484f58] truncate">{user.email}</div>
           </div>
-          <button onClick={() => setOpen(false)} aria-label="Close menu"
-            className="md:hidden text-[#8b949e] hover:text-white p-1 -mr-1 transition-colors">
-            <X size={20} />
+        </div>
+
+        {/* Nav links */}
+        <nav className="px-3 py-3 space-y-0.5">
+          {clipperLinks.map(({ to, end, icon: Icon, label }) => (
+            <NavLink key={to} to={to} end={end} onClick={close}
+              className={({ isActive }) =>
+                `flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all ${
+                  isActive
+                    ? "bg-[#FF6B00]/10 text-[#FF6B00] border border-[#FF6B00]/20"
+                    : "text-[#8b949e] hover:text-white hover:bg-[#21262d]"
+                }`
+              }>
+              <Icon size={18} />
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+
+        {/* Sign out */}
+        <div className="px-3 pb-6 pt-1 border-t border-[#21262d]">
+          <button onClick={() => { close(); logout(); }}
+            className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-red-400 hover:bg-red-400/10 w-full transition-all">
+            <LogOut size={18} /> Sign out
           </button>
+        </div>
+      </div>
+
+      {/* Desktop sidebar: fixed-visible on md+ */}
+      <aside className="hidden md:flex w-56 bg-[#161b22] border-r border-[#21262d] flex-col fixed inset-y-0 left-0">
+        <div className="px-5 py-4 border-b border-[#21262d]">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-lg bg-[#FF6B00] flex items-center justify-center text-xs font-bold text-white">C</div>
+            <span className="font-bold text-sm text-white tracking-wide">Companion</span>
+          </div>
         </div>
 
         <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
-          <NavLink to="/dashboard" end onClick={() => setOpen(false)}
-            className={({ isActive }) =>
-              `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all ${
-                isActive ? "bg-[#FF6B00]/10 text-[#FF6B00] border border-[#FF6B00]/20" : "text-[#8b949e] hover:text-[#c9d1d9] hover:bg-[#21262d]"
-              }`}>
-            <LayoutDashboard size={16} />
-            <span className="font-medium">Opportunities</span>
-          </NavLink>
-
-          <NavLink to="/dashboard/submissions" onClick={() => setOpen(false)}
-            className={({ isActive }) =>
-              `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all ${
-                isActive ? "bg-[#FF6B00]/10 text-[#FF6B00] border border-[#FF6B00]/20" : "text-[#8b949e] hover:text-[#c9d1d9] hover:bg-[#21262d]"
-              }`}>
-            <Video size={16} />
-            <span className="font-medium">My Submissions</span>
-          </NavLink>
-
-          <NavLink to="/dashboard/settings" onClick={() => setOpen(false)}
-            className={({ isActive }) =>
-              `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all ${
-                isActive ? "bg-[#FF6B00]/10 text-[#FF6B00] border border-[#FF6B00]/20" : "text-[#8b949e] hover:text-[#c9d1d9] hover:bg-[#21262d]"
-              }`}>
-            <Settings size={16} />
-            <span className="font-medium">Settings</span>
-          </NavLink>
+          {clipperLinks.map(({ to, end, icon: Icon, label }) => (
+            <NavLink key={to} to={to} end={end}
+              className={({ isActive }) =>
+                `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all ${
+                  isActive
+                    ? "bg-[#FF6B00]/10 text-[#FF6B00] border border-[#FF6B00]/20"
+                    : "text-[#8b949e] hover:text-[#c9d1d9] hover:bg-[#21262d]"
+                }`}>
+              <Icon size={16} />
+              <span className="font-medium">{label}</span>
+            </NavLink>
+          ))}
         </nav>
 
         <div className="px-3 pb-4 border-t border-[#21262d] pt-4">

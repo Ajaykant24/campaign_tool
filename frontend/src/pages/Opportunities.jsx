@@ -66,7 +66,7 @@ export default function Opportunities() {
           {showActive && filterList(active).length > 0 && (
             <section className="mb-8">
               <h2 className="text-sm font-semibold text-white mb-3">Active Campaigns</h2>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {filterList(active).map((c, i) => (
                   <CampaignCard key={c.id} campaign={c} gradient={GRADIENTS[i % GRADIENTS.length]}
                     onClick={() => navigate(`/dashboard/campaign/${c.id}`)} />
@@ -78,7 +78,7 @@ export default function Opportunities() {
           {showCompleted && filterList(completed).length > 0 && (
             <section>
               <h2 className="text-sm font-semibold text-white mb-3">Completed Campaigns</h2>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {filterList(completed).map((c, i) => (
                   <CampaignCard key={c.id} campaign={c} gradient={GRADIENTS[(i + 4) % GRADIENTS.length]}
                     onClick={() => navigate(`/dashboard/campaign/${c.id}`)} dim />
@@ -112,7 +112,7 @@ function CampaignCard({ campaign: c, gradient, onClick, dim }) {
       style={{
         border: "1px solid rgba(255,107,0,0.15)",
         opacity: dim ? 0.6 : 1,
-        minHeight: 240,
+        minHeight: 260,
         display: "flex",
         flexDirection: "column",
         justifyContent: "flex-end",

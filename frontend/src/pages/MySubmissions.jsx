@@ -94,7 +94,7 @@ export default function MySubmissions() {
               key={g.id}
               group={g}
               gradient={GRADIENTS[i % GRADIENTS.length]}
-              onClick={() => navigate(`/dashboard/campaign/${g.id}`)}
+              onClick={() => navigate(`/dashboard/submissions/${g.id}`)}
             />
           ))}
         </div>

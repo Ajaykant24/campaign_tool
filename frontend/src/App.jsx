@@ -8,6 +8,7 @@ import AdminCampaigns from "./pages/AdminCampaigns";
 import AdminUsers from "./pages/AdminUsers";
 import Opportunities from "./pages/Opportunities";
 import CampaignDetail from "./pages/CampaignDetail";
+import CampaignSubmissions from "./pages/submissions/CampaignSubmissions";
 import MySubmissions from "./pages/MySubmissions";
 import SettingsLayout from "./pages/settings/SettingsLayout";
 import SettingsOverview from "./pages/settings/SettingsOverview";
@@ -63,6 +64,7 @@ function AppRoutes() {
         <Route index element={<Opportunities />} />
         <Route path="campaign/:id" element={<CampaignDetail />} />
         <Route path="submissions" element={<MySubmissions />} />
+        <Route path="submissions/:campaignId" element={<CampaignSubmissions />} />
 
         {/* Settings nested */}
         <Route path="settings" element={<SettingsLayout />}>
