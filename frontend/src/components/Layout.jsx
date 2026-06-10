@@ -19,7 +19,7 @@ export default function Layout({ role }) {
     navigate("/login");
   };
 
-  if (role === "clipper") return <ClipperLayout user={user} logout={logout} navigate={navigate} />;
+  if (role === "clipper") return <ClipperLayout user={user} logout={logout} />;
   return <AdminLayout user={user} logout={logout} />;
 }
 
@@ -72,36 +72,98 @@ function AvatarDropdown({ user, logout, navigate }) {
   );
 }
 
-function ClipperLayout({ user, logout, navigate }) {
+function ClipperLayout({ user, logout }) {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const onResize = () => { if (window.innerWidth >= 768) setOpen(false); };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
   return (
     <div className="min-h-screen" style={{ background: "#0d1117" }}>
-      <nav className="topnav">
-        <Link to="/dashboard" className="flex items-center gap-2 mr-3 sm:mr-8 shrink-0">
+      {/* Mobile top bar with hamburger (hidden on desktop) */}
+      <header className="md:hidden topnav">
+        <button onClick={() => setOpen(true)} aria-label="Open menu"
+          className="text-[#8b949e] hover:text-white p-1 -ml-1 transition-colors">
+          <Menu size={22} />
+        </button>
+        <div className="flex items-center gap-2 ml-3">
           <div className="w-7 h-7 rounded-lg bg-[#FF6B00] flex items-center justify-center text-xs font-bold text-white">C</div>
           <span className="font-bold text-sm text-white tracking-wide">Companion</span>
-        </Link>
+        </div>
+      </header>
 
-        <div className="flex items-center gap-1 flex-1 min-w-0">
-          <NavLink to="/dashboard" end
-            className={({ isActive }) =>
-              `px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${isActive ? "text-white bg-[#21262d]" : "text-[#8b949e] hover:text-white hover:bg-[#21262d]"}`}>
-            Opportunities
-          </NavLink>
-          <NavLink to="/dashboard/submissions"
-            className={({ isActive }) =>
-              `px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${isActive ? "text-white bg-[#21262d]" : "text-[#8b949e] hover:text-white hover:bg-[#21262d]"}`}>
-            My Submissions
-          </NavLink>
+      {/* Backdrop (mobile only, when drawer open) */}
+      {open && (
+        <div onClick={() => setOpen(false)}
+          className="fixed inset-0 bg-black/60 z-40 md:hidden" aria-hidden="true" />
+      )}
+
+      {/* Sidebar drawer: off-canvas on mobile, fixed-visible on desktop */}
+      <aside
+        className={`w-64 sm:w-56 bg-[#161b22] border-r border-[#21262d] flex flex-col fixed inset-y-0 left-0 z-50 transform transition-transform duration-200 ease-in-out ${
+          open ? "translate-x-0" : "-translate-x-full"
+        } md:translate-x-0`}>
+        <div className="px-5 py-4 border-b border-[#21262d] flex items-start justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-lg bg-[#FF6B00] flex items-center justify-center text-xs font-bold text-white">C</div>
+              <span className="font-bold text-sm text-white tracking-wide">Companion</span>
+            </div>
+          </div>
+          <button onClick={() => setOpen(false)} aria-label="Close menu"
+            className="md:hidden text-[#8b949e] hover:text-white p-1 -mr-1 transition-colors">
+            <X size={20} />
+          </button>
         </div>
 
-        <div className="flex items-center gap-3">
-          <span className="text-sm text-[#8b949e] hidden sm:block">{user.name}</span>
-          <AvatarDropdown user={user} logout={logout} navigate={navigate} />
-        </div>
-      </nav>
+        <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
+          <NavLink to="/dashboard" end onClick={() => setOpen(false)}
+            className={({ isActive }) =>
+              `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all ${
+                isActive ? "bg-[#FF6B00]/10 text-[#FF6B00] border border-[#FF6B00]/20" : "text-[#8b949e] hover:text-[#c9d1d9] hover:bg-[#21262d]"
+              }`}>
+            <LayoutDashboard size={16} />
+            <span className="font-medium">Opportunities</span>
+          </NavLink>
 
-      <main className="max-w-5xl mx-auto px-4 py-6">
-        <Outlet />
+          <NavLink to="/dashboard/submissions" onClick={() => setOpen(false)}
+            className={({ isActive }) =>
+              `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all ${
+                isActive ? "bg-[#FF6B00]/10 text-[#FF6B00] border border-[#FF6B00]/20" : "text-[#8b949e] hover:text-[#c9d1d9] hover:bg-[#21262d]"
+              }`}>
+            <Video size={16} />
+            <span className="font-medium">My Submissions</span>
+          </NavLink>
+
+          <NavLink to="/dashboard/settings" onClick={() => setOpen(false)}
+            className={({ isActive }) =>
+              `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all ${
+                isActive ? "bg-[#FF6B00]/10 text-[#FF6B00] border border-[#FF6B00]/20" : "text-[#8b949e] hover:text-[#c9d1d9] hover:bg-[#21262d]"
+              }`}>
+            <Settings size={16} />
+            <span className="font-medium">Settings</span>
+          </NavLink>
+        </nav>
+
+        <div className="px-3 pb-4 border-t border-[#21262d] pt-4">
+          <div className="px-3 py-2 mb-1">
+            <div className="text-xs text-[#c9d1d9] font-medium truncate">{user.name}</div>
+            <div className="text-xs text-[#484f58] truncate">{user.email}</div>
+          </div>
+          <button onClick={logout}
+            className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-[#8b949e] hover:text-red-400 hover:bg-red-400/10 w-full transition-all">
+            <LogOut size={16} /> <span>Logout</span>
+          </button>
+        </div>
+      </aside>
+
+      <main className="md:ml-56 p-4 sm:p-6 min-h-screen">
+        <div className="max-w-5xl mx-auto">
+          <Outlet />
+        </div>
       </main>
     </div>
   );
