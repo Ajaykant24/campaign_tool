@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { Outlet, NavLink, useNavigate, Link } from "react-router-dom";
-import { LayoutDashboard, Video, Megaphone, Users, LogOut, Settings, User, ChevronDown, Menu, X, CreditCard } from "lucide-react";
+import { LayoutDashboard, Video, Megaphone, Users, LogOut, Settings, User, Menu, X, CreditCard, AtSign, BarChart2 } from "lucide-react";
 
 const adminLinks = [
   { to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
@@ -83,6 +83,15 @@ function ClipperLayout({ user, logout }) {
     { to: "/dashboard", end: true, icon: LayoutDashboard, label: "Opportunities" },
     { to: "/dashboard/submissions", icon: Video, label: "My Submissions" },
     { to: "/dashboard/settings", icon: Settings, label: "Settings" },
+  ];
+
+  const quickLinks = [
+    { to: "/dashboard", end: true, icon: LayoutDashboard, label: "Opportunities" },
+    { to: "/dashboard/submissions", icon: Video, label: "My Submissions" },
+    { to: "/dashboard/settings", end: true, icon: BarChart2, label: "Overview" },
+    { to: "/dashboard/settings/account", icon: User, label: "Account" },
+    { to: "/dashboard/settings/social-accounts", icon: AtSign, label: "Social Accounts" },
+    { to: "/dashboard/settings/payments", icon: CreditCard, label: "Payments" },
   ];
 
   return (
@@ -187,9 +196,30 @@ function ClipperLayout({ user, logout }) {
         </div>
       </aside>
 
-      <main className="md:ml-56 p-4 sm:p-6 min-h-screen">
-        <div className="max-w-5xl mx-auto">
-          <Outlet />
+      <main className="md:ml-56 min-h-screen">
+        {/* Persistent quick-access pill nav */}
+        <div className="sticky top-0 z-30 px-4 py-2.5 border-b border-[#21262d]" style={{ background: "#0d1117" }}>
+          <div className="flex gap-2 overflow-x-auto scrollbar-hide max-w-5xl mx-auto">
+            {quickLinks.map(({ to, end, icon: Icon, label }) => (
+              <NavLink key={to} to={to} end={end}
+                className={({ isActive }) =>
+                  `flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 transition-all border ${
+                    isActive
+                      ? "bg-[#FF6B00]/15 text-[#FF6B00] border-[#FF6B00]/40"
+                      : "text-[#8b949e] border-[#21262d] hover:text-white hover:border-[#484f58] hover:bg-[#21262d]"
+                  }`
+                }>
+                <Icon size={12} />
+                {label}
+              </NavLink>
+            ))}
+          </div>
+        </div>
+
+        <div className="p-4 sm:p-6">
+          <div className="max-w-5xl mx-auto">
+            <Outlet />
+          </div>
         </div>
       </main>
     </div>
