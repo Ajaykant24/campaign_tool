@@ -50,6 +50,7 @@ const initDb = async () => {
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN payment_type TEXT DEFAULT 'cpm'"); } catch (_) {}
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN flat_rate REAL DEFAULT 0"); } catch (_) {}
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN cover_image TEXT DEFAULT ''"); } catch (_) {}
+  try { await db.execute("ALTER TABLE campaigns ADD COLUMN approval_type TEXT DEFAULT 'manual'"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN last_view_update DATETIME"); } catch (_) {}
 
   // Seed admin user if not exists

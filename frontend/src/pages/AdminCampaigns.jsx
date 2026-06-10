@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
-import { Plus, Pencil, Trash2, Megaphone } from "lucide-react";
+import { useEffect, useState, useRef } from "react";
+import { Plus, Pencil, Trash2, Megaphone, ImageIcon } from "lucide-react";
 import api from "../utils/api";
 
 const EMPTY_FORM = {
   name: "", description: "", payment_type: "cpm", cpm: "", flat_rate: "",
-  max_payout: "", min_views: "", cover_image: "", status: "active"
+  max_payout: "", min_views: "", cover_image: "", status: "active", approval_type: "manual"
 };
 
 export default function AdminCampaigns() {
@@ -54,11 +54,22 @@ export default function AdminCampaigns() {
       min_views: c.min_views || "",
       cover_image: c.cover_image || "",
       status: c.status,
+      approval_type: c.approval_type || "manual",
     });
     setShowForm(true);
   };
 
   const f = (k, v) => setForm((p) => ({ ...p, [k]: v }));
+
+  const imgRef = useRef(null);
+  const handleImageUpload = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 500 * 1024) { alert("Image must be under 500 KB"); return; }
+    const reader = new FileReader();
+    reader.onload = (ev) => f("cover_image", ev.target.result);
+    reader.readAsDataURL(file);
+  };
 
   return (
     <div>
@@ -87,8 +98,24 @@ export default function AdminCampaigns() {
 
             {/* Cover image */}
             <div>
-              <label className="text-xs text-[#777] mb-1 block">Cover Image URL <span className="text-[#444]">(optional)</span></label>
-              <input placeholder="https://..." value={form.cover_image} onChange={(e) => f("cover_image", e.target.value)} />
+              <label className="text-xs text-[#777] mb-1 block">Cover Image <span className="text-[#444]">(optional, max 500 KB)</span></label>
+              <input type="hidden" ref={imgRef} />
+              <div className="flex gap-2 items-center">
+                <button type="button" onClick={() => { const el = document.getElementById("cover-img-input"); el && el.click(); }}
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#30363d] bg-[#0d1117] text-xs text-[#8b949e] hover:border-[#555] transition-all">
+                  <ImageIcon size={13} /> Upload Image
+                </button>
+                <input id="cover-img-input" type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
+                {form.cover_image && !form.cover_image.startsWith("data:") && (
+                  <span className="text-[10px] text-[#555] truncate max-w-[140px]">URL set</span>
+                )}
+                {form.cover_image && form.cover_image.startsWith("data:") && (
+                  <span className="text-[10px] text-green-500">Image uploaded</span>
+                )}
+                {form.cover_image && (
+                  <button type="button" onClick={() => f("cover_image", "")} className="text-[10px] text-red-400 hover:text-red-300">✕ Remove</button>
+                )}
+              </div>
             </div>
 
             {/* Description — full width */}
@@ -159,6 +186,28 @@ export default function AdminCampaigns() {
                 <option value="paused">Paused</option>
                 <option value="closed">Closed</option>
               </select>
+            </div>
+
+            {/* Approval type */}
+            <div className="sm:col-span-2">
+              <label className="text-xs text-[#777] mb-2 block">Clip Approval Mode *</label>
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { value: "manual", label: "Manual Review", desc: "Admin approves each clip" },
+                  { value: "auto_min_views", label: "Auto on Min Views", desc: "Auto-approved when views threshold is met" },
+                  { value: "direct", label: "Direct Join", desc: "Clips approved instantly on submit" },
+                ].map(({ value, label, desc }) => (
+                  <button key={value} type="button" onClick={() => f("approval_type", value)}
+                    className={`p-2.5 rounded-lg text-left text-xs border transition-all ${
+                      form.approval_type === value
+                        ? "bg-[#FF6B00]/10 border-[#FF6B00] text-[#FF6B00]"
+                        : "bg-[#0d1117] border-[#30363d] text-[#8b949e] hover:border-[#555]"
+                    }`}>
+                    <div className="font-medium mb-0.5">{label}</div>
+                    <div className={`text-[10px] leading-tight ${form.approval_type === value ? "text-[#FF6B00]/70" : "text-[#555]"}`}>{desc}</div>
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 

@@ -6,12 +6,13 @@ const { authMiddleware, adminOnly } = require("../middleware/auth");
 router.get("/", authMiddleware, async (req, res) => {
   const result = await db.execute(`
     SELECT c.id, c.name, c.description, c.cpm, c.flat_rate, c.payment_type,
-      c.max_payout, c.min_views, c.cover_image, c.status, c.created_at,
+      c.max_payout, c.min_views, c.cover_image, c.status, c.created_at, c.approval_type,
       COUNT(s.id) as total_submissions,
       SUM(CASE WHEN s.status='approved' THEN 1 ELSE 0 END) as approved_count,
       SUM(CASE WHEN s.status='approved' THEN s.views ELSE 0 END) as total_views,
       SUM(CASE WHEN s.status='approved' THEN
-        CASE WHEN c.payment_type='flat' THEN c.flat_rate
+        CASE WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
+        WHEN c.payment_type='flat' THEN c.flat_rate
         ELSE c.cpm * s.views / 1000.0 END
       ELSE 0 END) as total_earned,
       COUNT(DISTINCT s.clipper_id) as total_clippers
@@ -29,14 +30,14 @@ router.get("/:id", authMiddleware, async (req, res) => {
 });
 
 router.post("/", authMiddleware, adminOnly, async (req, res) => {
-  const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status } = req.body;
+  const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type } = req.body;
   if (!name) return res.status(400).json({ error: "Campaign name required" });
   if (payment_type === "flat" && !flat_rate) return res.status(400).json({ error: "Flat rate required" });
   if (payment_type !== "flat" && !cpm) return res.status(400).json({ error: "CPM rate required" });
 
   const result = await db.execute({
-    sql: `INSERT INTO campaigns (name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, created_by)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT INTO campaigns (name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, created_by)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       name,
       description || "",
@@ -47,6 +48,7 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
       parseInt(min_views || 0),
       cover_image || "",
       status || "active",
+      approval_type || "manual",
       req.user.id,
     ],
   });
@@ -54,14 +56,15 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
 });
 
 router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
-  const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status } = req.body;
+  const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type } = req.body;
   await db.execute({
     sql: `UPDATE campaigns SET
       name=COALESCE(?,name), description=COALESCE(?,description),
       cpm=COALESCE(?,cpm), flat_rate=COALESCE(?,flat_rate),
       payment_type=COALESCE(?,payment_type),
       max_payout=COALESCE(?,max_payout), min_views=COALESCE(?,min_views),
-      cover_image=COALESCE(?,cover_image), status=COALESCE(?,status)
+      cover_image=COALESCE(?,cover_image), status=COALESCE(?,status),
+      approval_type=COALESCE(?,approval_type)
       WHERE id=?`,
     args: [
       name || null, description || null,
@@ -71,6 +74,7 @@ router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
       min_views !== undefined ? parseInt(min_views) : null,
       cover_image !== undefined ? cover_image : null,
       status || null,
+      approval_type || null,
       req.params.id,
     ],
   });

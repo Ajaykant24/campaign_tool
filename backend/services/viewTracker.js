@@ -56,6 +56,25 @@ async function runTracker() {
     }
 
     console.log(`✅ [ViewTracker] Refresh complete for ${subs.length} submissions`);
+
+    // Auto-approve pending submissions that have hit the min_views threshold
+    const autoApproveRes = await db.execute(`
+      SELECT s.id
+      FROM submissions s
+      JOIN campaigns c ON s.campaign_id = c.id
+      WHERE c.approval_type = 'auto_min_views'
+        AND s.status = 'pending'
+        AND c.min_views > 0
+        AND s.views >= c.min_views
+        AND c.status = 'active'
+    `);
+    for (const row of autoApproveRes.rows) {
+      await db.execute({
+        sql: "UPDATE submissions SET status = 'approved', reviewed_at = CURRENT_TIMESTAMP, admin_note = 'Auto-approved: min views reached' WHERE id = ?",
+        args: [row.id],
+      });
+      console.log(`✅ [ViewTracker] Auto-approved submission #${row.id}`);
+    }
   } catch (err) {
     console.error("[ViewTracker] Run failed:", err.message);
     return { skipped: false, checked, updated, error: err.message };
