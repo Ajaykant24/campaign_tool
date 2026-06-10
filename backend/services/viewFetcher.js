@@ -21,7 +21,6 @@ function httpsGet(url, headers = {}) {
 
 // ─── Platform detection ───────────────────────────────────────────────────────
 function detectPlatform(url) {
-  if (url.includes("youtube.com") || url.includes("youtu.be")) return "youtube";
   if (url.includes("instagram.com")) return "instagram";
   if (url.includes("tiktok.com")) return "tiktok";
   if (url.includes("twitter.com") || url.includes("x.com")) return "x";
@@ -113,55 +112,12 @@ async function fetchInstagramViews(url) {
   return { views: null, error: "Could not auto-fetch Instagram views. Admin will verify manually." };
 }
 
-// ─── YouTube ──────────────────────────────────────────────────────────────────
-function extractYouTubeId(url) {
-  const patterns = [
-    /youtube\.com\/watch\?v=([a-zA-Z0-9_-]{11})/,
-    /youtu\.be\/([a-zA-Z0-9_-]{11})/,
-    /youtube\.com\/shorts\/([a-zA-Z0-9_-]{11})/,
-    /youtube\.com\/embed\/([a-zA-Z0-9_-]{11})/,
-  ];
-  for (const p of patterns) {
-    const m = url.match(p);
-    if (m) return m[1];
-  }
-  return null;
-}
-
-async function fetchYouTubeViews(url) {
-  const apiKey = process.env.YOUTUBE_API_KEY;
-  if (!apiKey) return { views: null, error: "Set YOUTUBE_API_KEY in .env to enable auto-tracking" };
-  const videoId = extractYouTubeId(url);
-  if (!videoId) return { views: null, error: "Invalid YouTube URL" };
-  try {
-    const { status, body } = await httpsGet(
-      `https://www.googleapis.com/youtube/v3/videos?id=${videoId}&part=statistics&key=${apiKey}`
-    );
-    if (status === 200) {
-      const data = JSON.parse(body);
-      const views = data?.items?.[0]?.statistics?.viewCount;
-      if (views) return { views: parseInt(views), error: null };
-    }
-  } catch {}
-  return { views: null, error: "YouTube API call failed" };
-}
-
 // ─── Main entry ───────────────────────────────────────────────────────────────
 async function fetchViews(videoUrl) {
   const platform = detectPlatform(videoUrl);
 
   if (platform === "instagram") {
     const result = await fetchInstagramViews(videoUrl);
-    return {
-      platform,
-      views: result.views,
-      canAutoFetch: result.views !== null,
-      error: result.error,
-    };
-  }
-
-  if (platform === "youtube") {
-    const result = await fetchYouTubeViews(videoUrl);
     return {
       platform,
       views: result.views,

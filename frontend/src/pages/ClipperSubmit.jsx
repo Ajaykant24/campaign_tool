@@ -93,7 +93,7 @@ export default function ClipperSubmit() {
         </div>
 
         <div>
-          <label className="text-xs text-[#777] mb-1 block">Video URL * (Instagram, YouTube, TikTok, Drive...)</label>
+          <label className="text-xs text-[#777] mb-1 block">Video URL * (Instagram, TikTok, Drive...)</label>
           <input placeholder="https://instagram.com/reel/..." value={form.video_url} onChange={(e) => setForm({ ...form, video_url: e.target.value })} />
         </div>
 

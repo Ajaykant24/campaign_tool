@@ -188,7 +188,7 @@ export default function CampaignDetail() {
                 <AlertTriangle size={11} /> Minimum {campaign.min_views.toLocaleString()} views required per clip
               </div>
             )}
-            <div className="text-xs text-[#8b949e] mt-1">Views are auto-detected for YouTube. Other platforms are verified by admin.</div>
+            <div className="text-xs text-[#8b949e] mt-1">Instagram views are auto-tracked when possible; otherwise an admin verifies them.</div>
           </div>
 
           <div className="space-y-3">
@@ -265,7 +265,6 @@ function ClipRow({ sub }) {
   };
 
   const platform = sub.video_url?.includes("instagram") ? "Instagram Reels"
-    : sub.video_url?.includes("youtube") || sub.video_url?.includes("youtu.be") ? "YouTube"
     : sub.video_url?.includes("tiktok") ? "TikTok"
     : sub.title || "Video";
 

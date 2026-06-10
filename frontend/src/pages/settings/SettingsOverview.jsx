@@ -2,7 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { AtSign, CreditCard, User, ChevronRight } from "lucide-react";
 
 const items = [
-  { icon: AtSign, label: "Social Accounts", desc: "Link your TikTok, Instagram, YouTube and X accounts.", to: "/dashboard/settings/social-accounts" },
+  { icon: AtSign, label: "Social Accounts", desc: "Link your TikTok, Instagram and X accounts.", to: "/dashboard/settings/social-accounts" },
   { icon: CreditCard, label: "Payments", desc: "Manage your payout method and view transfer history.", to: "/dashboard/settings/payments" },
   { icon: User, label: "Account Info", desc: "View your profile, stats and account details.", to: "/dashboard/settings/account" },
 ];

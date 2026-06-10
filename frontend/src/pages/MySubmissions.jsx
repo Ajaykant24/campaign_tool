@@ -42,13 +42,13 @@ export default function MySubmissions() {
   let groups = Object.values(campaignMap).map((g) => {
     const approved = g.clips.filter((c) => c.status === "approved");
     const minViews = parseInt(g.clips[0]?.min_views || 0);
-    // Only count views/earnings for clips that meet min_views threshold
-    const qualifying = approved.filter((c) => minViews === 0 || parseInt(c.views) >= minViews);
+    // Earnings come pre-gated by min_views from the backend (0 until threshold met);
+    // views always reflect real reach.
     return {
       ...g,
       minViews,
-      totalEarned: qualifying.reduce((a, c) => a + parseFloat(c.earnings || 0), 0),
-      totalViews: qualifying.reduce((a, c) => a + parseInt(c.views), 0),
+      totalEarned: approved.reduce((a, c) => a + parseFloat(c.earnings || 0), 0),
+      totalViews: approved.reduce((a, c) => a + parseInt(c.views), 0),
       clipCount: g.clips.length,
       pendingViews: approved.filter((c) => minViews > 0 && parseInt(c.views) < minViews).length,
     };

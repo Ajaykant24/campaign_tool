@@ -9,13 +9,17 @@ const { trackSubmission } = require("../services/viewTracker");
 router.get("/admin/stats", authMiddleware, adminOnly, async (req, res) => {
   const viewsRes = await db.execute("SELECT SUM(views) as total FROM submissions WHERE status='approved'");
   const earningsRes = await db.execute(`
-    SELECT SUM(CASE WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END) as total
+    SELECT SUM(CASE
+      WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
+      WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END) as total
     FROM submissions s JOIN campaigns c ON s.campaign_id = c.id
     WHERE s.status='approved'`);
   const statusRes = await db.execute("SELECT status, COUNT(*) as count FROM submissions GROUP BY status");
   const topRes = await db.execute(`
     SELECT u.name, u.email, SUM(s.views) as total_views,
-      SUM(CASE WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END) as total_earned,
+      SUM(CASE
+        WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
+        WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END) as total_earned,
       COUNT(s.id) as submission_count
     FROM submissions s
     JOIN users u ON s.clipper_id = u.id
@@ -52,7 +56,9 @@ router.get("/", authMiddleware, async (req, res) => {
       s.last_view_update, s.clipper_id, s.campaign_id,
       u.name as clipper_name, u.email as clipper_email,
       c.name as campaign_name, c.cpm, c.flat_rate, c.payment_type, c.min_views, c.status as campaign_status,
-      ROUND(CASE WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END, 2) as earnings
+      ROUND(CASE
+        WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
+        WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END, 2) as earnings
     FROM submissions s
     JOIN users u ON s.clipper_id = u.id
     JOIN campaigns c ON s.campaign_id = c.id
@@ -73,7 +79,9 @@ router.get("/:id", authMiddleware, async (req, res) => {
   const result = await db.execute({
     sql: `SELECT s.*, u.name as clipper_name, u.email as clipper_email,
       c.name as campaign_name, c.cpm, c.flat_rate, c.payment_type, c.min_views,
-      ROUND(CASE WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END, 2) as earnings
+      ROUND(CASE
+        WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
+        WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END, 2) as earnings
       FROM submissions s JOIN users u ON s.clipper_id = u.id JOIN campaigns c ON s.campaign_id = c.id
       WHERE s.id = ?`,
     args: [req.params.id]
@@ -174,7 +182,6 @@ router.post("/refresh-views", authMiddleware, adminOnly, async (req, res) => {
 // Admin: check tracking config status
 router.get("/tracking-status", authMiddleware, adminOnly, async (req, res) => {
   const igSession = !!process.env.INSTAGRAM_SESSION_ID;
-  const ytKey = !!process.env.YOUTUBE_API_KEY;
 
   // Quick test if Instagram session actually works
   let igWorking = false;
@@ -189,7 +196,6 @@ router.get("/tracking-status", authMiddleware, adminOnly, async (req, res) => {
 
   res.json({
     instagram: { configured: igSession, working: igWorking },
-    youtube: { configured: ytKey },
     interval: "4 hours",
   });
 });

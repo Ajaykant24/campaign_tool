@@ -9,12 +9,7 @@ const statusColors = {
 };
 
 const getEmbedUrl = (url) => {
-  // Instagram URL - can't embed, open in new tab
-  if (url.includes("instagram.com")) return null;
-  // YouTube
-  const ytMatch = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]+)/);
-  if (ytMatch) return `https://www.youtube.com/embed/${ytMatch[1]}`;
-  // TikTok - can't easily embed
+  // Instagram / TikTok can't be embedded — open in a new tab instead.
   return null;
 };
 

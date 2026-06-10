@@ -99,9 +99,17 @@ export default function ClipperDashboard() {
                 </div>
               </div>
               <div className="text-right w-20">
-                <div className="text-sm font-mono font-bold text-[#FF6B00]">
-                  {sub.status === "approved" ? `₹${parseFloat(sub.earnings || 0).toFixed(2)}` : "—"}
-                </div>
+                {sub.status === "approved" &&
+                parseInt(sub.min_views || 0) > 0 &&
+                parseInt(sub.views) < parseInt(sub.min_views) ? (
+                  <div className="text-[10px] text-[#777] leading-tight">
+                    min {parseInt(sub.min_views).toLocaleString()} views
+                  </div>
+                ) : (
+                  <div className="text-sm font-mono font-bold text-[#FF6B00]">
+                    {sub.status === "approved" ? `₹${parseFloat(sub.earnings || 0).toFixed(2)}` : "—"}
+                  </div>
+                )}
                 <div className="text-xs text-[#555]">{sub.status}</div>
               </div>
             </div>

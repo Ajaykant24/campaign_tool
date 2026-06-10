@@ -50,7 +50,6 @@ DB_AUTH_TOKEN=replace_with_your_database_token
 CRON_SECRET=replace_with_a_long_random_cron_secret
 DISABLE_INTERNAL_TRACKER=1
 INSTAGRAM_SESSION_ID=
-YOUTUBE_API_KEY=
 ```
 
 `DB_URL` and `DB_AUTH_TOKEN` are required for durable production data on Vercel serverless. Without them, the backend falls back to a file database that is not suitable for production serverless persistence.
