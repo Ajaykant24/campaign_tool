@@ -51,7 +51,35 @@ const initDb = async () => {
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN flat_rate REAL DEFAULT 0"); } catch (_) {}
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN cover_image TEXT DEFAULT ''"); } catch (_) {}
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN approval_type TEXT DEFAULT 'manual'"); } catch (_) {}
+  try { await db.execute("ALTER TABLE campaigns ADD COLUMN join_type TEXT DEFAULT 'open'"); } catch (_) {}
+  try { await db.execute("ALTER TABLE campaigns ADD COLUMN drive_link TEXT DEFAULT ''"); } catch (_) {}
+  try { await db.execute("ALTER TABLE campaigns ADD COLUMN audio_link TEXT DEFAULT ''"); } catch (_) {}
+  try { await db.execute("ALTER TABLE campaigns ADD COLUMN logo_image TEXT DEFAULT ''"); } catch (_) {}
+  try { await db.execute("ALTER TABLE campaigns ADD COLUMN content_notes TEXT DEFAULT ''"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN last_view_update DATETIME"); } catch (_) {}
+
+  await db.execute(`CREATE TABLE IF NOT EXISTS campaign_members (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    campaign_id INTEGER NOT NULL,
+    clipper_id INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    applied_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    reviewed_at DATETIME,
+    UNIQUE(campaign_id, clipper_id)
+  )`);
+
+  await db.execute(`CREATE TABLE IF NOT EXISTS payment_records (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    clipper_id INTEGER NOT NULL,
+    campaign_name TEXT NOT NULL,
+    views INTEGER NOT NULL DEFAULT 0,
+    cpm REAL DEFAULT 0,
+    earning REAL NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'pending',
+    note TEXT DEFAULT '',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    completed_at DATETIME
+  )`);
 
   // Seed admin user if not exists
   const adminEmail = "ajaykant2400@gmail.com";

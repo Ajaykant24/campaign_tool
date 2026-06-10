@@ -6,6 +6,7 @@ import AdminDashboard from "./pages/AdminDashboard";
 import AdminSubmissions from "./pages/AdminSubmissions";
 import AdminCampaigns from "./pages/AdminCampaigns";
 import AdminUsers from "./pages/AdminUsers";
+import AdminPayments from "./pages/AdminPayments";
 import Opportunities from "./pages/Opportunities";
 import CampaignDetail from "./pages/CampaignDetail";
 import CampaignSubmissions from "./pages/submissions/CampaignSubmissions";
@@ -53,6 +54,7 @@ function AppRoutes() {
         <Route path="submissions" element={<AdminSubmissions />} />
         <Route path="campaigns" element={<AdminCampaigns />} />
         <Route path="users" element={<AdminUsers />} />
+        <Route path="payments" element={<AdminPayments />} />
       </Route>
 
       {/* Clipper Routes */}
