@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus, Trash2, Check, Clock, Pencil, X } from "lucide-react";
+import { Plus, Trash2, Check, Clock, Pencil, X, AlertTriangle } from "lucide-react";
 import api from "../utils/api";
 
 const empty = { clipper_id: "", campaign_name: "", views: "", cpm: "", earning: "", note: "" };
@@ -13,6 +13,7 @@ export default function AdminPayments() {
   const [form, setForm] = useState(empty);
   const [editId, setEditId] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [confirmRecord, setConfirmRecord] = useState(null); // record pending status toggle
 
   const fetchRecords = async (clipperId = filterClipperId) => {
     setLoading(true);
@@ -80,9 +81,11 @@ export default function AdminPayments() {
     }
   };
 
-  const toggleStatus = async (r) => {
-    const newStatus = r.status === "completed" ? "pending" : "completed";
-    await api.patch(`/payments/${r.id}`, { status: newStatus });
+  const confirmToggle = async () => {
+    if (!confirmRecord) return;
+    const newStatus = confirmRecord.status === "completed" ? "pending" : "completed";
+    await api.patch(`/payments/${confirmRecord.id}`, { status: newStatus });
+    setConfirmRecord(null);
     fetchRecords();
   };
 
@@ -95,8 +98,55 @@ export default function AdminPayments() {
   const totalPending = records.filter((r) => r.status === "pending").reduce((a, r) => a + parseFloat(r.earning), 0);
   const totalCompleted = records.filter((r) => r.status === "completed").reduce((a, r) => a + parseFloat(r.earning), 0);
 
+  const newStatusLabel = confirmRecord?.status === "completed" ? "Pending" : "Completed";
+  const newStatusColor = confirmRecord?.status === "completed" ? "text-yellow-400" : "text-green-400";
+
   return (
     <div>
+      {/* Status toggle confirmation modal */}
+      {confirmRecord && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4" style={{ background: "rgba(0,0,0,0.7)" }}>
+          <div className="w-full max-w-sm rounded-2xl border border-[#30363d] p-6" style={{ background: "#161b22" }}>
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-full bg-yellow-400/10 border border-yellow-400/20 flex items-center justify-center flex-shrink-0">
+                <AlertTriangle size={18} className="text-yellow-400" />
+              </div>
+              <div>
+                <div className="text-sm font-semibold text-white">Mark as {newStatusLabel}?</div>
+                <div className="text-xs text-[#8b949e] mt-0.5">This will update the payment status</div>
+              </div>
+            </div>
+
+            <div className="bg-[#0d1117] rounded-xl p-3 mb-5 border border-[#21262d]">
+              <div className="text-sm font-medium text-white mb-0.5">{confirmRecord.campaign_name}</div>
+              <div className="text-xs text-[#8b949e]">{confirmRecord.clipper_name} · ₹{parseFloat(confirmRecord.earning).toFixed(2)}</div>
+              <div className="mt-2 flex items-center gap-2">
+                <span className={`text-xs font-medium ${confirmRecord.status === "completed" ? "text-green-400" : "text-yellow-400"}`}>
+                  {confirmRecord.status === "completed" ? "Completed" : "Pending"}
+                </span>
+                <span className="text-[#484f58] text-xs">→</span>
+                <span className={`text-xs font-medium ${newStatusColor}`}>{newStatusLabel}</span>
+              </div>
+            </div>
+
+            <div className="flex gap-2">
+              <button onClick={confirmToggle}
+                className={`flex-1 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
+                  newStatusLabel === "Completed"
+                    ? "bg-green-500 hover:bg-green-400 text-white"
+                    : "bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-400 border border-yellow-500/30"
+                }`}>
+                Yes, mark as {newStatusLabel}
+              </button>
+              <button onClick={() => setConfirmRecord(null)}
+                className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-[#8b949e] hover:text-white bg-[#21262d] hover:bg-[#30363d] transition-colors">
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold text-white">Payments</h1>
@@ -216,7 +266,7 @@ export default function AdminPayments() {
                   <td className="py-3 pr-4 text-right text-[#8b949e] text-xs font-mono">₹{parseFloat(r.cpm).toFixed(2)}</td>
                   <td className="py-3 pr-4 text-right font-bold font-mono text-white text-xs">₹{parseFloat(r.earning).toFixed(2)}</td>
                   <td className="py-3 pr-4 text-center">
-                    <button onClick={() => toggleStatus(r)}
+                    <button onClick={() => setConfirmRecord(r)}
                       className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium transition-colors ${
                         r.status === "completed"
                           ? "bg-green-400/10 text-green-400 hover:bg-green-400/20"
