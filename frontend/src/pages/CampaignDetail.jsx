@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import {
   ArrowLeft, Upload, CheckCircle, Clock, XCircle, ExternalLink, Info,
-  Loader, AlertTriangle, UserCheck, Send, HardDrive, Music, Link as LinkIcon,
-  Trophy, Eye, Film,
+  Loader, AlertTriangle, UserCheck, Send, HardDrive, Music,
+  Trophy, Film,
 } from "lucide-react";
 import api from "../utils/api";
 
@@ -21,12 +21,10 @@ export default function CampaignDetail() {
   const [filter, setFilter] = useState("All");
   const [activeSection, setActiveSection] = useState("Details");
 
-  // Apply flow
   const [applying, setApplying] = useState(false);
   const [applyError, setApplyError] = useState("");
   const [membership, setMembership] = useState(null);
 
-  // Submit form
   const [form, setForm] = useState({ video_url: "", title: "" });
   const [submitting, setSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState("");
@@ -49,13 +47,13 @@ export default function CampaignDetail() {
   useEffect(() => { loadData(); }, [id]);
 
   const handleApply = async () => {
-    setApplyError("");
     setApplying(true);
+    setApplyError("");
     try {
       await api.post(`/campaigns/${id}/apply`);
       setMembership("pending");
     } catch (err) {
-      setApplyError(err.response?.data?.error || "Failed to submit application");
+      setApplyError(err.response?.data?.error || "Failed to apply");
     } finally {
       setApplying(false);
     }
@@ -86,9 +84,6 @@ export default function CampaignDetail() {
   if (loading) return <div className="flex items-center justify-center py-32 text-[#484f58] text-sm animate-pulse">Loading...</div>;
   if (!campaign) return null;
 
-  const isApprovalCampaign = campaign.join_type === "approval";
-  const canSubmit = !isApprovalCampaign || membership === "approved";
-
   const approved = submissions.filter((s) => s.status === "approved");
   const totalViews = approved.reduce((a, s) => a + parseInt(s.views || 0), 0);
   const totalEarned = approved.reduce((a, s) => a + parseFloat(s.earnings || 0), 0);
@@ -97,6 +92,9 @@ export default function CampaignDetail() {
   const progress = maxPayout > 0 ? Math.min((totalPaid / maxPayout) * 100, 100) : 5;
 
   const myRank = leaderboard.findIndex((r) => Number(r.clipper_id) === currentUser.id) + 1;
+
+  const isApprovalCampaign = campaign.join_type === "approval";
+  const canSubmit = !isApprovalCampaign || membership === "approved";
 
   const filteredSubs = filter === "All"
     ? submissions
@@ -191,8 +189,14 @@ export default function CampaignDetail() {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <PerfStat label="Views" value={totalViews.toLocaleString()} />
           <PerfStat label="Earned" value={`₹${totalEarned.toFixed(2)}`} accent />
-          <PerfStat label="Rank" value={myRank > 0 ? `#${myRank} of ${leaderboard.length}` : leaderboard.length > 0 ? `—/${leaderboard.length}` : "—"} />
-          <PerfStat label={campaign.payment_type === "flat" ? "Per Video" : "Per 1K Views"} value={campaign.payment_type === "flat" ? `₹${campaign.flat_rate}` : `₹${campaign.cpm}`} />
+          <PerfStat
+            label="Rank"
+            value={myRank > 0 ? `#${myRank} of ${leaderboard.length}` : leaderboard.length > 0 ? `—/${leaderboard.length}` : "—"}
+          />
+          <PerfStat
+            label={campaign.payment_type === "flat" ? "Per Video" : "Per 1K Views"}
+            value={campaign.payment_type === "flat" ? `₹${campaign.flat_rate}` : `₹${campaign.cpm}`}
+          />
         </div>
         {myRank > 1 && leaderboard[myRank - 2] && (
           <div className="mt-3 text-[11px] text-[#484f58]">
@@ -343,6 +347,7 @@ export default function CampaignDetail() {
           ) : (
             <>
               <h2 className="text-base font-semibold text-white mb-4">Submit a Clip</h2>
+
               {submitSuccess && (
                 <div className="mb-4 p-3 rounded-lg bg-green-900/20 border border-green-800/30 text-green-400 text-sm flex items-center gap-2">
                   <CheckCircle size={14} /> {submitSuccess}
@@ -353,6 +358,7 @@ export default function CampaignDetail() {
                   <AlertTriangle size={14} /> {submitError}
                 </div>
               )}
+
               <div className="p-3 rounded-xl bg-[#FF6B00]/5 border border-[#FF6B00]/20 mb-4">
                 <div className="text-xs text-[#FF6B00] font-medium">
                   {campaign.name} — {campaign.payment_type === "flat" ? `₹${campaign.flat_rate}/video` : `₹${campaign.cpm} CPM`}
@@ -371,6 +377,7 @@ export default function CampaignDetail() {
                   <div className="text-xs text-[#8b949e] mt-1">Views are tracked automatically. An admin reviews each clip.</div>
                 )}
               </div>
+
               <div className="space-y-3">
                 <div>
                   <label className="text-xs text-[#8b949e] mb-1.5 block">Clip Title <span className="text-[#484f58]">(optional)</span></label>
@@ -378,7 +385,11 @@ export default function CampaignDetail() {
                 </div>
                 <div>
                   <label className="text-xs text-[#8b949e] mb-1.5 block">Video URL *</label>
-                  <input placeholder="https://www.instagram.com/reel/..." value={form.video_url} onChange={(e) => setForm({ ...form, video_url: e.target.value })} />
+                  <input
+                    placeholder="https://www.instagram.com/reel/..."
+                    value={form.video_url}
+                    onChange={(e) => setForm({ ...form, video_url: e.target.value })}
+                  />
                   <p className="text-[10px] text-[#484f58] mt-1">Views are tracked automatically after submission</p>
                 </div>
                 <button onClick={handleSubmit} disabled={submitting} className="btn-primary w-full justify-center">
@@ -397,6 +408,7 @@ export default function CampaignDetail() {
             <h2 className="text-sm font-semibold text-white">Leaderboard</h2>
             <span className="text-xs text-[#484f58]">{leaderboard.length} participant{leaderboard.length !== 1 ? "s" : ""}</span>
           </div>
+
           {leaderboard.length === 0 ? (
             <div className="py-8 text-center text-[#484f58] text-sm">No approved submissions yet.</div>
           ) : (
@@ -407,14 +419,18 @@ export default function CampaignDetail() {
                 const displayName = isMe ? entry.name : `${entry.name?.[0]?.toUpperCase() || "?"}****`;
                 const views = parseInt(entry.total_views || 0);
                 const earned = parseFloat(entry.total_earned || 0);
+
                 return (
                   <div key={entry.clipper_id}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors ${isMe ? "bg-[#FF6B00]/8 border border-[#FF6B00]/20" : "hover:bg-[#1c2128]"}`}>
+                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors ${
+                      isMe ? "bg-[#FF6B00]/8 border border-[#FF6B00]/20" : "hover:bg-[#1c2128]"
+                    }`}>
                     <div className="w-7 flex-shrink-0 flex items-center justify-center">
                       {rank === 1 ? <Trophy size={16} className="text-yellow-400" />
                         : rank === 2 ? <Trophy size={16} className="text-slate-300" />
                         : rank === 3 ? <Trophy size={16} className="text-amber-600" />
-                        : <span className="text-xs text-[#484f58] font-mono">#{rank}</span>}
+                        : <span className="text-xs text-[#484f58] font-mono">#{rank}</span>
+                      }
                     </div>
                     <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
                       style={{ background: isMe ? "linear-gradient(135deg,#FF6B00,#FF9900)" : "linear-gradient(135deg,#21262d,#30363d)", color: isMe ? "white" : "#8b949e" }}>
@@ -466,12 +482,15 @@ function ClipRow({ sub }) {
     pending: <Clock size={16} className="text-yellow-400 flex-shrink-0" />,
     rejected: <XCircle size={16} className="text-red-400 flex-shrink-0" />,
   };
+
   const platform = sub.video_url?.includes("instagram") ? "Instagram Reels"
     : sub.video_url?.includes("tiktok") ? "TikTok"
     : sub.title || "Video";
+
   const lastUpdate = sub.last_view_update
     ? new Date(sub.last_view_update).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
     : null;
+
   const minViews = parseInt(sub.min_views || 0);
   const views = parseInt(sub.views || 0);
   const meetsMin = minViews === 0 || views >= minViews;
@@ -494,6 +513,7 @@ function ClipRow({ sub }) {
           {sub.admin_note && <span className="text-[10px] text-[#484f58] italic">· {sub.admin_note}</span>}
         </div>
       </div>
+
       <div className="text-right hidden sm:block min-w-[110px]">
         {needsMore ? (
           <div>
@@ -504,6 +524,7 @@ function ClipRow({ sub }) {
           <div className="text-sm text-[#8b949e] font-mono">{views.toLocaleString()} views</div>
         )}
       </div>
+
       <div className="text-sm font-bold font-mono w-20 text-right">
         {sub.status === "approved" && meetsMin
           ? <span className="text-[#FF6B00]">₹{parseFloat(sub.earnings || 0).toFixed(2)}</span>

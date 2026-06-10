@@ -1,12 +1,13 @@
 import { useState, useRef, useEffect } from "react";
 import { Outlet, NavLink, useNavigate, Link } from "react-router-dom";
-import { LayoutDashboard, Video, Megaphone, Users, LogOut, Settings, User, ChevronDown, Menu, X } from "lucide-react";
+import { LayoutDashboard, Video, Megaphone, Users, LogOut, Settings, User, ChevronDown, Menu, X, CreditCard } from "lucide-react";
 
 const adminLinks = [
   { to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/admin/submissions", label: "Submissions", icon: Video },
   { to: "/admin/campaigns", label: "Campaigns", icon: Megaphone },
   { to: "/admin/users", label: "Users", icon: Users },
+  { to: "/admin/payments", label: "Payments", icon: CreditCard },
 ];
 
 export default function Layout({ role }) {
