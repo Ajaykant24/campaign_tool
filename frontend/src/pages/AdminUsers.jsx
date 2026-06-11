@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
-import { Plus, UserCheck, UserX, Trash2, Users, KeyRound } from "lucide-react";
+import { Plus, UserCheck, UserX, Trash2, Users, KeyRound, ShieldCheck } from "lucide-react";
 import api from "../utils/api";
+import UserDetailPanel from "../components/UserDetailPanel";
 
 export default function AdminUsers() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showInvite, setShowInvite] = useState(false);
   const [invite, setInvite] = useState({ email: "", name: "", role: "clipper" });
+  const [selectedUser, setSelectedUser] = useState(null);
 
   useEffect(() => { fetchUsers(); }, []);
 
@@ -29,14 +31,11 @@ export default function AdminUsers() {
     const input = prompt(
       `Set a new password for ${user.name} (${user.email}).\nLeave blank to auto-generate one:`
     );
-    if (input === null) return; // cancelled
+    if (input === null) return;
     try {
       const res = await api.patch(`/users/${user.id}/password`, input ? { password: input } : {});
       const newPass = res.data.password;
-      window.prompt(
-        `New password for ${user.email}\n\nCopy it and share it with them:`,
-        newPass
-      );
+      window.prompt(`New password for ${user.email}\n\nCopy it and share it with them:`, newPass);
     } catch (err) {
       alert(err.response?.data?.error || "Failed to reset password");
     }
@@ -100,11 +99,11 @@ export default function AdminUsers() {
 
       {/* Pending approvals */}
       {pending.length > 0 && (
-        <div className="mb-5">
+        <div className="mb-6">
           <h2 className="text-xs font-bold text-yellow-400 uppercase tracking-widest mb-3">Pending Approval ({pending.length})</h2>
-          <div className="space-y-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {pending.map((u) => (
-              <UserRow key={u.id} user={u} onToggle={() => toggleApprove(u)} onDelete={() => deleteUser(u.id)} onResetPassword={() => resetPassword(u)} />
+              <UserCard key={u.id} user={u} onClick={() => setSelectedUser(u)} onToggle={() => toggleApprove(u)} onDelete={() => deleteUser(u.id)} onResetPassword={() => resetPassword(u)} />
             ))}
           </div>
         </div>
@@ -121,53 +120,96 @@ export default function AdminUsers() {
             <p className="text-[#555] text-sm">No approved users yet</p>
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {approved.map((u) => (
-              <UserRow key={u.id} user={u} onToggle={() => toggleApprove(u)} onDelete={() => deleteUser(u.id)} onResetPassword={() => resetPassword(u)} />
+              <UserCard key={u.id} user={u} onClick={() => setSelectedUser(u)} onToggle={() => toggleApprove(u)} onDelete={() => deleteUser(u.id)} onResetPassword={() => resetPassword(u)} />
             ))}
           </div>
         )}
       </div>
+
+      {selectedUser && (
+        <UserDetailPanel
+          user={selectedUser}
+          onClose={() => setSelectedUser(null)}
+        />
+      )}
     </div>
   );
 }
 
-function UserRow({ user, onToggle, onDelete, onResetPassword }) {
+function UserCard({ user, onClick, onToggle, onDelete, onResetPassword }) {
   const me = JSON.parse(localStorage.getItem("ct_user") || "{}");
   const isSelf = user.id === me.id;
+  const isAdmin = user.role === "admin";
+
+  const avatarColors = [
+    "from-[#FF6B00] to-[#FF9900]",
+    "from-purple-500 to-pink-500",
+    "from-blue-500 to-cyan-500",
+    "from-green-500 to-emerald-500",
+    "from-rose-500 to-red-500",
+  ];
+  const colorClass = avatarColors[user.id % avatarColors.length];
 
   return (
-    <div className="flex items-center gap-3 p-3 rounded-xl bg-[#111] border border-[#1E1E1E]">
-      <div className="w-8 h-8 rounded-full bg-[#FF6B00]/10 flex items-center justify-center text-[#FF6B00] text-sm font-bold">
-        {user.name?.[0]?.toUpperCase() || "?"}
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="text-sm font-medium text-white flex items-center gap-2">
-          {user.name}
-          {user.role === "admin" && <span className="text-xs bg-[#FF6B00]/20 text-[#FF6B00] px-1.5 py-0.5 rounded font-mono">ADMIN</span>}
+    <div className="rounded-2xl border border-[#21262d] bg-[#161b22] overflow-hidden flex flex-col hover:border-[#FF6B00]/30 transition-colors">
+      {/* Card header — clicking opens detail panel */}
+      <div className="p-4 flex items-center gap-3 cursor-pointer" onClick={onClick}>
+        <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${colorClass} flex items-center justify-center text-white text-lg font-bold flex-shrink-0`}>
+          {user.name?.[0]?.toUpperCase() || "?"}
         </div>
-        <div className="text-xs text-[#555] truncate">{user.email}</div>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-sm font-semibold text-white truncate">{user.name}</span>
+            {isAdmin && (
+              <span className="flex items-center gap-0.5 text-[10px] bg-[#FF6B00]/20 text-[#FF6B00] px-1.5 py-0.5 rounded font-mono">
+                <ShieldCheck size={9} /> ADMIN
+              </span>
+            )}
+          </div>
+          <div className="text-xs text-[#484f58] truncate mt-0.5">{user.email}</div>
+        </div>
+        <div className={`text-[10px] px-2 py-1 rounded-full font-medium flex-shrink-0 ${
+          user.approved || isAdmin
+            ? "bg-green-400/10 text-green-400 border border-green-400/20"
+            : "bg-yellow-400/10 text-yellow-400 border border-yellow-400/20"
+        }`}>
+          {user.approved || isAdmin ? "Approved" : "Pending"}
+        </div>
       </div>
-      <div className={`text-xs px-2 py-1 rounded-full ${user.approved ? "badge-approved" : "badge-pending"}`}>
-        {user.approved ? "approved" : "pending"}
-      </div>
-      <div className="flex gap-1">
-        <button onClick={onResetPassword} title="Reset password"
-          className="p-1.5 rounded-lg text-[#555] hover:text-[#FF6B00] hover:bg-[#FF6B00]/10 transition-colors">
-          <KeyRound size={14} />
-        </button>
-        {!isSelf && (
-          <>
-            <button onClick={onToggle} title={user.approved ? "Revoke" : "Approve"}
-              className={`p-1.5 rounded-lg transition-colors ${user.approved ? "text-[#555] hover:text-yellow-400 hover:bg-yellow-900/20" : "text-[#555] hover:text-green-400 hover:bg-green-900/20"}`}>
-              {user.approved ? <UserX size={14} /> : <UserCheck size={14} />}
-            </button>
-            <button onClick={onDelete} className="p-1.5 rounded-lg text-[#555] hover:text-red-400 hover:bg-red-900/20 transition-colors">
-              <Trash2 size={14} />
-            </button>
-          </>
-        )}
-      </div>
+
+      {/* Action buttons — stopPropagation so they don't open the panel */}
+      {!isSelf && (
+        <div className="border-t border-[#21262d] grid grid-cols-3 divide-x divide-[#21262d]"
+          onClick={(e) => e.stopPropagation()}>
+          <button onClick={onResetPassword}
+            className="flex flex-col items-center gap-1 py-3 text-[#8b949e] hover:text-[#FF6B00] hover:bg-[#FF6B00]/5 transition-colors">
+            <KeyRound size={16} />
+            <span className="text-[10px] font-medium">Password</span>
+          </button>
+          <button onClick={onToggle}
+            className={`flex flex-col items-center gap-1 py-3 transition-colors ${
+              user.approved
+                ? "text-[#8b949e] hover:text-yellow-400 hover:bg-yellow-400/5"
+                : "text-[#8b949e] hover:text-green-400 hover:bg-green-400/5"
+            }`}>
+            {user.approved ? <UserX size={16} /> : <UserCheck size={16} />}
+            <span className="text-[10px] font-medium">{user.approved ? "Revoke" : "Approve"}</span>
+          </button>
+          <button onClick={onDelete}
+            className="flex flex-col items-center gap-1 py-3 text-[#8b949e] hover:text-red-400 hover:bg-red-400/5 transition-colors">
+            <Trash2 size={16} />
+            <span className="text-[10px] font-medium">Remove</span>
+          </button>
+        </div>
+      )}
+
+      {isSelf && (
+        <div className="border-t border-[#21262d] px-4 py-2.5">
+          <span className="text-xs text-[#484f58]">Logged in as you</span>
+        </div>
+      )}
     </div>
   );
 }

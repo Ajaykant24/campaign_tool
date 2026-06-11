@@ -1,0 +1,490 @@
+import { useEffect, useState, useRef } from "react";
+import {
+  X, CheckCircle, XCircle, Clock, Eye, Pencil, Plus, Check,
+  Trash2, AlertTriangle, ShieldCheck,
+} from "lucide-react";
+import api from "../utils/api";
+
+const emptyPayment = { campaign_name: "", views: "", cpm: "", earning: "", note: "" };
+
+export default function UserDetailPanel({ user, onClose }) {
+  const [tab, setTab] = useState("overview");
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [paymentForm, setPaymentForm] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [confirmRecord, setConfirmRecord] = useState(null);
+
+  useEffect(() => {
+    if (!user) return;
+    setLoading(true);
+    setData(null);
+    setTab("overview");
+    api.get(`/users/${user.id}/stats`)
+      .then((res) => setData(res.data))
+      .finally(() => setLoading(false));
+  }, [user?.id]);
+
+  const refresh = () => {
+    api.get(`/users/${user.id}/stats`).then((res) => setData(res.data));
+  };
+
+  const handlePaymentFormChange = (e) => {
+    const next = { ...paymentForm, [e.target.name]: e.target.value };
+    if (e.target.name === "views" || e.target.name === "cpm") {
+      const v = parseFloat(next.views || 0);
+      const c = parseFloat(next.cpm || 0);
+      if (v && c) next.earning = (v * c / 1000).toFixed(2);
+    }
+    setPaymentForm(next);
+  };
+
+  const savePayment = async () => {
+    if (!paymentForm.campaign_name || paymentForm.earning === "") return;
+    setSaving(true);
+    try {
+      if (paymentForm.id) {
+        await api.patch(`/payments/${paymentForm.id}`, paymentForm);
+      } else {
+        await api.post("/payments", { ...paymentForm, clipper_id: user.id });
+      }
+      setPaymentForm(null);
+      refresh();
+    } catch (err) {
+      alert(err.response?.data?.error || "Failed to save");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const confirmToggle = async () => {
+    const newStatus = confirmRecord.status === "completed" ? "pending" : "completed";
+    await api.patch(`/payments/${confirmRecord.id}`, { status: newStatus });
+    setConfirmRecord(null);
+    refresh();
+  };
+
+  const deletePayment = async (id) => {
+    if (!confirm("Delete this payment record?")) return;
+    await api.delete(`/payments/${id}`);
+    refresh();
+  };
+
+  const avatarColors = [
+    "from-[#FF6B00] to-[#FF9900]",
+    "from-purple-500 to-pink-500",
+    "from-blue-500 to-cyan-500",
+    "from-green-500 to-emerald-500",
+    "from-rose-500 to-red-500",
+  ];
+  const colorClass = avatarColors[user.id % avatarColors.length];
+  const isAdmin = user.role === "admin";
+
+  return (
+    <>
+      {/* Backdrop */}
+      <div className="fixed inset-0 z-40 bg-black/60" onClick={onClose} />
+
+      {/* Slide-in panel */}
+      <div className="fixed right-0 top-0 bottom-0 z-50 w-full max-w-2xl flex flex-col"
+        style={{ background: "#0d1117", borderLeft: "1px solid #21262d" }}>
+
+        {/* Sticky header */}
+        <div className="flex-shrink-0 border-b border-[#21262d] px-5 py-4"
+          style={{ background: "#0d1117" }}>
+          <div className="flex items-center gap-3">
+            <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${colorClass} flex items-center justify-center text-white text-lg font-bold flex-shrink-0`}>
+              {user.name?.[0]?.toUpperCase() || "?"}
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-base font-semibold text-white">{user.name}</span>
+                {isAdmin && (
+                  <span className="flex items-center gap-0.5 text-[10px] bg-[#FF6B00]/20 text-[#FF6B00] px-1.5 py-0.5 rounded font-mono">
+                    <ShieldCheck size={9} /> ADMIN
+                  </span>
+                )}
+              </div>
+              <div className="text-xs text-[#484f58] truncate mt-0.5">{user.email}</div>
+            </div>
+            <span className={`text-[10px] px-2 py-1 rounded-full font-medium flex-shrink-0 ${
+              user.approved || isAdmin
+                ? "bg-green-400/10 text-green-400 border border-green-400/20"
+                : "bg-yellow-400/10 text-yellow-400 border border-yellow-400/20"
+            }`}>
+              {user.approved || isAdmin ? "Approved" : "Pending"}
+            </span>
+            <button onClick={onClose}
+              className="ml-1 p-2 text-[#484f58] hover:text-white hover:bg-[#21262d] rounded-lg transition-colors">
+              <X size={18} />
+            </button>
+          </div>
+
+          {/* Tabs */}
+          <div className="flex gap-1 mt-4 p-1 bg-[#111] border border-[#1E1E1E] rounded-xl w-fit">
+            {["overview", "submissions", "payments"].map((t) => (
+              <button key={t} onClick={() => setTab(t)}
+                className={`px-4 py-1.5 rounded-lg text-xs font-medium capitalize transition-all ${
+                  tab === t ? "bg-[#FF6B00] text-white" : "text-[#777] hover:text-white"
+                }`}>
+                {t}
+                {t === "submissions" && data?.submissions?.length ? (
+                  <span className={`ml-1.5 text-[10px] ${tab === t ? "opacity-80" : "opacity-50"}`}>
+                    ({data.submissions.length})
+                  </span>
+                ) : null}
+                {t === "payments" && data?.payments?.length ? (
+                  <span className={`ml-1.5 text-[10px] ${tab === t ? "opacity-80" : "opacity-50"}`}>
+                    ({data.payments.length})
+                  </span>
+                ) : null}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Scrollable content */}
+        <div className="flex-1 overflow-y-auto p-5">
+          {loading ? (
+            <div className="text-center py-16 text-[#555] text-sm animate-pulse">Loading user data...</div>
+          ) : !data ? (
+            <div className="text-center py-16 text-[#555] text-sm">Failed to load data</div>
+          ) : (
+            <>
+              {/* ── OVERVIEW ── */}
+              {tab === "overview" && (
+                <div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
+                    {[
+                      { label: "Total Clips", value: data.summary.total_submissions, color: "text-white" },
+                      { label: "Approved", value: data.summary.approved, color: "text-green-400" },
+                      { label: "Rejected", value: data.summary.rejected, color: "text-red-400" },
+                      { label: "Pending", value: data.summary.pending, color: "text-yellow-400" },
+                      { label: "Total Views", value: Number(data.summary.total_views).toLocaleString(), color: "text-blue-400" },
+                      { label: "Total Earned", value: `₹${Number(data.summary.total_earned).toFixed(2)}`, color: "text-[#FF6B00]" },
+                    ].map((s) => (
+                      <div key={s.label} className="bg-[#161b22] border border-[#21262d] rounded-xl p-3">
+                        <div className="text-[10px] text-[#484f58] uppercase tracking-wider mb-1">{s.label}</div>
+                        <div className={`text-xl font-bold font-mono ${s.color}`}>{s.value}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <h3 className="text-xs font-bold text-[#484f58] uppercase tracking-widest mb-3">Per Campaign</h3>
+                  {data.campaigns.length === 0 ? (
+                    <div className="text-center py-10 text-[#484f58] text-sm">No campaign activity yet</div>
+                  ) : (
+                    <div className="space-y-2">
+                      {data.campaigns.map((c) => (
+                        <div key={c.campaign_id}
+                          className="bg-[#161b22] border border-[#21262d] rounded-xl p-4">
+                          <div className="flex items-center justify-between gap-2 mb-3">
+                            <div className="text-sm font-semibold text-white truncate">{c.campaign_name}</div>
+                            <div className="text-sm font-bold font-mono text-[#FF6B00] flex-shrink-0">
+                              ₹{Number(c.earned).toFixed(2)}
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-4 gap-2">
+                            <div className="text-center">
+                              <div className="text-base font-bold text-green-400">{c.approved}</div>
+                              <div className="text-[10px] text-[#484f58]">approved</div>
+                            </div>
+                            <div className="text-center">
+                              <div className="text-base font-bold text-red-400">{c.rejected}</div>
+                              <div className="text-[10px] text-[#484f58]">rejected</div>
+                            </div>
+                            <div className="text-center">
+                              <div className="text-base font-bold text-yellow-400">{c.pending}</div>
+                              <div className="text-[10px] text-[#484f58]">pending</div>
+                            </div>
+                            <div className="text-center">
+                              <div className="text-base font-bold text-blue-400">{Number(c.total_views).toLocaleString()}</div>
+                              <div className="text-[10px] text-[#484f58]">views</div>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* ── SUBMISSIONS ── */}
+              {tab === "submissions" && (
+                <div className="space-y-2">
+                  {data.submissions.length === 0 ? (
+                    <div className="text-center py-16 text-[#484f58] text-sm">No submissions yet</div>
+                  ) : (
+                    data.submissions.map((s) => (
+                      <SubmissionCard key={s.id} sub={s} onViewsUpdated={refresh} />
+                    ))
+                  )}
+                </div>
+              )}
+
+              {/* ── PAYMENTS ── */}
+              {tab === "payments" && (
+                <div>
+                  {data.payments.length > 0 && (
+                    <div className="grid grid-cols-2 gap-3 mb-5">
+                      <div className="bg-[#161b22] border border-[#21262d] rounded-xl p-3">
+                        <div className="text-[10px] text-[#484f58] uppercase tracking-wider mb-1">Pending</div>
+                        <div className="text-xl font-bold font-mono text-yellow-400">
+                          ₹{data.payments
+                            .filter((p) => p.status === "pending")
+                            .reduce((a, p) => a + parseFloat(p.earning), 0)
+                            .toFixed(2)}
+                        </div>
+                      </div>
+                      <div className="bg-[#161b22] border border-[#21262d] rounded-xl p-3">
+                        <div className="text-[10px] text-[#484f58] uppercase tracking-wider mb-1">Completed</div>
+                        <div className="text-xl font-bold font-mono text-green-400">
+                          ₹{data.payments
+                            .filter((p) => p.status === "completed")
+                            .reduce((a, p) => a + parseFloat(p.earning), 0)
+                            .toFixed(2)}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {!paymentForm && (
+                    <button onClick={() => setPaymentForm({ ...emptyPayment })}
+                      className="flex items-center gap-2 w-full py-3 rounded-xl border border-dashed border-[#30363d] text-[#484f58] hover:border-[#FF6B00]/40 hover:text-[#FF6B00] transition-colors text-sm mb-4 justify-center">
+                      <Plus size={14} /> Add Payment Record
+                    </button>
+                  )}
+
+                  {paymentForm && (
+                    <div className="bg-[#161b22] border border-[#FF6B00]/30 rounded-xl p-4 mb-4">
+                      <div className="flex items-center justify-between mb-3">
+                        <span className="text-sm font-semibold text-white">
+                          {paymentForm.id ? "Edit Record" : "New Payment Record"}
+                        </span>
+                        <button onClick={() => setPaymentForm(null)}
+                          className="text-[#484f58] hover:text-white">
+                          <X size={14} />
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="col-span-2">
+                          <label className="text-xs text-[#484f58] mb-1 block">Campaign Name</label>
+                          <input name="campaign_name" value={paymentForm.campaign_name}
+                            onChange={handlePaymentFormChange} placeholder="e.g. Summer Promo"
+                            className="w-full" />
+                        </div>
+                        <div>
+                          <label className="text-xs text-[#484f58] mb-1 block">Views</label>
+                          <input name="views" type="number" value={paymentForm.views}
+                            onChange={handlePaymentFormChange} placeholder="0" className="w-full" />
+                        </div>
+                        <div>
+                          <label className="text-xs text-[#484f58] mb-1 block">CPM (₹)</label>
+                          <input name="cpm" type="number" step="0.01" value={paymentForm.cpm}
+                            onChange={handlePaymentFormChange} placeholder="0.00" className="w-full" />
+                        </div>
+                        <div>
+                          <label className="text-xs text-[#484f58] mb-1 block">Earning (₹)</label>
+                          <input name="earning" type="number" step="0.01" value={paymentForm.earning}
+                            onChange={handlePaymentFormChange} placeholder="0.00" className="w-full" />
+                        </div>
+                        <div>
+                          <label className="text-xs text-[#484f58] mb-1 block">Note (optional)</label>
+                          <input name="note" value={paymentForm.note}
+                            onChange={handlePaymentFormChange} placeholder="Any notes..."
+                            className="w-full" />
+                        </div>
+                      </div>
+                      <div className="flex gap-2 mt-3">
+                        <button onClick={savePayment} disabled={saving} className="btn-primary text-sm">
+                          {saving ? "Saving..." : paymentForm.id ? "Save Changes" : "Add Record"}
+                        </button>
+                        <button onClick={() => setPaymentForm(null)} className="btn-ghost text-sm">
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {data.payments.length === 0 && !paymentForm ? (
+                    <div className="text-center py-10 text-[#484f58] text-sm">No payment records yet</div>
+                  ) : (
+                    <div className="space-y-2">
+                      {data.payments.map((r) => (
+                        <div key={r.id}
+                          className={`rounded-xl border p-3 ${
+                            r.status === "completed"
+                              ? "bg-green-400/5 border-green-400/20"
+                              : "bg-[#161b22] border-[#21262d]"
+                          }`}>
+                          <div className="flex items-start gap-3">
+                            <div className="flex-1 min-w-0">
+                              <div className="text-sm font-semibold text-white truncate">{r.campaign_name}</div>
+                              {r.note && <div className="text-xs text-[#484f58] mt-0.5">{r.note}</div>}
+                              <div className="flex gap-3 mt-1.5 text-xs text-[#484f58]">
+                                <span>{Number(r.views).toLocaleString()} views</span>
+                                <span>CPM ₹{parseFloat(r.cpm).toFixed(2)}</span>
+                              </div>
+                            </div>
+                            <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
+                              <div className="text-lg font-bold font-mono text-[#FF6B00]">
+                                ₹{parseFloat(r.earning).toFixed(2)}
+                              </div>
+                              <button onClick={() => setConfirmRecord(r)}
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium transition-colors ${
+                                  r.status === "completed"
+                                    ? "bg-green-400/10 text-green-400 hover:bg-green-400/20"
+                                    : "bg-yellow-400/10 text-yellow-400 hover:bg-yellow-400/20"
+                                }`}>
+                                {r.status === "completed" ? <Check size={10} /> : <Clock size={10} />}
+                                {r.status === "completed" ? "Completed" : "Pending"}
+                              </button>
+                            </div>
+                          </div>
+                          <div className="flex gap-1 mt-2 pt-2 border-t border-[#21262d]/50 justify-end">
+                            <button onClick={() => setPaymentForm({ ...r })}
+                              className="p-1.5 text-[#484f58] hover:text-white hover:bg-[#21262d] rounded-lg transition-colors">
+                              <Pencil size={12} />
+                            </button>
+                            <button onClick={() => deletePayment(r.id)}
+                              className="p-1.5 text-[#484f58] hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors">
+                              <Trash2 size={12} />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Status-toggle confirmation modal */}
+      {confirmRecord && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center px-4"
+          style={{ background: "rgba(0,0,0,0.7)" }}>
+          <div className="w-full max-w-sm rounded-2xl border border-[#30363d] p-6"
+            style={{ background: "#161b22" }}>
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-full bg-yellow-400/10 border border-yellow-400/20 flex items-center justify-center flex-shrink-0">
+                <AlertTriangle size={18} className="text-yellow-400" />
+              </div>
+              <div>
+                <div className="text-sm font-semibold text-white">
+                  Mark as {confirmRecord.status === "completed" ? "Pending" : "Completed"}?
+                </div>
+                <div className="text-xs text-[#8b949e] mt-0.5">This will update the payment status</div>
+              </div>
+            </div>
+            <div className="bg-[#0d1117] rounded-xl p-3 mb-5 border border-[#21262d]">
+              <div className="text-sm font-medium text-white mb-0.5">{confirmRecord.campaign_name}</div>
+              <div className="text-xs text-[#8b949e]">₹{parseFloat(confirmRecord.earning).toFixed(2)}</div>
+              <div className="mt-2 flex items-center gap-2">
+                <span className={`text-xs font-medium ${confirmRecord.status === "completed" ? "text-green-400" : "text-yellow-400"}`}>
+                  {confirmRecord.status === "completed" ? "Completed" : "Pending"}
+                </span>
+                <span className="text-[#484f58] text-xs">→</span>
+                <span className={`text-xs font-medium ${confirmRecord.status === "completed" ? "text-yellow-400" : "text-green-400"}`}>
+                  {confirmRecord.status === "completed" ? "Pending" : "Completed"}
+                </span>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <button onClick={confirmToggle}
+                className={`flex-1 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
+                  confirmRecord.status !== "completed"
+                    ? "bg-green-500 hover:bg-green-400 text-white"
+                    : "bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-400 border border-yellow-500/30"
+                }`}>
+                Yes, mark as {confirmRecord.status === "completed" ? "Pending" : "Completed"}
+              </button>
+              <button onClick={() => setConfirmRecord(null)}
+                className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-[#8b949e] hover:text-white bg-[#21262d] hover:bg-[#30363d] transition-colors">
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function SubmissionCard({ sub, onViewsUpdated }) {
+  const [editing, setEditing] = useState(false);
+  const [viewVal, setViewVal] = useState(String(sub.views));
+  const [saving, setSaving] = useState(false);
+  const inputRef = useRef(null);
+
+  const statusIcon = {
+    pending: <Clock size={13} className="text-yellow-400" />,
+    approved: <CheckCircle size={13} className="text-green-400" />,
+    rejected: <XCircle size={13} className="text-red-400" />,
+  };
+
+  const startEdit = () => {
+    setViewVal(String(sub.views));
+    setEditing(true);
+    setTimeout(() => inputRef.current?.select(), 0);
+  };
+
+  const saveViews = async () => {
+    const v = parseInt(viewVal);
+    if (isNaN(v) || v < 0 || v === sub.views) { setEditing(false); return; }
+    setSaving(true);
+    try {
+      await api.patch(`/submissions/${sub.id}/views`, { views: v });
+      sub.views = v;
+      onViewsUpdated();
+    } catch {}
+    setSaving(false);
+    setEditing(false);
+  };
+
+  return (
+    <div className="bg-[#161b22] border border-[#21262d] rounded-xl p-3 flex items-center gap-3">
+      <div className="flex-shrink-0">{statusIcon[sub.status]}</div>
+      <div className="flex-1 min-w-0">
+        <div className="text-sm font-medium text-white truncate">{sub.title || "Untitled Video"}</div>
+        <div className="text-xs text-[#484f58]">{sub.campaign_name}</div>
+      </div>
+
+      {/* Click-to-edit views */}
+      <div className="text-right flex-shrink-0">
+        {editing ? (
+          <input
+            ref={inputRef}
+            type="number"
+            value={viewVal}
+            onChange={(e) => setViewVal(e.target.value)}
+            onBlur={saveViews}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") saveViews();
+              if (e.key === "Escape") setEditing(false);
+            }}
+            className="w-20 text-right text-xs font-mono bg-[#0d1117] border border-[#FF6B00]/50 rounded px-2 py-1 text-white outline-none"
+            disabled={saving}
+          />
+        ) : (
+          <button onClick={startEdit}
+            className="group/v flex items-center gap-1 text-xs font-mono text-white hover:text-[#FF6B00] transition-colors">
+            <Eye size={11} className="text-[#555]" />
+            {Number(sub.views).toLocaleString()}
+            <Pencil size={9} className="text-[#555] opacity-0 group-hover/v:opacity-100 transition-opacity" />
+          </button>
+        )}
+        <div className="text-[10px] text-[#484f58]">₹{parseFloat(sub.earnings || 0).toFixed(2)}</div>
+      </div>
+
+      <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium flex-shrink-0 ${
+        sub.status === "approved" ? "badge-approved" :
+        sub.status === "rejected" ? "badge-rejected" : "badge-pending"
+      }`}>
+        {sub.status}
+      </span>
+    </div>
+  );
+}
