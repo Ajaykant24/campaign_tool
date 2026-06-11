@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import {
   ArrowLeft, Upload, CheckCircle, Clock, XCircle, ExternalLink, Info,
   Loader, AlertTriangle, UserCheck, Send, HardDrive, Music,
-  Trophy, Film,
+  Trophy, Film, Lock, Copy, Check as CheckIcon,
 } from "lucide-react";
 import api from "../utils/api";
 
@@ -25,6 +25,7 @@ export default function CampaignDetail() {
   const [applyError, setApplyError] = useState("");
   const [membership, setMembership] = useState(null);
 
+  const [copied, setCopied] = useState(false);
   const [form, setForm] = useState({ video_url: "", title: "" });
   const [submitting, setSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState("");
@@ -95,6 +96,13 @@ export default function CampaignDetail() {
 
   const isApprovalCampaign = campaign.join_type === "approval";
   const canSubmit = !isApprovalCampaign || membership === "approved";
+  const resourcesVisible = !isApprovalCampaign || membership === "approved";
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(campaign.screen_text || "");
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
 
   const filteredSubs = filter === "All"
     ? submissions
@@ -220,38 +228,89 @@ export default function CampaignDetail() {
       {/* Details tab */}
       {activeSection === "Details" && (
         <div className="space-y-4">
-          {(campaign.description || campaign.content_notes) && (
+          {/* Campaign description — always visible */}
+          {campaign.description && (
             <div className="card">
-              <h3 className="text-xs font-semibold text-white uppercase tracking-wider mb-3">Campaign Guidelines</h3>
-              {campaign.description && <p className="text-sm text-[#8b949e] mb-2 leading-relaxed">{campaign.description}</p>}
-              {campaign.content_notes && <p className="text-sm text-[#8b949e] whitespace-pre-wrap leading-relaxed">{campaign.content_notes}</p>}
+              <h3 className="text-xs font-semibold text-white uppercase tracking-wider mb-3">About this Campaign</h3>
+              <p className="text-sm text-[#8b949e] leading-relaxed">{campaign.description}</p>
             </div>
           )}
 
-          {(campaign.drive_link || campaign.audio_link || campaign.logo_image) && (
+          {/* Locked resources banner for non-approved members of approval campaigns */}
+          {isApprovalCampaign && !resourcesVisible && (campaign.content_notes || campaign.drive_link || campaign.audio_link || campaign.screen_text || campaign.logo_image) && (
+            <div className="card border-[#30363d] text-center py-7">
+              <Lock size={28} className="mx-auto text-[#484f58] mb-3" />
+              <p className="text-white font-medium text-sm mb-1">Campaign Resources Locked</p>
+              <p className="text-[#484f58] text-xs leading-relaxed max-w-xs mx-auto">
+                Drive files, audio tracks, guidelines, and posting scripts unlock once you're approved.
+              </p>
+              {membership === null && (
+                <button className="btn-primary mt-4 mx-auto" onClick={handleApply} disabled={applying}>
+                  {applying ? <><Loader size={14} className="animate-spin" /> Applying...</> : <><Send size={14} /> Apply to Join</>}
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Campaign Guidelines — gated for approval campaigns */}
+          {resourcesVisible && campaign.content_notes && (
+            <div className="card">
+              <h3 className="text-xs font-semibold text-white uppercase tracking-wider mb-3">Campaign Guidelines</h3>
+              <p className="text-sm text-[#8b949e] whitespace-pre-wrap leading-relaxed">{campaign.content_notes}</p>
+            </div>
+          )}
+
+          {/* Text on Screen — gated */}
+          {resourcesVisible && campaign.screen_text && (
+            <div className="card">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-xs font-semibold text-white uppercase tracking-wider">Text on Screen</h3>
+                <button
+                  onClick={handleCopy}
+                  className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg border border-[#30363d] text-[#8b949e] hover:text-white hover:border-[#555] transition-all"
+                >
+                  {copied ? <><CheckIcon size={11} className="text-green-400" /> Copied!</> : <><Copy size={11} /> Copy</>}
+                </button>
+              </div>
+              <pre className="text-sm text-[#c9d1d9] font-mono whitespace-pre-wrap leading-relaxed bg-[#0d1117] border border-[#21262d] rounded-xl p-4 overflow-x-auto">{campaign.screen_text}</pre>
+            </div>
+          )}
+
+          {/* Campaign Resources — gated for approval campaigns */}
+          {resourcesVisible && (campaign.drive_link || campaign.audio_link || campaign.logo_image) && (
             <div className="card">
               <h3 className="text-xs font-semibold text-white uppercase tracking-wider mb-3">Campaign Resources</h3>
-              <div className="space-y-2.5">
+              <div className="space-y-3">
                 {campaign.logo_image && (
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-3 pb-3 border-b border-[#21262d]">
                     <img src={campaign.logo_image} alt="logo" className="h-10 w-10 rounded-lg object-contain bg-[#0d1117] border border-[#21262d] flex-shrink-0" onError={(e) => (e.target.style.display = "none")} />
                     <span className="text-xs text-[#8b949e]">Campaign Logo</span>
                   </div>
                 )}
                 {campaign.drive_link && (
                   <a href={campaign.drive_link} target="_blank" rel="noreferrer"
-                    className="flex items-center gap-2 text-xs text-[#8b949e] hover:text-white transition-colors group">
-                    <HardDrive size={13} className="text-[#FF6B00] flex-shrink-0" />
-                    <span className="flex-1 truncate">{campaign.drive_link}</span>
-                    <ExternalLink size={11} className="flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
+                    className="flex items-center gap-4 p-4 rounded-xl bg-[#0d1f35] border border-[#1a73e8]/30 hover:border-[#1a73e8]/70 transition-all group">
+                    <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: "linear-gradient(135deg,#1a73e8,#4285f4)" }}>
+                      <HardDrive size={20} className="text-white" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-semibold text-white">Google Drive</div>
+                      <div className="text-xs text-[#4a8fc4] mt-0.5">Campaign Files &amp; Assets</div>
+                    </div>
+                    <ExternalLink size={14} className="text-[#4a8fc4] flex-shrink-0 opacity-60 group-hover:opacity-100 transition-opacity" />
                   </a>
                 )}
                 {campaign.audio_link && (
                   <a href={campaign.audio_link} target="_blank" rel="noreferrer"
-                    className="flex items-center gap-2 text-xs text-[#8b949e] hover:text-white transition-colors group">
-                    <Music size={13} className="text-[#FF6B00] flex-shrink-0" />
-                    <span className="flex-1 truncate">{campaign.audio_link}</span>
-                    <ExternalLink size={11} className="flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
+                    className="flex items-center gap-4 p-4 rounded-xl bg-[#1a0f1f] border border-[#833ab4]/30 hover:border-[#fd1d1d]/50 transition-all group">
+                    <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: "linear-gradient(135deg,#833ab4,#fd1d1d,#fcb045)" }}>
+                      <Music size={20} className="text-white" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-semibold text-white">Instagram Audio</div>
+                      <div className="text-xs text-[#c47ab4] mt-0.5">Campaign Music Track</div>
+                    </div>
+                    <ExternalLink size={14} className="text-[#c47ab4] flex-shrink-0 opacity-60 group-hover:opacity-100 transition-opacity" />
                   </a>
                 )}
               </div>

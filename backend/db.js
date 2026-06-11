@@ -56,6 +56,7 @@ const initDb = async () => {
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN audio_link TEXT DEFAULT ''"); } catch (_) {}
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN logo_image TEXT DEFAULT ''"); } catch (_) {}
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN content_notes TEXT DEFAULT ''"); } catch (_) {}
+  try { await db.execute("ALTER TABLE campaigns ADD COLUMN screen_text TEXT DEFAULT ''"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN last_view_update DATETIME"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN ext_status TEXT NOT NULL DEFAULT 'not_submitted'"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN social_account_id INTEGER"); } catch (_) {}

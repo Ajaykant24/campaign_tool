@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import { Plus, Pencil, Trash2, Megaphone, ImageIcon, Users, ChevronDown, ChevronUp, Check, X, HardDrive, Music, Link as LinkIcon, Settings2, Upload } from "lucide-react";
+import { Plus, Pencil, Trash2, Megaphone, ImageIcon, Users, ChevronDown, ChevronUp, Check, X, HardDrive, Music, Link as LinkIcon, Settings2, Upload, Type } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import api from "../utils/api";
 
@@ -7,7 +7,7 @@ const EMPTY_FORM = {
   name: "", description: "", payment_type: "cpm", cpm: "", flat_rate: "",
   max_payout: "", min_views: "", cover_image: "", status: "active",
   approval_type: "manual", join_type: "open",
-  drive_link: "", audio_link: "", logo_image: "", content_notes: "",
+  drive_link: "", audio_link: "", logo_image: "", content_notes: "", screen_text: "",
 };
 
 export default function AdminCampaigns() {
@@ -73,6 +73,7 @@ export default function AdminCampaigns() {
       audio_link: c.audio_link || "",
       logo_image: c.logo_image || "",
       content_notes: c.content_notes || "",
+      screen_text: c.screen_text || "",
     });
     setShowForm(true);
   };
@@ -343,6 +344,19 @@ export default function AdminCampaigns() {
                   value={form.content_notes}
                   onChange={(e) => f("content_notes", e.target.value)}
                   className="w-full resize-none text-sm"
+                  style={{ background: "var(--input-bg, #0d1117)", border: "1px solid #30363d", borderRadius: "0.5rem", padding: "0.5rem 0.75rem", color: "#c9d1d9", outline: "none" }}
+                />
+              </div>
+
+              {/* Text on Screen / Caption Script */}
+              <div className="sm:col-span-2">
+                <label className="text-xs text-[#777] mb-1 flex items-center gap-1 block"><Type size={11} /> Text on Screen / Caption Script <span className="text-[#444] font-normal ml-1">(clippers paste this in their videos)</span></label>
+                <textarea
+                  rows={4}
+                  placeholder={"Paste the captions, hashtags, or on-screen text clippers should use in their videos..."}
+                  value={form.screen_text}
+                  onChange={(e) => f("screen_text", e.target.value)}
+                  className="w-full resize-none text-sm font-mono"
                   style={{ background: "var(--input-bg, #0d1117)", border: "1px solid #30363d", borderRadius: "0.5rem", padding: "0.5rem 0.75rem", color: "#c9d1d9", outline: "none" }}
                 />
               </div>
