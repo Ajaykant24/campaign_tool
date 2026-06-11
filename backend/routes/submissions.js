@@ -53,7 +53,7 @@ router.get("/", authMiddleware, async (req, res) => {
   const { status, campaign_id, sort } = req.query;
   let sql = `
     SELECT s.id, s.video_url, s.title, s.views, s.status, s.admin_note, s.submitted_at, s.reviewed_at,
-      s.last_view_update, s.clipper_id, s.campaign_id,
+      s.last_view_update, s.ext_status, s.clipper_id, s.campaign_id,
       u.name as clipper_name, u.email as clipper_email,
       c.name as campaign_name, c.cpm, c.flat_rate, c.payment_type, c.min_views, c.status as campaign_status,
       ROUND(CASE
@@ -224,6 +224,15 @@ router.get("/tracking-status", authMiddleware, adminOnly, async (req, res) => {
     instagram: { configured: igSession, working: igWorking },
     interval: "4 hours",
   });
+});
+
+// Admin: update external submission status
+router.patch("/:id/ext-status", authMiddleware, adminOnly, async (req, res) => {
+  const { ext_status } = req.body;
+  if (!["not_submitted", "submitted", "skipped"].includes(ext_status))
+    return res.status(400).json({ error: "Invalid ext_status" });
+  await db.execute({ sql: "UPDATE submissions SET ext_status = ? WHERE id = ?", args: [ext_status, req.params.id] });
+  res.json({ message: "Updated" });
 });
 
 router.delete("/:id", authMiddleware, adminOnly, async (req, res) => {
