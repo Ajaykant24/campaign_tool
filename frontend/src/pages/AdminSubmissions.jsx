@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Search, SlidersHorizontal, Eye, CheckCircle, XCircle, Clock } from "lucide-react";
+import { useEffect, useState, useRef } from "react";
+import { Search, Eye, CheckCircle, XCircle, Clock, RefreshCw, Pencil } from "lucide-react";
 import api from "../utils/api";
 import VideoModal from "../components/VideoModal";
 
@@ -13,17 +13,15 @@ export default function AdminSubmissions() {
   const [sort, setSort] = useState("submitted_at");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(null);
+  const [syncing, setSyncing] = useState(false);
+  const [syncResult, setSyncResult] = useState(null);
 
-  useEffect(() => {
-    fetchSubmissions();
-  }, [sort]);
+  useEffect(() => { fetchSubmissions(); }, [sort]);
 
   const fetchSubmissions = () => {
     setLoading(true);
     api.get(`/submissions?sort=${sort === "views" ? "views_desc" : ""}`)
-      .then((res) => {
-        setSubmissions(res.data);
-      })
+      .then((res) => setSubmissions(res.data))
       .finally(() => setLoading(false));
   };
 
@@ -46,12 +44,53 @@ export default function AdminSubmissions() {
     );
   };
 
+  const onViewsUpdated = (id, views) => {
+    setSubmissions((prev) =>
+      prev.map((s) => s.id === id ? { ...s, views } : s)
+    );
+  };
+
+  const handleSync = async () => {
+    setSyncing(true);
+    setSyncResult(null);
+    try {
+      const res = await api.get("/cron/track");
+      const { checked = 0, updated = 0 } = res.data;
+      setSyncResult({ ok: true, msg: `Checked ${checked} submissions — ${updated} view${updated !== 1 ? "s" : ""} updated` });
+      fetchSubmissions();
+    } catch (err) {
+      setSyncResult({ ok: false, msg: err.response?.data?.error || "Sync failed" });
+    } finally {
+      setSyncing(false);
+      setTimeout(() => setSyncResult(null), 6000);
+    }
+  };
+
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-xl font-bold text-white font-mono">SUBMISSIONS</h1>
-        <p className="text-sm text-[#555]">Review and manage all video submissions</p>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <div>
+          <h1 className="text-xl font-bold text-white font-mono">SUBMISSIONS</h1>
+          <p className="text-sm text-[#555]">Review and manage all video submissions</p>
+        </div>
+        <button onClick={handleSync} disabled={syncing}
+          className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium border border-[#30363d] text-[#8b949e] hover:text-white hover:border-[#555] hover:bg-[#21262d] transition-all disabled:opacity-50">
+          <RefreshCw size={14} className={syncing ? "animate-spin" : ""} />
+          {syncing ? "Syncing..." : "Sync Views"}
+        </button>
       </div>
+
+      {/* Sync result toast */}
+      {syncResult && (
+        <div className={`mb-4 px-4 py-3 rounded-xl text-sm flex items-center gap-2 border ${
+          syncResult.ok
+            ? "bg-green-400/10 border-green-400/20 text-green-400"
+            : "bg-red-400/10 border-red-400/20 text-red-400"
+        }`}>
+          {syncResult.ok ? <CheckCircle size={14} /> : <XCircle size={14} />}
+          {syncResult.msg}
+        </div>
+      )}
 
       {/* Controls */}
       <div className="flex flex-wrap gap-3 mb-4">
@@ -71,9 +110,7 @@ export default function AdminSubmissions() {
         {STATUS_TABS.map((tab) => (
           <button key={tab} onClick={() => setActiveTab(tab)}
             className={`px-4 py-1.5 rounded-lg text-sm font-medium capitalize transition-all ${
-              activeTab === tab
-                ? "bg-[#FF6B00] text-white"
-                : "text-[#777] hover:text-white"
+              activeTab === tab ? "bg-[#FF6B00] text-white" : "text-[#777] hover:text-white"
             }`}>
             {tab}
             <span className={`ml-1.5 text-xs ${activeTab === tab ? "opacity-80" : "opacity-50"}`}>
@@ -91,7 +128,12 @@ export default function AdminSubmissions() {
       ) : (
         <div className="space-y-2">
           {filtered.map((sub) => (
-            <SubmissionRow key={sub.id} sub={sub} onClick={() => setSelected(sub)} />
+            <SubmissionRow
+              key={sub.id}
+              sub={sub}
+              onClick={() => setSelected(sub)}
+              onViewsUpdated={onViewsUpdated}
+            />
           ))}
         </div>
       )}
@@ -107,20 +149,49 @@ export default function AdminSubmissions() {
   );
 }
 
-function SubmissionRow({ sub, onClick }) {
+function SubmissionRow({ sub, onClick, onViewsUpdated }) {
+  const [editing, setEditing] = useState(false);
+  const [viewVal, setViewVal] = useState(String(sub.views));
+  const [saving, setSaving] = useState(false);
+  const inputRef = useRef(null);
+
   const statusIcon = {
     pending: <Clock size={14} className="text-yellow-400" />,
     approved: <CheckCircle size={14} className="text-green-400" />,
     rejected: <XCircle size={14} className="text-red-400" />,
   };
 
+  const startEdit = (e) => {
+    e.stopPropagation();
+    setViewVal(String(sub.views));
+    setEditing(true);
+    setTimeout(() => inputRef.current?.select(), 0);
+  };
+
+  const saveViews = async (e) => {
+    e?.stopPropagation();
+    const v = parseInt(viewVal);
+    if (isNaN(v) || v < 0) { setEditing(false); return; }
+    if (v === sub.views) { setEditing(false); return; }
+    setSaving(true);
+    try {
+      await api.patch(`/submissions/${sub.id}/views`, { views: v });
+      onViewsUpdated(sub.id, v);
+    } catch {}
+    setSaving(false);
+    setEditing(false);
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === "Enter") saveViews(e);
+    if (e.key === "Escape") { e.stopPropagation(); setEditing(false); }
+  };
+
   return (
     <div onClick={onClick}
       className="flex items-center gap-4 p-3 rounded-xl bg-[#111] border border-[#1E1E1E] hover:border-[#FF6B00]/40 cursor-pointer transition-all group">
-      {/* Status indicator */}
       <div className="flex-shrink-0">{statusIcon[sub.status]}</div>
 
-      {/* Main info */}
       <div className="flex-1 min-w-0">
         <div className="text-sm font-medium text-white group-hover:text-[#FF6B00] transition-colors truncate">
           {sub.title || "Untitled Video"}
@@ -130,16 +201,32 @@ function SubmissionRow({ sub, onClick }) {
         </div>
       </div>
 
-      {/* Views */}
-      <div className="text-right hidden sm:block">
-        <div className="flex items-center gap-1 text-sm font-mono font-bold text-white">
-          <Eye size={13} className="text-[#555]" />
-          {Number(sub.views).toLocaleString()}
-        </div>
+      {/* Views — click to edit */}
+      <div className="text-right hidden sm:block" onClick={(e) => e.stopPropagation()}>
+        {editing ? (
+          <div className="flex items-center gap-1">
+            <input
+              ref={inputRef}
+              type="number"
+              value={viewVal}
+              onChange={(e) => setViewVal(e.target.value)}
+              onBlur={saveViews}
+              onKeyDown={handleKeyDown}
+              className="w-24 text-right text-sm font-mono bg-[#0d1117] border border-[#FF6B00]/50 rounded px-2 py-1 text-white outline-none"
+              disabled={saving}
+            />
+          </div>
+        ) : (
+          <button onClick={startEdit}
+            className="flex items-center gap-1 text-sm font-mono font-bold text-white hover:text-[#FF6B00] transition-colors group/views">
+            <Eye size={13} className="text-[#555]" />
+            {Number(sub.views).toLocaleString()}
+            <Pencil size={10} className="text-[#555] opacity-0 group-hover/views:opacity-100 transition-opacity" />
+          </button>
+        )}
         <div className="text-xs text-[#555]">views</div>
       </div>
 
-      {/* Earnings */}
       <div className="text-right w-20">
         <div className="text-sm font-mono font-bold text-[#FF6B00]">
           ₹{parseFloat(sub.earnings || 0).toFixed(2)}
@@ -147,7 +234,6 @@ function SubmissionRow({ sub, onClick }) {
         <div className="text-xs text-[#555]">earned</div>
       </div>
 
-      {/* Status badge */}
       <span className={`hidden sm:inline-flex text-xs px-2 py-1 rounded-full font-medium ${
         sub.status === "approved" ? "badge-approved" :
         sub.status === "rejected" ? "badge-rejected" : "badge-pending"

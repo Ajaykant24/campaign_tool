@@ -152,15 +152,28 @@ router.post("/", authMiddleware, async (req, res) => {
   res.json({ id: newId, message: "Clip submitted! Views will be tracked automatically." });
 });
 
-// Admin: update views
-router.patch("/:id/views", authMiddleware, async (req, res) => {
-  const { views } = req.body;
-  const result = await db.execute({ sql: "SELECT * FROM submissions WHERE id = ?", args: [req.params.id] });
-  if (!result.rows.length) return res.status(404).json({ error: "Not found" });
-  const sub = result.rows[0];
-  if (req.user.role !== "admin" && Number(sub.clipper_id) !== req.user.id)
-    return res.status(403).json({ error: "Forbidden" });
-  await db.execute({ sql: "UPDATE submissions SET views = ? WHERE id = ?", args: [parseInt(views), req.params.id] });
+// Admin: manually set views for a submission
+router.patch("/:id/views", authMiddleware, adminOnly, async (req, res) => {
+  const views = parseInt(req.body.views);
+  if (isNaN(views) || views < 0) return res.status(400).json({ error: "Invalid views value" });
+
+  await db.execute({
+    sql: "UPDATE submissions SET views = ?, last_view_update = CURRENT_TIMESTAMP WHERE id = ?",
+    args: [views, req.params.id],
+  });
+
+  // Auto-approve if campaign uses auto_min_views and threshold is now met
+  await db.execute({
+    sql: `UPDATE submissions SET status = 'approved', reviewed_at = CURRENT_TIMESTAMP,
+            admin_note = 'Auto-approved: min views reached'
+          WHERE id = ? AND status = 'pending'
+            AND EXISTS (
+              SELECT 1 FROM campaigns c WHERE c.id = campaign_id
+              AND c.approval_type = 'auto_min_views' AND c.min_views > 0 AND ? >= c.min_views
+            )`,
+    args: [req.params.id, views],
+  });
+
   res.json({ message: "Views updated" });
 });
 
