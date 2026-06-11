@@ -201,8 +201,8 @@ router.patch("/:id/review", authMiddleware, adminOnly, async (req, res) => {
 // Admin: manually trigger view refresh for all active submissions
 router.post("/refresh-views", authMiddleware, adminOnly, async (req, res) => {
   const { runTracker } = require("../services/viewTracker");
-  res.json({ message: "View refresh started in background" });
-  runTracker().catch(() => {});
+  const result = await runTracker();
+  res.json({ ok: true, checked: result.checked ?? 0, updated: result.updated ?? 0 });
 });
 
 // Admin: check tracking config status

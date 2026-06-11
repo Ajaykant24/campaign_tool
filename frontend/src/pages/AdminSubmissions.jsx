@@ -54,7 +54,7 @@ export default function AdminSubmissions() {
     setSyncing(true);
     setSyncResult(null);
     try {
-      const res = await api.get("/cron/track");
+      const res = await api.post("/submissions/refresh-views");
       const { checked = 0, updated = 0 } = res.data;
       setSyncResult({ ok: true, msg: `Checked ${checked} submissions — ${updated} view${updated !== 1 ? "s" : ""} updated` });
       fetchSubmissions();
