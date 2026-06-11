@@ -44,8 +44,40 @@ const BASE_HEADERS = {
   "Referer": "https://www.instagram.com/",
 };
 
+// ─── Instagram Graph API view fetch ──────────────────────────────────────────
+async function fetchInstagramViewsViaGraph(accessToken, igUserId, videoUrl) {
+  const shortcode = extractInstagramShortcode(videoUrl);
+  if (!shortcode) return { views: null, error: "Invalid Instagram URL" };
+  try {
+    const apiUrl = `https://graph.facebook.com/v19.0/${igUserId}/media?fields=id,permalink,video_views,play_count&limit=50&access_token=${accessToken}`;
+    const { status, body } = await httpsGet(apiUrl, { "Accept": "application/json" });
+    if (status !== 200) {
+      const parsed = JSON.parse(body)?.error;
+      return { views: null, error: parsed?.message || `Graph API HTTP ${status}` };
+    }
+    const data = JSON.parse(body);
+    const items = data?.data || [];
+    const match = items.find((item) => extractInstagramShortcode(item.permalink || "") === shortcode);
+    if (!match) return { views: null, error: "Video not found in account media list (may be older than 50 items)" };
+    const views = match.video_views ?? match.play_count;
+    if (views === undefined || views === null) return { views: null, error: "Views not available on this media" };
+    console.log(`[viewFetcher] Graph API succeeded for ${shortcode}: ${views}`);
+    return { views: parseInt(views), error: null };
+  } catch (e) {
+    console.error(`[viewFetcher] Graph API error for ${shortcode}:`, e.message);
+    return { views: null, error: e.message };
+  }
+}
+
 // ─── Instagram view fetch ─────────────────────────────────────────────────────
-async function fetchInstagramViews(url) {
+async function fetchInstagramViews(url, socialAccount = null) {
+  // Try Graph API first when we have a token — far more reliable than scraping
+  if (socialAccount?.access_token && socialAccount?.ig_user_id) {
+    const graphResult = await fetchInstagramViewsViaGraph(socialAccount.access_token, socialAccount.ig_user_id, url);
+    if (graphResult.views !== null) return graphResult;
+    console.error(`[viewFetcher] Graph API failed, falling back to scraping: ${graphResult.error}`);
+  }
+
   const sessionId = process.env.INSTAGRAM_SESSION_ID;
   const shortcode = extractInstagramShortcode(url);
   if (!shortcode) return { views: null, error: "Invalid Instagram URL" };
@@ -193,11 +225,11 @@ async function fetchInstagramViews(url) {
 }
 
 // ─── Main entry ───────────────────────────────────────────────────────────────
-async function fetchViews(videoUrl) {
+async function fetchViews(videoUrl, socialAccount = null) {
   const platform = detectPlatform(videoUrl);
 
   if (platform === "instagram") {
-    const result = await fetchInstagramViews(videoUrl);
+    const result = await fetchInstagramViews(videoUrl, socialAccount);
     return {
       platform,
       views: result.views,

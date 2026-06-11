@@ -58,6 +58,18 @@ const initDb = async () => {
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN content_notes TEXT DEFAULT ''"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN last_view_update DATETIME"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN ext_status TEXT NOT NULL DEFAULT 'not_submitted'"); } catch (_) {}
+  try { await db.execute("ALTER TABLE submissions ADD COLUMN social_account_id INTEGER"); } catch (_) {}
+
+  await db.execute(`CREATE TABLE IF NOT EXISTS social_accounts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    platform TEXT NOT NULL DEFAULT 'instagram',
+    username TEXT NOT NULL,
+    access_token TEXT DEFAULT '',
+    ig_user_id TEXT DEFAULT '',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(user_id, platform, username)
+  )`);
 
   await db.execute(`CREATE TABLE IF NOT EXISTS campaign_members (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

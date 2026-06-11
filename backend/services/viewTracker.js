@@ -5,9 +5,9 @@ const INTERVAL_MS = 4 * 60 * 60 * 1000; // 4 hours (like Dubble)
 let trackerInterval = null;
 let isRunning = false;
 
-async function updateViewsForSubmission(sub) {
+async function updateViewsForSubmission(sub, socialAccount = null) {
   try {
-    const result = await fetchViews(sub.video_url);
+    const result = await fetchViews(sub.video_url, socialAccount);
     if (!result.canAutoFetch || result.views === null) return false; // can't auto-fetch (Instagram/TikTok)
 
     const newViews = result.views;
@@ -35,7 +35,7 @@ async function runTracker() {
   try {
     // Only get submissions for ACTIVE campaigns (paused/completed = skip)
     const result = await db.execute(`
-      SELECT s.id, s.video_url, s.views
+      SELECT s.id, s.video_url, s.views, s.social_account_id
       FROM submissions s
       JOIN campaigns c ON s.campaign_id = c.id
       WHERE c.status = 'active'
@@ -47,10 +47,17 @@ async function runTracker() {
     checked = subs.length;
     console.log(`[ViewTracker] Found ${subs.length} submissions to check`);
 
+    // Load all social accounts with tokens for Graph API use
+    const accountsRes = await db.execute("SELECT id, access_token, ig_user_id FROM social_accounts WHERE access_token != ''");
+    const accountsById = Object.fromEntries(accountsRes.rows.map((a) => [a.id, a]));
+
     // Process in batches of 5 to avoid rate limits
     for (let i = 0; i < subs.length; i += 5) {
       const batch = subs.slice(i, i + 5);
-      const results = await Promise.all(batch.map(updateViewsForSubmission));
+      const results = await Promise.all(batch.map((sub) => {
+        const acct = sub.social_account_id ? accountsById[sub.social_account_id] : null;
+        return updateViewsForSubmission(sub, acct);
+      }));
       updated += results.filter(Boolean).length;
       if (i + 5 < subs.length) await sleep(1000); // 1s between batches
     }
@@ -111,13 +118,18 @@ function stopTracker() {
 async function trackSubmission(submissionId) {
   try {
     const r = await db.execute({
-      sql: `SELECT s.id, s.video_url, s.views FROM submissions s
+      sql: `SELECT s.id, s.video_url, s.views, s.social_account_id,
+              sa.access_token, sa.ig_user_id
+            FROM submissions s
+            LEFT JOIN social_accounts sa ON sa.id = s.social_account_id
             JOIN campaigns c ON s.campaign_id = c.id
             WHERE s.id = ? AND c.status = 'active'`,
       args: [submissionId],
     });
     if (r.rows.length) {
-      await updateViewsForSubmission(r.rows[0]);
+      const sub = r.rows[0];
+      const acct = sub.social_account_id ? { access_token: sub.access_token, ig_user_id: sub.ig_user_id } : null;
+      await updateViewsForSubmission(sub, acct);
     }
   } catch (err) {
     console.error("[ViewTracker] trackSubmission error:", err.message);

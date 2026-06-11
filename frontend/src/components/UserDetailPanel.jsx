@@ -449,7 +449,10 @@ function SubmissionCard({ sub, onViewsUpdated }) {
       <div className="flex-shrink-0">{statusIcon[sub.status]}</div>
       <div className="flex-1 min-w-0">
         <div className="text-sm font-medium text-white truncate">{sub.title || "Untitled Video"}</div>
-        <div className="text-xs text-[#484f58]">{sub.campaign_name}</div>
+        <div className="text-xs text-[#484f58] flex items-center gap-1.5 flex-wrap">
+          <span>{sub.campaign_name}</span>
+          {sub.ig_account && <span className="text-[#E1306C]/70 font-mono">@{sub.ig_account}</span>}
+        </div>
       </div>
 
       {/* Click-to-edit views */}

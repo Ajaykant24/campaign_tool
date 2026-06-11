@@ -53,15 +53,17 @@ router.get("/", authMiddleware, async (req, res) => {
   const { status, campaign_id, sort } = req.query;
   let sql = `
     SELECT s.id, s.video_url, s.title, s.views, s.status, s.admin_note, s.submitted_at, s.reviewed_at,
-      s.last_view_update, s.ext_status, s.clipper_id, s.campaign_id,
+      s.last_view_update, s.ext_status, s.clipper_id, s.campaign_id, s.social_account_id,
       u.name as clipper_name, u.email as clipper_email,
       c.name as campaign_name, c.cpm, c.flat_rate, c.payment_type, c.min_views, c.status as campaign_status,
       ROUND(CASE
         WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
-        WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END, 2) as earnings
+        WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END, 2) as earnings,
+      sa.username as ig_account
     FROM submissions s
     JOIN users u ON s.clipper_id = u.id
     JOIN campaigns c ON s.campaign_id = c.id
+    LEFT JOIN social_accounts sa ON sa.id = s.social_account_id
     WHERE 1=1`;
   const args = [];
   if (req.user.role !== "admin") { sql += " AND s.clipper_id = ?"; args.push(req.user.id); }
@@ -95,7 +97,7 @@ router.get("/:id", authMiddleware, async (req, res) => {
 
 // Submit a clip
 router.post("/", authMiddleware, async (req, res) => {
-  const { campaign_id, video_url, title } = req.body;
+  const { campaign_id, video_url, title, social_account_id } = req.body;
   if (!campaign_id || !video_url)
     return res.status(400).json({ error: "Campaign and video URL are required" });
 
@@ -140,8 +142,8 @@ router.post("/", authMiddleware, async (req, res) => {
   const initialStatus = campRes.rows[0].approval_type === "direct" ? "approved" : "pending";
 
   const result = await db.execute({
-    sql: "INSERT INTO submissions (clipper_id, campaign_id, video_url, title, views, status) VALUES (?, ?, ?, ?, 0, ?)",
-    args: [req.user.id, campaign_id, cleanUrl, title || "", initialStatus]
+    sql: "INSERT INTO submissions (clipper_id, campaign_id, video_url, title, views, status, social_account_id) VALUES (?, ?, ?, ?, 0, ?, ?)",
+    args: [req.user.id, campaign_id, cleanUrl, title || "", initialStatus, social_account_id || null]
   });
 
   const newId = Number(result.lastInsertRowid);

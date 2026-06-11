@@ -310,8 +310,13 @@ function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queue
         <div className="text-sm font-medium text-white group-hover:text-[#FF6B00] transition-colors truncate">
           {sub.title || "Untitled Video"}
         </div>
-        <div className="text-xs text-[#555]">
-          {sub.clipper_name} · {sub.campaign_name}
+        <div className="text-xs text-[#555] flex items-center gap-1.5 flex-wrap">
+          <span>{sub.clipper_name}</span>
+          {sub.ig_account && (
+            <span className="text-[#E1306C]/70 font-mono">@{sub.ig_account}</span>
+          )}
+          <span>·</span>
+          <span>{sub.campaign_name}</span>
         </div>
       </div>
 
