@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { Plus, UserCheck, UserX, Trash2, Users, KeyRound, ShieldCheck } from "lucide-react";
 import api from "../utils/api";
+import UserDetailPanel from "../components/UserDetailPanel";
 
 export default function AdminUsers() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showInvite, setShowInvite] = useState(false);
   const [invite, setInvite] = useState({ email: "", name: "", role: "clipper" });
+  const [selectedUser, setSelectedUser] = useState(null);
 
   useEffect(() => { fetchUsers(); }, []);
 
@@ -101,7 +103,7 @@ export default function AdminUsers() {
           <h2 className="text-xs font-bold text-yellow-400 uppercase tracking-widest mb-3">Pending Approval ({pending.length})</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {pending.map((u) => (
-              <UserCard key={u.id} user={u} onToggle={() => toggleApprove(u)} onDelete={() => deleteUser(u.id)} onResetPassword={() => resetPassword(u)} />
+              <UserCard key={u.id} user={u} onClick={() => setSelectedUser(u)} onToggle={() => toggleApprove(u)} onDelete={() => deleteUser(u.id)} onResetPassword={() => resetPassword(u)} />
             ))}
           </div>
         </div>
@@ -120,16 +122,23 @@ export default function AdminUsers() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {approved.map((u) => (
-              <UserCard key={u.id} user={u} onToggle={() => toggleApprove(u)} onDelete={() => deleteUser(u.id)} onResetPassword={() => resetPassword(u)} />
+              <UserCard key={u.id} user={u} onClick={() => setSelectedUser(u)} onToggle={() => toggleApprove(u)} onDelete={() => deleteUser(u.id)} onResetPassword={() => resetPassword(u)} />
             ))}
           </div>
         )}
       </div>
+
+      {selectedUser && (
+        <UserDetailPanel
+          user={selectedUser}
+          onClose={() => setSelectedUser(null)}
+        />
+      )}
     </div>
   );
 }
 
-function UserCard({ user, onToggle, onDelete, onResetPassword }) {
+function UserCard({ user, onClick, onToggle, onDelete, onResetPassword }) {
   const me = JSON.parse(localStorage.getItem("ct_user") || "{}");
   const isSelf = user.id === me.id;
   const isAdmin = user.role === "admin";
@@ -144,9 +153,9 @@ function UserCard({ user, onToggle, onDelete, onResetPassword }) {
   const colorClass = avatarColors[user.id % avatarColors.length];
 
   return (
-    <div className="rounded-2xl border border-[#21262d] bg-[#161b22] overflow-hidden flex flex-col">
-      {/* Card header */}
-      <div className="p-4 flex items-center gap-3">
+    <div className="rounded-2xl border border-[#21262d] bg-[#161b22] overflow-hidden flex flex-col hover:border-[#FF6B00]/30 transition-colors">
+      {/* Card header — clicking opens detail panel */}
+      <div className="p-4 flex items-center gap-3 cursor-pointer" onClick={onClick}>
         <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${colorClass} flex items-center justify-center text-white text-lg font-bold flex-shrink-0`}>
           {user.name?.[0]?.toUpperCase() || "?"}
         </div>
@@ -170,9 +179,10 @@ function UserCard({ user, onToggle, onDelete, onResetPassword }) {
         </div>
       </div>
 
-      {/* Action buttons */}
+      {/* Action buttons — stopPropagation so they don't open the panel */}
       {!isSelf && (
-        <div className="border-t border-[#21262d] grid grid-cols-3 divide-x divide-[#21262d]">
+        <div className="border-t border-[#21262d] grid grid-cols-3 divide-x divide-[#21262d]"
+          onClick={(e) => e.stopPropagation()}>
           <button onClick={onResetPassword}
             className="flex flex-col items-center gap-1 py-3 text-[#8b949e] hover:text-[#FF6B00] hover:bg-[#FF6B00]/5 transition-colors">
             <KeyRound size={16} />

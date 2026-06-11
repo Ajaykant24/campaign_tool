@@ -9,6 +9,63 @@ router.get("/", authMiddleware, adminOnly, async (req, res) => {
   res.json(result.rows);
 });
 
+// Full stats for a single user — submissions breakdown, per-campaign, payments
+router.get("/:id/stats", authMiddleware, adminOnly, async (req, res) => {
+  const uid = req.params.id;
+
+  const [userRes, campaignRes, subRes, payRes] = await Promise.all([
+    db.execute({ sql: "SELECT id, email, name, role, approved, created_at FROM users WHERE id = ?", args: [uid] }),
+    db.execute({
+      sql: `SELECT c.id as campaign_id, c.name as campaign_name, c.payment_type, c.cpm, c.flat_rate, c.min_views,
+              COUNT(s.id) as total_submissions,
+              SUM(CASE WHEN s.status='approved' THEN 1 ELSE 0 END) as approved,
+              SUM(CASE WHEN s.status='rejected' THEN 1 ELSE 0 END) as rejected,
+              SUM(CASE WHEN s.status='pending'  THEN 1 ELSE 0 END) as pending,
+              SUM(CASE WHEN s.status='approved' THEN s.views ELSE 0 END) as total_views,
+              SUM(CASE WHEN s.status='approved' THEN
+                CASE WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
+                WHEN c.payment_type='flat' THEN c.flat_rate
+                ELSE c.cpm * s.views / 1000.0 END
+              ELSE 0 END) as earned
+            FROM campaigns c
+            JOIN submissions s ON s.campaign_id = c.id
+            WHERE s.clipper_id = ?
+            GROUP BY c.id ORDER BY earned DESC`,
+      args: [uid],
+    }),
+    db.execute({
+      sql: `SELECT s.id, s.video_url, s.title, s.views, s.status, s.admin_note, s.submitted_at, s.last_view_update,
+              c.name as campaign_name, c.payment_type, c.cpm, c.flat_rate, c.min_views,
+              ROUND(CASE WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
+                WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END, 2) as earnings
+            FROM submissions s JOIN campaigns c ON s.campaign_id = c.id
+            WHERE s.clipper_id = ? ORDER BY s.submitted_at DESC`,
+      args: [uid],
+    }),
+    db.execute({
+      sql: "SELECT * FROM payment_records WHERE clipper_id = ? ORDER BY created_at DESC",
+      args: [uid],
+    }),
+  ]);
+
+  if (!userRes.rows.length) return res.status(404).json({ error: "User not found" });
+
+  const campaigns = campaignRes.rows;
+  const submissions = subRes.rows;
+  const payments = payRes.rows;
+
+  const summary = {
+    total_submissions: submissions.length,
+    approved: submissions.filter((s) => s.status === "approved").length,
+    rejected: submissions.filter((s) => s.status === "rejected").length,
+    pending: submissions.filter((s) => s.status === "pending").length,
+    total_views: campaigns.reduce((a, c) => a + Number(c.total_views || 0), 0),
+    total_earned: campaigns.reduce((a, c) => a + Number(c.earned || 0), 0),
+  };
+
+  res.json({ user: userRes.rows[0], summary, campaigns, submissions, payments });
+});
+
 router.patch("/:id/approve", authMiddleware, adminOnly, async (req, res) => {
   const { approved } = req.body;
   await db.execute({ sql: "UPDATE users SET approved = ? WHERE id = ?", args: [approved ? 1 : 0, req.params.id] });
