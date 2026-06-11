@@ -1,11 +1,12 @@
 import { useEffect, useState, useRef } from "react";
 import {
   X, CheckCircle, XCircle, Clock, Eye, Pencil, Plus, Check,
-  Trash2, AlertTriangle, ShieldCheck,
+  Trash2, AlertTriangle, ShieldCheck, ExternalLink,
 } from "lucide-react";
 import api from "../utils/api";
 
 const emptyPayment = { campaign_name: "", views: "", cpm: "", earning: "", note: "" };
+const emptyAccount = { username: "", access_token: "", ig_user_id: "" };
 
 export default function UserDetailPanel({ user, onClose }) {
   const [tab, setTab] = useState("overview");
@@ -15,18 +16,64 @@ export default function UserDetailPanel({ user, onClose }) {
   const [saving, setSaving] = useState(false);
   const [confirmRecord, setConfirmRecord] = useState(null);
 
+  // Social accounts state
+  const [accounts, setAccounts] = useState([]);
+  const [accountForm, setAccountForm] = useState(null); // null=closed, {}=open
+  const [editAccountId, setEditAccountId] = useState(null);
+  const [editTokenForm, setEditTokenForm] = useState({ access_token: "", ig_user_id: "" });
+  const [accountSaving, setAccountSaving] = useState(false);
+
   useEffect(() => {
     if (!user) return;
     setLoading(true);
     setData(null);
     setTab("overview");
+    setAccounts([]);
     api.get(`/users/${user.id}/stats`)
       .then((res) => setData(res.data))
       .finally(() => setLoading(false));
+    api.get(`/social-accounts?user_id=${user.id}`).then((res) => setAccounts(res.data)).catch(() => {});
   }, [user?.id]);
 
   const refresh = () => {
     api.get(`/users/${user.id}/stats`).then((res) => setData(res.data));
+  };
+
+  const refreshAccounts = () => {
+    api.get(`/social-accounts?user_id=${user.id}`).then((res) => setAccounts(res.data)).catch(() => {});
+  };
+
+  const handleAddAccount = async () => {
+    if (!accountForm?.username) return;
+    setAccountSaving(true);
+    try {
+      await api.post("/social-accounts", { ...accountForm, user_id: user.id });
+      setAccountForm(null);
+      refreshAccounts();
+    } catch (err) {
+      alert(err.response?.data?.error || "Failed to add account");
+    } finally {
+      setAccountSaving(false);
+    }
+  };
+
+  const handleUpdateToken = async (id) => {
+    setAccountSaving(true);
+    try {
+      await api.patch(`/social-accounts/${id}`, editTokenForm);
+      setEditAccountId(null);
+      refreshAccounts();
+    } catch (err) {
+      alert(err.response?.data?.error || "Failed to update");
+    } finally {
+      setAccountSaving(false);
+    }
+  };
+
+  const handleDeleteAccount = async (id, username) => {
+    if (!confirm(`Remove @${username}?`)) return;
+    await api.delete(`/social-accounts/${id}`);
+    refreshAccounts();
   };
 
   const handlePaymentFormChange = (e) => {
@@ -121,21 +168,26 @@ export default function UserDetailPanel({ user, onClose }) {
           </div>
 
           {/* Tabs */}
-          <div className="flex gap-1 mt-4 p-1 bg-[#111] border border-[#1E1E1E] rounded-xl w-fit">
-            {["overview", "submissions", "payments"].map((t) => (
+          <div className="flex flex-wrap gap-1 mt-4 p-1 bg-[#111] border border-[#1E1E1E] rounded-xl w-fit">
+            {["overview", "submissions", "payments", "accounts"].map((t) => (
               <button key={t} onClick={() => setTab(t)}
-                className={`px-4 py-1.5 rounded-lg text-xs font-medium capitalize transition-all ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-all ${
                   tab === t ? "bg-[#FF6B00] text-white" : "text-[#777] hover:text-white"
                 }`}>
                 {t}
                 {t === "submissions" && data?.submissions?.length ? (
-                  <span className={`ml-1.5 text-[10px] ${tab === t ? "opacity-80" : "opacity-50"}`}>
+                  <span className={`ml-1 text-[10px] ${tab === t ? "opacity-80" : "opacity-50"}`}>
                     ({data.submissions.length})
                   </span>
                 ) : null}
                 {t === "payments" && data?.payments?.length ? (
-                  <span className={`ml-1.5 text-[10px] ${tab === t ? "opacity-80" : "opacity-50"}`}>
+                  <span className={`ml-1 text-[10px] ${tab === t ? "opacity-80" : "opacity-50"}`}>
                     ({data.payments.length})
+                  </span>
+                ) : null}
+                {t === "accounts" && accounts.length ? (
+                  <span className={`ml-1 text-[10px] ${tab === t ? "opacity-80" : "opacity-50"}`}>
+                    ({accounts.length})
                   </span>
                 ) : null}
               </button>
@@ -353,6 +405,114 @@ export default function UserDetailPanel({ user, onClose }) {
                           </div>
                         </div>
                       ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* ── ACCOUNTS ── */}
+              {tab === "accounts" && (
+                <div>
+                  <div className="space-y-2 mb-3">
+                    {accounts.length === 0 ? (
+                      <div className="text-center py-8 text-[#484f58] text-sm">No Instagram accounts linked yet</div>
+                    ) : (
+                      accounts.map((acct) => (
+                        <div key={acct.id} className="bg-[#161b22] border border-[#21262d] rounded-xl overflow-hidden">
+                          <div className="flex items-center gap-3 p-3">
+                            <div className="w-8 h-8 rounded-full flex items-center justify-center bg-[#E1306C]/15 text-[#E1306C] flex-shrink-0 text-xs font-bold">IG</div>
+                            <div className="flex-1 min-w-0">
+                              <div className="text-sm font-semibold text-white">@{acct.username}</div>
+                              <div className="text-xs mt-0.5">
+                                {acct.has_token ? (
+                                  <span className="flex items-center gap-1 text-green-400">
+                                    <CheckCircle size={10} /> Token saved — auto tracking on
+                                  </span>
+                                ) : (
+                                  <span className="text-[#484f58]">No token — manual views only</span>
+                                )}
+                              </div>
+                            </div>
+                            <div className="flex gap-1">
+                              <button onClick={() => editAccountId === acct.id ? setEditAccountId(null) : (setEditAccountId(acct.id), setEditTokenForm({ access_token: "", ig_user_id: acct.ig_user_id || "" }))}
+                                className="p-1.5 text-[#484f58] hover:text-white hover:bg-[#21262d] rounded-lg transition-colors">
+                                <Pencil size={12} />
+                              </button>
+                              <button onClick={() => handleDeleteAccount(acct.id, acct.username)}
+                                className="p-1.5 text-[#484f58] hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors">
+                                <Trash2 size={12} />
+                              </button>
+                            </div>
+                          </div>
+
+                          {editAccountId === acct.id && (
+                            <div className="border-t border-[#21262d] p-3 bg-[#0d1117] space-y-2">
+                              <div>
+                                <label className="text-xs text-[#484f58] mb-1 block">Page Access Token <span className="text-[#333]">(blank = keep existing)</span></label>
+                                <input type="password" value={editTokenForm.access_token}
+                                  onChange={(e) => setEditTokenForm({ ...editTokenForm, access_token: e.target.value })}
+                                  placeholder="EAAxxxxxxx..." className="w-full" />
+                              </div>
+                              <div>
+                                <label className="text-xs text-[#484f58] mb-1 block">IG Business Account ID</label>
+                                <input value={editTokenForm.ig_user_id}
+                                  onChange={(e) => setEditTokenForm({ ...editTokenForm, ig_user_id: e.target.value })}
+                                  placeholder="17841400000000000" className="w-full" />
+                              </div>
+                              <div className="flex gap-2 items-center">
+                                <button onClick={() => handleUpdateToken(acct.id)} disabled={accountSaving}
+                                  className="btn-primary text-xs py-1.5">{accountSaving ? "Saving..." : "Save Token"}</button>
+                                <button onClick={() => setEditAccountId(null)} className="btn-ghost text-xs py-1.5">Cancel</button>
+                                <a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noreferrer"
+                                  className="ml-auto flex items-center gap-1 text-xs text-[#484f58] hover:text-[#FF6B00] transition-colors">
+                                  <ExternalLink size={10} /> Graph API Explorer
+                                </a>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  {/* Add account form */}
+                  {!accountForm ? (
+                    <button onClick={() => setAccountForm({ ...emptyAccount })}
+                      className="flex items-center gap-2 w-full py-3 rounded-xl border border-dashed border-[#30363d] text-[#484f58] hover:border-[#FF6B00]/40 hover:text-[#FF6B00] transition-colors text-sm justify-center">
+                      <Plus size={13} /> Add Instagram Account
+                    </button>
+                  ) : (
+                    <div className="bg-[#161b22] border border-[#FF6B00]/30 rounded-xl p-4 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-semibold text-white">Add Account</span>
+                        <button onClick={() => setAccountForm(null)} className="text-[#484f58] hover:text-white"><X size={13} /></button>
+                      </div>
+                      <div>
+                        <label className="text-xs text-[#484f58] mb-1 block">Instagram Username *</label>
+                        <input value={accountForm.username}
+                          onChange={(e) => setAccountForm({ ...accountForm, username: e.target.value })}
+                          placeholder="@pagename" className="w-full" />
+                      </div>
+                      <div>
+                        <label className="text-xs text-[#484f58] mb-1 block">Page Access Token <span className="text-[#333]">(optional)</span></label>
+                        <input type="password" value={accountForm.access_token}
+                          onChange={(e) => setAccountForm({ ...accountForm, access_token: e.target.value })}
+                          placeholder="EAAxxxxxxx..." className="w-full" />
+                      </div>
+                      {accountForm.access_token && (
+                        <div>
+                          <label className="text-xs text-[#484f58] mb-1 block">IG Business Account ID</label>
+                          <input value={accountForm.ig_user_id}
+                            onChange={(e) => setAccountForm({ ...accountForm, ig_user_id: e.target.value })}
+                            placeholder="17841400000000000" className="w-full" />
+                        </div>
+                      )}
+                      <div className="flex gap-2">
+                        <button onClick={handleAddAccount} disabled={accountSaving} className="btn-primary text-sm">
+                          {accountSaving ? "Adding..." : "Add Account"}
+                        </button>
+                        <button onClick={() => setAccountForm(null)} className="btn-ghost text-sm">Cancel</button>
+                      </div>
                     </div>
                   )}
                 </div>

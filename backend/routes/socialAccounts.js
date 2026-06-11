@@ -17,16 +17,17 @@ router.get("/", authMiddleware, async (req, res) => {
   res.json(result.rows);
 });
 
-// POST /social-accounts — add an account
+// POST /social-accounts — add an account (admin can specify user_id for another user)
 router.post("/", authMiddleware, async (req, res) => {
   const { platform = "instagram", username, access_token = "", ig_user_id = "" } = req.body;
   if (!username) return res.status(400).json({ error: "Username is required" });
   const clean = username.replace(/^@/, "").trim().toLowerCase();
   if (!clean) return res.status(400).json({ error: "Invalid username" });
+  const targetUserId = req.user.role === "admin" && req.body.user_id ? req.body.user_id : req.user.id;
   try {
     const result = await db.execute({
       sql: "INSERT INTO social_accounts (user_id, platform, username, access_token, ig_user_id) VALUES (?, ?, ?, ?, ?)",
-      args: [req.user.id, platform, clean, access_token, ig_user_id],
+      args: [targetUserId, platform, clean, access_token, ig_user_id],
     });
     res.json({ id: Number(result.lastInsertRowid), message: "Account added" });
   } catch (err) {

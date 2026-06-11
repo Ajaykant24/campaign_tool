@@ -5,6 +5,19 @@ const { authMiddleware, adminOnly } = require("../middleware/auth");
 const { fetchViews } = require("../services/viewFetcher");
 const { trackSubmission } = require("../services/viewTracker");
 
+// Per-campaign external submission queue stats
+router.get("/queue-stats", authMiddleware, adminOnly, async (req, res) => {
+  const result = await db.execute(`
+    SELECT s.campaign_id,
+      COUNT(CASE WHEN s.status = 'approved' THEN 1 END) as approved,
+      COUNT(CASE WHEN s.status = 'approved' AND s.ext_status = 'submitted' THEN 1 END) as submitted,
+      COUNT(CASE WHEN s.status = 'approved' AND s.ext_status = 'not_submitted' THEN 1 END) as pending_ext,
+      COUNT(CASE WHEN s.status = 'approved' AND s.ext_status = 'skipped' THEN 1 END) as skipped
+    FROM submissions s GROUP BY s.campaign_id
+  `);
+  res.json(result.rows);
+});
+
 // Admin stats
 router.get("/admin/stats", authMiddleware, adminOnly, async (req, res) => {
   const viewsRes = await db.execute("SELECT SUM(views) as total FROM submissions WHERE status='approved'");

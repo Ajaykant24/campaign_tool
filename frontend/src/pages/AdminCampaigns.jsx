@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from "react";
-import { Plus, Pencil, Trash2, Megaphone, ImageIcon, Users, ChevronDown, ChevronUp, Check, X, HardDrive, Music, Link as LinkIcon, Settings2 } from "lucide-react";
+import { Plus, Pencil, Trash2, Megaphone, ImageIcon, Users, ChevronDown, ChevronUp, Check, X, HardDrive, Music, Link as LinkIcon, Settings2, Upload } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import api from "../utils/api";
 
 const EMPTY_FORM = {
@@ -11,17 +12,24 @@ const EMPTY_FORM = {
 
 export default function AdminCampaigns() {
   const [campaigns, setCampaigns] = useState([]);
+  const [queueStats, setQueueStats] = useState({}); // { [campaign_id]: { submitted, pending_ext, skipped, approved } }
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
-  const [membersPanel, setMembersPanel] = useState(null); // campaign id with open panel
-  const [membersMap, setMembersMap] = useState({}); // { [campaignId]: members[] }
+  const [membersPanel, setMembersPanel] = useState(null);
+  const [membersMap, setMembersMap] = useState({});
+  const navigate = useNavigate();
 
   useEffect(() => { fetchCampaigns(); }, []);
 
   const fetchCampaigns = () => {
     api.get("/campaigns").then((res) => setCampaigns(res.data)).finally(() => setLoading(false));
+    api.get("/submissions/queue-stats").then((res) => {
+      const map = {};
+      res.data.forEach((r) => { map[r.campaign_id] = r; });
+      setQueueStats(map);
+    }).catch(() => {});
   };
 
   const handleSave = async () => {
@@ -404,6 +412,40 @@ export default function AdminCampaigns() {
                 <Stat label="Submissions" value={c.total_submissions || 0} />
                 <Stat label="Total Views" value={(c.total_views || 0).toLocaleString()} />
               </div>
+              {/* External submission queue progress */}
+              {(() => {
+                const qs = queueStats[c.id];
+                if (!qs || Number(qs.approved) === 0) return null;
+                const total = Number(qs.approved);
+                const done = Number(qs.submitted);
+                const pending = Number(qs.pending_ext);
+                const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+                return (
+                  <div className="mt-3 pt-3 border-t border-[#1E1E1E]">
+                    <div className="flex items-center justify-between mb-1.5">
+                      <div className="flex items-center gap-1.5 text-xs text-[#555]">
+                        <Upload size={11} />
+                        <span>External submissions</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-xs">
+                        <span className="text-green-400 font-medium">{done} submitted</span>
+                        {pending > 0 && (
+                          <button onClick={() => navigate("/admin/submissions")}
+                            className="text-[#FF6B00] font-medium hover:underline">
+                            {pending} pending
+                          </button>
+                        )}
+                        {Number(qs.skipped) > 0 && <span className="text-[#555]">{qs.skipped} skipped</span>}
+                      </div>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-[#1E1E1E] overflow-hidden">
+                      <div className="h-full rounded-full bg-green-500 transition-all"
+                        style={{ width: `${pct}%` }} />
+                    </div>
+                  </div>
+                );
+              })()}
+
               <div className="mt-2 flex items-center justify-between">
                 <div className="text-xs text-[#FF6B00] font-mono">
                   Total Paid Out: ₹{parseFloat(c.total_earned || 0).toFixed(2)}
