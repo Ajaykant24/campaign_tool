@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { Search, Eye, CheckCircle, XCircle, Clock, RefreshCw, Pencil, Upload,
-  SkipForward, RotateCcw, ExternalLink, AlertTriangle, CheckSquare, Square } from "lucide-react";
+  SkipForward, RotateCcw, ExternalLink, AlertTriangle, CheckSquare, Square, Wallet } from "lucide-react";
 import api from "../utils/api";
 import VideoModal from "../components/VideoModal";
 
@@ -114,6 +114,14 @@ export default function AdminSubmissions() {
     (s) => s.status === "approved" && parseFloat(s.earnings || 0) > 0
   ).length;
 
+  const paidCount = filtered.filter(
+    (s) => s.status === "approved" && s.payment_status === "paid"
+  ).length;
+
+  const unpaidEligibleTotal = filtered
+    .filter((s) => s.status === "approved" && parseFloat(s.earnings || 0) > 0 && s.payment_status !== "paid")
+    .reduce((a, s) => a + parseFloat(s.earnings || 0), 0);
+
   const onReviewed = (id, status, note) => {
     setSubmissions((prev) =>
       prev.map((s) => s.id === id ? { ...s, status, admin_note: note } : s)
@@ -130,6 +138,26 @@ export default function AdminSubmissions() {
     setSubmissions((prev) =>
       prev.map((s) => s.id === id ? { ...s, ext_status } : s)
     );
+  };
+
+  const onPaymentStatusUpdated = (id, payment_status) => {
+    setSubmissions((prev) =>
+      prev.map((s) => s.id === id ? { ...s, payment_status } : s)
+    );
+  };
+
+  const handleBulkPayment = async (payment_status) => {
+    const ids = [...selectedIds];
+    if (!ids.length) return;
+    const label = payment_status === "paid" ? "mark as PAID" : "mark as UNPAID";
+    if (!confirm(`${payment_status === "paid" ? "Mark" : "Unmark"} ${ids.length} submission${ids.length !== 1 ? "s" : ""} as ${payment_status === "paid" ? "paid" : "unpaid"}?`)) return;
+    setBulkSaving(true);
+    try {
+      await Promise.all(ids.map((id) => api.patch(`/submissions/${id}/payment-status`, { payment_status })));
+      setSubmissions((prev) => prev.map((s) => selectedIds.has(s.id) ? { ...s, payment_status } : s));
+      setSelectedIds(new Set());
+    } catch {}
+    setBulkSaving(false);
   };
 
   const handleSync = async () => {
@@ -314,8 +342,19 @@ export default function AdminSubmissions() {
               className="btn-primary text-xs py-1.5 disabled:opacity-40">
               {bulkSaving ? "Saving..." : `Apply to ${selectedIds.size}`}
             </button>
+          </div>
+          <div className="flex items-center gap-2 w-full justify-end flex-wrap border-t border-[#21262d] pt-3">
+            <span className="text-xs text-[#555]">Payment:</span>
+            <button onClick={() => handleBulkPayment("paid")} disabled={bulkSaving}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-green-500/15 text-green-400 border border-green-500/40 hover:bg-green-500/25 transition-colors disabled:opacity-40">
+              <CheckCircle size={13} /> Mark Paid
+            </button>
+            <button onClick={() => handleBulkPayment("unpaid")} disabled={bulkSaving}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-[#8b949e] border border-[#30363d] hover:bg-[#21262d] hover:text-white transition-colors disabled:opacity-40">
+              <RotateCcw size={12} /> Mark Unpaid
+            </button>
             <button onClick={() => setSelectedIds(new Set())}
-              className="text-xs text-[#555] hover:text-white transition-colors">
+              className="text-xs text-[#555] hover:text-white transition-colors ml-1">
               Deselect all
             </button>
           </div>
@@ -352,6 +391,7 @@ export default function AdminSubmissions() {
                 onClick={() => setSelected(sub)}
                 onViewsUpdated={onViewsUpdated}
                 onExtStatusUpdated={onExtStatusUpdated}
+                onPaymentStatusUpdated={onPaymentStatusUpdated}
                 queueMode={activeTab === "queue"}
                 isSelected={selectedIds.has(sub.id)}
                 onToggleSelect={toggleSelect}
@@ -363,13 +403,20 @@ export default function AdminSubmissions() {
           {activeTab !== "queue" && (
             <div className="mt-4 pt-4 border-t border-[#1E1E1E] flex items-center justify-between flex-wrap gap-2">
               <span className="text-xs text-[#555]">
-                {approvedInView.length} approved · {eligibleCount} payment-eligible
+                {approvedInView.length} approved · {eligibleCount} eligible · <span className="text-green-400">{paidCount} paid</span>
               </span>
-              {eligibleTotal > 0 && (
-                <span className="text-sm font-mono font-bold text-[#FF6B00]">
-                  Total eligible: ₹{eligibleTotal.toFixed(2)}
-                </span>
-              )}
+              <div className="flex items-center gap-3">
+                {unpaidEligibleTotal > 0 && (
+                  <span className="text-xs text-[#8b949e]">
+                    unpaid: <span className="font-mono font-semibold text-[#e3b341]">₹{unpaidEligibleTotal.toFixed(2)}</span>
+                  </span>
+                )}
+                {eligibleTotal > 0 && (
+                  <span className="text-sm font-mono font-bold text-[#FF6B00]">
+                    Total: ₹{eligibleTotal.toFixed(2)}
+                  </span>
+                )}
+              </div>
             </div>
           )}
         </>
@@ -386,11 +433,12 @@ export default function AdminSubmissions() {
   );
 }
 
-function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queueMode, isSelected, onToggleSelect }) {
+function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, onPaymentStatusUpdated, queueMode, isSelected, onToggleSelect }) {
   const [editing, setEditing] = useState(false);
   const [viewVal, setViewVal] = useState(String(sub.views));
   const [saving, setSaving] = useState(false);
   const [extSaving, setExtSaving] = useState(false);
+  const [paySaving, setPaySaving] = useState(false);
   const inputRef = useRef(null);
 
   const statusIcon = {
@@ -435,37 +483,72 @@ function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queue
     setExtSaving(false);
   };
 
+  const setPayment = async (e, payment_status) => {
+    e.stopPropagation();
+    setPaySaving(true);
+    try {
+      await api.patch(`/submissions/${sub.id}/payment-status`, { payment_status });
+      onPaymentStatusUpdated(sub.id, payment_status);
+    } catch {}
+    setPaySaving(false);
+  };
+
   const minViews = parseInt(sub.min_views || 0);
   const views = parseInt(sub.views || 0);
   const earnings = parseFloat(sub.earnings || 0);
   const notEligible = sub.status === "approved" && minViews > 0 && views < minViews;
-  const eligible = sub.status === "approved" && !notEligible;
+  const isPaid = sub.payment_status === "paid";
 
-  const payBadge = () => {
+  // Always-visible payment control (works on mobile too — this is the
+  // tappable "mark for payment" affordance the admin was missing).
+  const paymentControl = () => {
+    // Non-approved: simple status chip
+    if (sub.status !== "approved") {
+      return (
+        <span className={`text-xs px-2.5 py-1 rounded-full font-medium flex-shrink-0 ${
+          sub.status === "rejected" ? "badge-rejected" : "badge-pending"
+        }`}>
+          {sub.status}
+        </span>
+      );
+    }
+    // Approved but below min-views threshold — not payable yet
     if (notEligible) {
-      const need = (minViews - views).toLocaleString();
       return (
-        <div className="text-right hidden sm:block w-28 flex-shrink-0">
+        <div className="text-right flex-shrink-0">
           <div className="flex items-center justify-end gap-1 text-xs font-medium text-[#e3b341]">
-            <AlertTriangle size={10} /> Need {need} more
+            <AlertTriangle size={11} /> {(minViews - views).toLocaleString()} more
           </div>
-          <div className="text-[10px] text-[#484f58]">views for payment</div>
+          <div className="text-[10px] text-[#484f58]">views to pay</div>
         </div>
       );
     }
-    if (eligible) {
+    // Approved with no earnings yet (e.g. CPM with 0 views) — set views first
+    if (earnings <= 0) {
       return (
-        <div className="text-right hidden sm:block w-28 flex-shrink-0">
-          <div className="text-sm font-mono font-bold text-[#FF6B00]">₹{earnings.toFixed(2)}</div>
-          <div className="text-[10px] text-green-500">eligible ✓</div>
+        <div className="text-right flex-shrink-0">
+          <div className="text-sm font-mono font-bold text-[#484f58]">₹0.00</div>
+          <div className="text-[10px] text-[#484f58]">set views</div>
         </div>
       );
     }
+    // Eligible + paid → green confirmation, tap to undo
+    if (isPaid) {
+      return (
+        <button onClick={(e) => setPayment(e, "unpaid")} disabled={paySaving} title="Marked paid — tap to undo"
+          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-green-500/15 text-green-400 border border-green-500/40 hover:bg-green-500/25 transition-colors flex-shrink-0 disabled:opacity-50">
+          <CheckCircle size={13} />
+          <span>Paid <span className="font-mono">₹{earnings.toFixed(0)}</span></span>
+          <RotateCcw size={9} className="opacity-50" />
+        </button>
+      );
+    }
+    // Eligible + unpaid → orange call-to-action
     return (
-      <div className="text-right hidden sm:block w-28 flex-shrink-0">
-        <div className="text-sm font-mono font-bold text-[#484f58]">₹{earnings.toFixed(2)}</div>
-        <div className="text-[10px] text-[#484f58]">earned</div>
-      </div>
+      <button onClick={(e) => setPayment(e, "paid")} disabled={paySaving}
+        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-dashed border-[#FF6B00]/50 text-[#FF6B00] hover:bg-[#FF6B00]/10 hover:border-[#FF6B00]/70 transition-colors flex-shrink-0 disabled:opacity-50">
+        <Wallet size={12} /> Pay <span className="font-mono">₹{earnings.toFixed(0)}</span>
+      </button>
     );
   };
 
@@ -553,25 +636,18 @@ function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queue
         <div className="text-xs text-[#555]">views</div>
       </div>
 
-      {payBadge()}
       {extBadge()}
+      {paymentControl()}
 
       {/* Open video link */}
       {sub.video_url && (
         <a href={sub.video_url} target="_blank" rel="noreferrer"
           onClick={(e) => e.stopPropagation()}
           title="Open video"
-          className="flex-shrink-0 p-1.5 rounded-lg text-[#484f58] hover:text-white hover:bg-[#21262d] transition-all opacity-0 group-hover:opacity-100">
+          className="flex-shrink-0 p-1.5 rounded-lg text-[#484f58] hover:text-white hover:bg-[#21262d] transition-all sm:opacity-0 sm:group-hover:opacity-100">
           <ExternalLink size={14} />
         </a>
       )}
-
-      <span className={`hidden sm:inline-flex text-xs px-2 py-1 rounded-full font-medium flex-shrink-0 ${
-        sub.status === "approved" ? "badge-approved" :
-        sub.status === "rejected" ? "badge-rejected" : "badge-pending"
-      }`}>
-        {sub.status}
-      </span>
     </div>
   );
 }
