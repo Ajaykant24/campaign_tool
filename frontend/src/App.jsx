@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router-dom";
+import api from "./utils/api";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import AdminDashboard from "./pages/AdminDashboard";
@@ -36,6 +37,16 @@ function AppRoutes() {
   useEffect(() => {
     const handleAuthExpired = () => navigate("/login", { replace: true });
     window.addEventListener("ct:auth-expired", handleAuthExpired);
+
+    // Silently refresh token on every app open so active users never get logged out
+    const token = localStorage.getItem("ct_token");
+    if (token) {
+      api.post("/auth/refresh").then((res) => {
+        localStorage.setItem("ct_token", res.data.token);
+        localStorage.setItem("ct_user", JSON.stringify(res.data.user));
+      }).catch(() => {});
+    }
+
     return () => window.removeEventListener("ct:auth-expired", handleAuthExpired);
   }, [navigate]);
 

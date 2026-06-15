@@ -33,12 +33,32 @@ router.post("/login", async (req, res) => {
     const token = jwt.sign(
       { id: user.id, email: user.email, role: user.role, name: user.name },
       process.env.JWT_SECRET,
-      { expiresIn: "7d" }
+      { expiresIn: "30d" }
     );
     res.json({ token, user: { id: user.id, email: user.email, role: user.role, name: user.name } });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Login failed" });
+  }
+});
+
+// Silent token refresh — called on every app open to extend the session
+router.post("/refresh", async (req, res) => {
+  const token = req.headers.authorization?.split(" ")[1];
+  if (!token) return res.status(401).json({ error: "No token" });
+  try {
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const result = await db.execute({ sql: "SELECT id, email, role, name, approved FROM users WHERE id = ?", args: [decoded.id] });
+    const user = result.rows[0];
+    if (!user || !user.approved) return res.status(403).json({ error: "Account not active" });
+    const newToken = jwt.sign(
+      { id: user.id, email: user.email, role: user.role, name: user.name },
+      process.env.JWT_SECRET,
+      { expiresIn: "30d" }
+    );
+    res.json({ token: newToken, user: { id: user.id, email: user.email, role: user.role, name: user.name } });
+  } catch {
+    res.status(401).json({ error: "Invalid or expired token" });
   }
 });
 
