@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus, Trash2, Check, Clock, Pencil, X, AlertTriangle } from "lucide-react";
+import { Plus, Trash2, Check, Clock, Pencil, X, AlertTriangle, ChevronDown, ChevronUp, Wallet } from "lucide-react";
 import api from "../utils/api";
 
 const empty = { clipper_id: "", campaign_name: "", views: "", cpm: "", earning: "", note: "" };
@@ -7,31 +7,74 @@ const empty = { clipper_id: "", campaign_name: "", views: "", cpm: "", earning: 
 export default function AdminPayments() {
   const [records, setRecords] = useState([]);
   const [users, setUsers] = useState([]);
+  const [submissions, setSubmissions] = useState([]);
   const [filterClipperId, setFilterClipperId] = useState("");
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(empty);
   const [editId, setEditId] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [confirmRecord, setConfirmRecord] = useState(null); // record pending status toggle
+  const [confirmRecord, setConfirmRecord] = useState(null);
 
-  const fetchRecords = async (clipperId = filterClipperId) => {
+  const fetchAll = async (clipperId = filterClipperId) => {
     setLoading(true);
     const params = clipperId ? `?clipper_id=${clipperId}` : "";
-    const res = await api.get(`/payments${params}`);
-    setRecords(res.data);
+    const [paymentsRes, subsRes, usersRes] = await Promise.all([
+      api.get(`/payments${params}`),
+      api.get("/submissions?status=approved"),
+      api.get("/users"),
+    ]);
+    setRecords(paymentsRes.data);
+    setSubmissions(subsRes.data);
+    setUsers(usersRes.data.filter((u) => u.role !== "admin"));
     setLoading(false);
   };
 
-  useEffect(() => {
-    api.get("/users").then((res) => setUsers(res.data.filter((u) => u.role !== "admin")));
-    fetchRecords();
-  }, []);
+  const fetchRecords = async (clipperId = filterClipperId) => {
+    const params = clipperId ? `?clipper_id=${clipperId}` : "";
+    const res = await api.get(`/payments${params}`);
+    setRecords(res.data);
+  };
+
+  useEffect(() => { fetchAll(); }, []);
 
   const handleFilterChange = (e) => {
     setFilterClipperId(e.target.value);
-    fetchRecords(e.target.value);
+    fetchAll(e.target.value);
   };
+
+  // Group approved submissions by clipper, then by campaign
+  const pendingByCampaignAndClipper = (() => {
+    const filtered = filterClipperId
+      ? submissions.filter((s) => String(s.clipper_id) === filterClipperId)
+      : submissions;
+    // Group by clipper
+    const byClipper = {};
+    filtered.forEach((s) => {
+      const cid = s.clipper_id;
+      if (!byClipper[cid]) {
+        byClipper[cid] = {
+          clipper_id: cid,
+          clipper_name: s.clipper_name,
+          clipper_email: s.clipper_email,
+          campaigns: {},
+          total: 0,
+          markedTotal: 0,
+        };
+      }
+      const camp = s.campaign_name || "Unknown";
+      if (!byClipper[cid].campaigns[camp]) {
+        byClipper[cid].campaigns[camp] = { clips: 0, earned: 0, markedEarned: 0 };
+      }
+      const earn = parseFloat(s.earnings || 0);
+      byClipper[cid].campaigns[camp].clips++;
+      byClipper[cid].campaigns[camp].earned += earn;
+      if (s.payment_status === "paid") byClipper[cid].campaigns[camp].markedEarned += earn;
+      byClipper[cid].total += earn;
+      if (s.payment_status === "paid") byClipper[cid].markedTotal += earn;
+    });
+    return Object.values(byClipper).sort((a, b) => b.markedTotal - a.markedTotal);
+  })();
 
   const calcEarning = (views, cpm) => {
     const v = parseFloat(views || 0);
@@ -157,10 +200,29 @@ export default function AdminPayments() {
         </button>
       </div>
 
-      {/* Summary */}
-      <div className="grid grid-cols-2 gap-4 mb-6">
+      {/* ── LIVE PENDING PAYOUTS FROM CLIPS ── */}
+      {!loading && pendingByCampaignAndClipper.length > 0 && (
+        <div className="mb-6">
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                <Wallet size={14} className="text-[#FF6B00]" /> Pending Payouts from Clips
+              </h2>
+              <p className="text-xs text-[#484f58] mt-0.5">Auto-derived from approved submissions — updates when you approve clips</p>
+            </div>
+          </div>
+          <div className="space-y-3">
+            {pendingByCampaignAndClipper.map((clipper) => (
+              <ClipperPendingCard key={clipper.clipper_id} clipper={clipper} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Summary — manual records */}
+      <div className="grid grid-cols-2 gap-4 mb-4">
         <div className="card">
-          <div className="text-xs text-[#8b949e] uppercase tracking-wider mb-1">Pending</div>
+          <div className="text-xs text-[#8b949e] uppercase tracking-wider mb-1">Pending (Manual)</div>
           <div className="text-2xl font-bold text-[#e3b341] font-mono">₹{totalPending.toFixed(2)}</div>
         </div>
         <div className="card">
@@ -235,6 +297,8 @@ export default function AdminPayments() {
         </div>
       )}
 
+      <h2 className="text-sm font-semibold text-[#8b949e] mb-3">Manual Payment Records</h2>
+
       {/* Table */}
       <div className="card overflow-x-auto">
         {loading ? (
@@ -294,6 +358,54 @@ export default function AdminPayments() {
           </table>
         )}
       </div>
+    </div>
+  );
+}
+
+function ClipperPendingCard({ clipper }) {
+  const [expanded, setExpanded] = useState(false);
+  const campaigns = Object.entries(clipper.campaigns);
+
+  return (
+    <div className={`card p-0 overflow-hidden ${clipper.markedTotal > 0 ? "border-[#FF6B00]/20" : ""}`}>
+      <div className="flex items-center gap-3 p-4">
+        <div className="flex-1 min-w-0">
+          <div className="text-sm font-semibold text-white">{clipper.clipper_name}</div>
+          <div className="text-xs text-[#484f58] mt-0.5">{clipper.clipper_email}</div>
+        </div>
+        <div className="text-right flex-shrink-0 mr-2">
+          <div className="text-base font-bold font-mono text-[#FF6B00]">₹{clipper.total.toFixed(2)}</div>
+          {clipper.markedTotal > 0 && clipper.markedTotal !== clipper.total && (
+            <div className="text-[10px] text-green-400 flex items-center justify-end gap-0.5">
+              <Wallet size={9} /> ₹{clipper.markedTotal.toFixed(2)} marked
+            </div>
+          )}
+        </div>
+        <button onClick={() => setExpanded((v) => !v)}
+          className="flex-shrink-0 p-1.5 rounded-lg text-[#484f58] hover:text-white hover:bg-[#21262d] transition-colors">
+          {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+        </button>
+      </div>
+      {expanded && (
+        <div className="border-t border-[#21262d]">
+          {campaigns.map(([campName, data]) => (
+            <div key={campName} className="flex items-center justify-between px-4 py-2.5 border-b border-[#21262d] last:border-b-0">
+              <div>
+                <div className="text-xs font-medium text-[#c9d1d9]">{campName}</div>
+                <div className="text-[10px] text-[#484f58] mt-0.5">
+                  {data.clips} clip{data.clips !== 1 ? "s" : ""}
+                  {data.markedEarned > 0 && (
+                    <span className="text-green-400 ml-1.5 flex-inline items-center gap-0.5">
+                      · ₹{data.markedEarned.toFixed(2)} marked
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="text-sm font-mono font-bold text-[#FF6B00]">₹{data.earned.toFixed(2)}</div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
