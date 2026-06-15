@@ -72,15 +72,37 @@ export default function AdminSubmissions() {
   };
 
   const approvedInView = filtered.filter((s) => s.status === "approved");
-  const allApprovedSelected = approvedInView.length > 0 && approvedInView.every((s) => selectedIds.has(s.id));
+  const pendingInView = filtered.filter((s) => s.status === "pending");
+  const allInView = filtered.filter((s) => s.status !== "rejected");
+  const allSelected = allInView.length > 0 && allInView.every((s) => selectedIds.has(s.id));
 
   const toggleSelectAll = () => {
-    if (allApprovedSelected) {
+    if (allSelected) {
       setSelectedIds(new Set());
     } else {
-      setSelectedIds(new Set(approvedInView.map((s) => s.id)));
+      setSelectedIds(new Set(allInView.map((s) => s.id)));
     }
   };
+
+  const handleBulkApprove = async () => {
+    const ids = [...selectedIds].filter((id) => {
+      const sub = submissions.find((s) => s.id === id);
+      return sub && sub.status === "pending";
+    });
+    if (!ids.length) return;
+    if (!confirm(`Approve ${ids.length} pending submission${ids.length !== 1 ? "s" : ""}?`)) return;
+    setBulkSaving(true);
+    try {
+      await Promise.all(ids.map((id) => api.patch(`/submissions/${id}/review`, { status: "approved" })));
+      setSubmissions((prev) => prev.map((s) => ids.includes(s.id) ? { ...s, status: "approved" } : s));
+    } catch {}
+    setBulkSaving(false);
+  };
+
+  const selectedPendingCount = [...selectedIds].filter((id) => {
+    const sub = submissions.find((s) => s.id === id);
+    return sub && sub.status === "pending";
+  }).length;
 
   const handleBulkSetViews = async () => {
     const v = parseInt(bulkViews);
@@ -344,14 +366,19 @@ export default function AdminSubmissions() {
             </button>
           </div>
           <div className="flex items-center gap-2 w-full justify-end flex-wrap border-t border-[#21262d] pt-3">
-            <span className="text-xs text-[#555]">Payment:</span>
+            {selectedPendingCount > 0 && (
+              <button onClick={handleBulkApprove} disabled={bulkSaving}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-500/15 text-blue-400 border border-blue-500/40 hover:bg-blue-500/25 transition-colors disabled:opacity-40">
+                <CheckCircle size={13} /> Approve {selectedPendingCount}
+              </button>
+            )}
             <button onClick={() => handleBulkPayment("paid")} disabled={bulkSaving}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-green-500/15 text-green-400 border border-green-500/40 hover:bg-green-500/25 transition-colors disabled:opacity-40">
               <CheckCircle size={13} /> Mark Paid
             </button>
             <button onClick={() => handleBulkPayment("unpaid")} disabled={bulkSaving}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-[#8b949e] border border-[#30363d] hover:bg-[#21262d] hover:text-white transition-colors disabled:opacity-40">
-              <RotateCcw size={12} /> Mark Unpaid
+              <RotateCcw size={12} /> Unpaid
             </button>
             <button onClick={() => setSelectedIds(new Set())}
               className="text-xs text-[#555] hover:text-white transition-colors ml-1">
@@ -370,16 +397,28 @@ export default function AdminSubmissions() {
         </div>
       ) : (
         <>
-          {/* Select all approved row */}
-          {activeTab !== "queue" && approvedInView.length > 0 && (
-            <div className="flex items-center gap-2 mb-2 px-1">
+          {/* Select all row */}
+          {activeTab !== "queue" && allInView.length > 0 && (
+            <div className="flex items-center gap-3 mb-2 px-1 flex-wrap">
               <button onClick={toggleSelectAll}
                 className="flex items-center gap-1.5 text-xs text-[#555] hover:text-white transition-colors">
-                {allApprovedSelected
+                {allSelected
                   ? <CheckSquare size={13} className="text-[#FF6B00]" />
                   : <Square size={13} />}
-                {allApprovedSelected ? "Deselect all approved" : `Select all ${approvedInView.length} approved`}
+                {allSelected ? "Deselect all" : `Select all ${allInView.length}`}
               </button>
+              {approvedInView.length > 0 && !allSelected && (
+                <button onClick={() => setSelectedIds(new Set(approvedInView.map((s) => s.id)))}
+                  className="flex items-center gap-1.5 text-xs text-[#555] hover:text-green-400 transition-colors">
+                  <CheckSquare size={13} /> Select {approvedInView.length} approved
+                </button>
+              )}
+              {pendingInView.length > 0 && !allSelected && (
+                <button onClick={() => setSelectedIds(new Set(pendingInView.map((s) => s.id)))}
+                  className="flex items-center gap-1.5 text-xs text-[#555] hover:text-yellow-400 transition-colors">
+                  <Square size={13} /> Select {pendingInView.length} pending
+                </button>
+              )}
             </div>
           )}
 
@@ -588,13 +627,14 @@ function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, onPay
             : "bg-[#111] border-[#1E1E1E] hover:border-[#FF6B00]/40"
       }`}>
 
-      {/* Checkbox for approved submissions */}
-      {sub.status === "approved" && !queueMode ? (
+      {/* Checkbox — all non-rejected rows are selectable for bulk actions */}
+      {sub.status !== "rejected" && !queueMode ? (
         <div onClick={(e) => { e.stopPropagation(); onToggleSelect(sub.id); }}
-          className="flex-shrink-0 cursor-pointer text-[#484f58] hover:text-[#FF6B00] transition-colors">
+          className="flex-shrink-0 cursor-pointer transition-colors"
+          style={{ color: isSelected ? "#FF6B00" : undefined }}>
           {isSelected
             ? <CheckSquare size={16} className="text-[#FF6B00]" />
-            : <Square size={16} />}
+            : <Square size={16} className="text-[#484f58] hover:text-[#FF6B00]" />}
         </div>
       ) : (
         <div className="flex-shrink-0">{statusIcon[sub.status]}</div>
