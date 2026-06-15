@@ -16,13 +16,16 @@ export default function CampaignSubmissions() {
   const [sort, setSort] = useState("recent");
 
   useEffect(() => {
-    Promise.all([api.get("/campaigns"), api.get("/submissions")])
+    Promise.all([
+      api.get(`/campaigns/${campaignId}`),
+      api.get(`/campaigns/${campaignId}/submissions`),
+    ])
       .then(([campRes, subRes]) => {
-        const found = campRes.data.find((c) => c.id === parseInt(campaignId));
-        if (!found) { navigate("/dashboard/submissions"); return; }
-        setCampaign(found);
-        setSubmissions(subRes.data.filter((s) => s.campaign_id === parseInt(campaignId)));
+        if (!campRes.data) { navigate("/dashboard/submissions"); return; }
+        setCampaign(campRes.data);
+        setSubmissions(subRes.data);
       })
+      .catch(() => navigate("/dashboard/submissions"))
       .finally(() => setLoading(false));
   }, [campaignId]);
 

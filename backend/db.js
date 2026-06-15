@@ -95,6 +95,18 @@ const initDb = async () => {
     completed_at DATETIME
   )`);
 
+  // Indexes on foreign keys — without these, every JOIN does a full table scan
+  await db.executeMultiple(`
+    CREATE INDEX IF NOT EXISTS idx_submissions_clipper_id ON submissions(clipper_id);
+    CREATE INDEX IF NOT EXISTS idx_submissions_campaign_id ON submissions(campaign_id);
+    CREATE INDEX IF NOT EXISTS idx_submissions_social_account_id ON submissions(social_account_id);
+    CREATE INDEX IF NOT EXISTS idx_submissions_status ON submissions(status);
+    CREATE INDEX IF NOT EXISTS idx_campaign_members_campaign_id ON campaign_members(campaign_id);
+    CREATE INDEX IF NOT EXISTS idx_campaign_members_clipper_id ON campaign_members(clipper_id);
+    CREATE INDEX IF NOT EXISTS idx_social_accounts_user_id ON social_accounts(user_id);
+    CREATE INDEX IF NOT EXISTS idx_payment_records_clipper_id ON payment_records(clipper_id);
+  `);
+
   // Seed admin user if not exists
   const adminEmail = "ajaykant2400@gmail.com";
   const existing = await db.execute({ sql: "SELECT id FROM users WHERE email = ?", args: [adminEmail] });
@@ -122,13 +134,30 @@ const seedAdmin = async () => {
   }
 };
 
-// Run schema init + admin seeding exactly once per process. Safe to call on
-// every serverless request — the cached promise prevents re-running / racing.
+// Bump this whenever initDb() gains a new migration so it re-runs once.
+const SCHEMA_VERSION = 1;
+
+// Run schema init + admin seeding exactly once per process. On a warm DB the
+// fast path is just 2 cheap queries (ensure _meta + read version), so cold
+// starts no longer pay for ~20 sequential ALTER/CREATE round-trips to Turso.
 let _ready;
 const ensureReady = () =>
   (_ready ??= (async () => {
+    await db.execute(
+      "CREATE TABLE IF NOT EXISTS _meta (key TEXT PRIMARY KEY, value TEXT)"
+    );
+    const v = await db.execute(
+      "SELECT value FROM _meta WHERE key = 'schema_version'"
+    );
+    const current = v.rows.length ? parseInt(v.rows[0].value, 10) : 0;
+    if (current >= SCHEMA_VERSION) return; // already migrated — skip the storm
+
     await initDb();
     await seedAdmin();
+    await db.execute({
+      sql: "INSERT OR REPLACE INTO _meta (key, value) VALUES ('schema_version', ?)",
+      args: [String(SCHEMA_VERSION)],
+    });
   })());
 
 module.exports = { db, initDb, seedAdmin, ensureReady };

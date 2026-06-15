@@ -20,27 +20,31 @@ router.get("/queue-stats", authMiddleware, adminOnly, async (req, res) => {
 
 // Admin stats
 router.get("/admin/stats", authMiddleware, adminOnly, async (req, res) => {
-  const viewsRes = await db.execute("SELECT SUM(views) as total FROM submissions WHERE status='approved'");
-  const earningsRes = await db.execute(`
-    SELECT SUM(CASE
-      WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
-      WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END) as total
-    FROM submissions s JOIN campaigns c ON s.campaign_id = c.id
-    WHERE s.status='approved'`);
-  const statusRes = await db.execute("SELECT status, COUNT(*) as count FROM submissions GROUP BY status");
-  const topRes = await db.execute(`
-    SELECT u.name, u.email, SUM(s.views) as total_views,
-      SUM(CASE
+  // Run all four aggregates in parallel — each is a separate Turso round-trip,
+  // so Promise.all turns ~4x sequential latency into ~1x.
+  const [viewsRes, earningsRes, statusRes, topRes] = await Promise.all([
+    db.execute("SELECT SUM(views) as total FROM submissions WHERE status='approved'"),
+    db.execute(`
+      SELECT SUM(CASE
         WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
-        WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END) as total_earned,
-      COUNT(s.id) as submission_count
-    FROM submissions s
-    JOIN users u ON s.clipper_id = u.id
-    JOIN campaigns c ON s.campaign_id = c.id
-    WHERE s.status = 'approved'
-    GROUP BY s.clipper_id
-    ORDER BY total_views DESC
-    LIMIT 10`);
+        WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END) as total
+      FROM submissions s JOIN campaigns c ON s.campaign_id = c.id
+      WHERE s.status='approved'`),
+    db.execute("SELECT status, COUNT(*) as count FROM submissions GROUP BY status"),
+    db.execute(`
+      SELECT u.name, u.email, SUM(s.views) as total_views,
+        SUM(CASE
+          WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
+          WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END) as total_earned,
+        COUNT(s.id) as submission_count
+      FROM submissions s
+      JOIN users u ON s.clipper_id = u.id
+      JOIN campaigns c ON s.campaign_id = c.id
+      WHERE s.status = 'approved'
+      GROUP BY s.clipper_id
+      ORDER BY total_views DESC
+      LIMIT 10`),
+  ]);
   res.json({
     totalViews: Number(viewsRes.rows[0]?.total || 0),
     totalEarnings: Math.round(Number(earningsRes.rows[0]?.total || 0) * 100) / 100,

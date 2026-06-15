@@ -10,7 +10,7 @@ router.get("/", authMiddleware, async (req, res) => {
       SELECT c.id, c.name, c.description, c.cpm, c.flat_rate, c.payment_type,
         c.max_payout, c.min_views, c.cover_image, c.status, c.created_at,
         c.approval_type, c.join_type,
-        c.drive_link, c.audio_link, c.logo_image, c.content_notes,
+        c.drive_link, c.audio_link, c.logo_image, c.content_notes, c.screen_text,
         COUNT(s.id) as total_submissions,
         SUM(CASE WHEN s.status='approved' THEN 1 ELSE 0 END) as approved_count,
         SUM(CASE WHEN s.status='approved' THEN s.views ELSE 0 END) as total_views,
@@ -31,10 +31,55 @@ router.get("/", authMiddleware, async (req, res) => {
   res.json(result.rows);
 });
 
+// Single campaign with aggregated stats + this user's membership.
+// Lets the detail page fetch one campaign instead of the entire list.
 router.get("/:id", authMiddleware, async (req, res) => {
-  const result = await db.execute({ sql: "SELECT * FROM campaigns WHERE id = ?", args: [req.params.id] });
+  const result = await db.execute({
+    sql: `
+      SELECT c.*,
+        COUNT(s.id) as total_submissions,
+        SUM(CASE WHEN s.status='approved' THEN 1 ELSE 0 END) as approved_count,
+        SUM(CASE WHEN s.status='approved' THEN s.views ELSE 0 END) as total_views,
+        SUM(CASE WHEN s.status='approved' THEN
+          CASE WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
+          WHEN c.payment_type='flat' THEN c.flat_rate
+          ELSE c.cpm * s.views / 1000.0 END
+        ELSE 0 END) as total_earned,
+        COUNT(DISTINCT s.clipper_id) as total_clippers,
+        (SELECT cm.status FROM campaign_members cm
+          WHERE cm.campaign_id = c.id AND cm.clipper_id = ?) as my_membership
+      FROM campaigns c
+      LEFT JOIN submissions s ON c.id = s.campaign_id
+      WHERE c.id = ?
+      GROUP BY c.id`,
+    args: [req.user.id, req.params.id],
+  });
   if (!result.rows.length) return res.status(404).json({ error: "Campaign not found" });
   res.json(result.rows[0]);
+});
+
+// Submissions for one campaign (clippers see their own, admins see all).
+// Lets the detail page avoid downloading the entire submissions table.
+router.get("/:id/submissions", authMiddleware, async (req, res) => {
+  let sql = `
+    SELECT s.id, s.video_url, s.title, s.views, s.status, s.admin_note, s.submitted_at, s.reviewed_at,
+      s.last_view_update, s.ext_status, s.clipper_id, s.campaign_id, s.social_account_id,
+      u.name as clipper_name, u.email as clipper_email,
+      c.name as campaign_name, c.cpm, c.flat_rate, c.payment_type, c.min_views, c.status as campaign_status,
+      ROUND(CASE
+        WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
+        WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END, 2) as earnings,
+      sa.username as ig_account
+    FROM submissions s
+    JOIN users u ON s.clipper_id = u.id
+    JOIN campaigns c ON s.campaign_id = c.id
+    LEFT JOIN social_accounts sa ON sa.id = s.social_account_id
+    WHERE s.campaign_id = ?`;
+  const args = [req.params.id];
+  if (req.user.role !== "admin") { sql += " AND s.clipper_id = ?"; args.push(req.user.id); }
+  sql += " ORDER BY s.submitted_at DESC";
+  const result = await db.execute({ sql, args });
+  res.json(result.rows);
 });
 
 router.post("/", authMiddleware, adminOnly, async (req, res) => {

@@ -33,17 +33,16 @@ export default function CampaignDetail() {
 
   const loadData = () =>
     Promise.all([
-      api.get("/campaigns"),
-      api.get("/submissions"),
+      api.get(`/campaigns/${id}`),
+      api.get(`/campaigns/${id}/submissions`),
       api.get(`/campaigns/${id}/leaderboard`),
     ]).then(([campRes, subRes, lbRes]) => {
-      const found = campRes.data.find((c) => c.id === parseInt(id));
-      if (!found) { navigate("/dashboard"); return; }
-      setCampaign(found);
-      setMembership(found.my_membership || null);
-      setSubmissions(subRes.data.filter((s) => s.campaign_id === parseInt(id)));
+      if (!campRes.data) { navigate("/dashboard"); return; }
+      setCampaign(campRes.data);
+      setMembership(campRes.data.my_membership || null);
+      setSubmissions(subRes.data);
       setLeaderboard(lbRes.data);
-    }).finally(() => setLoading(false));
+    }).catch(() => navigate("/dashboard")).finally(() => setLoading(false));
 
   useEffect(() => { loadData(); }, [id]);
 
