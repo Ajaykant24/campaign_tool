@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from "react";
-import { Search, Eye, CheckCircle, XCircle, Clock, RefreshCw, Pencil, Upload, SkipForward, RotateCcw } from "lucide-react";
+import { Search, Eye, CheckCircle, XCircle, Clock, RefreshCw, Pencil, Upload,
+  SkipForward, RotateCcw, ExternalLink, AlertTriangle, ChevronDown } from "lucide-react";
 import api from "../utils/api";
 import VideoModal from "../components/VideoModal";
 
@@ -12,6 +13,8 @@ export default function AdminSubmissions() {
   const [activeTab, setActiveTab] = useState("all");
   const [sort, setSort] = useState("submitted_at");
   const [search, setSearch] = useState("");
+  const [campaignFilter, setCampaignFilter] = useState("all");
+  const [clipperFilter, setClipperFilter] = useState("all");
   const [selected, setSelected] = useState(null);
   const [syncing, setSyncing] = useState(false);
   const [syncResult, setSyncResult] = useState(null);
@@ -26,6 +29,13 @@ export default function AdminSubmissions() {
       .finally(() => setLoading(false));
   };
 
+  // Unique campaigns and clippers for filter dropdowns
+  const uniqueCampaigns = [...new Set(submissions.map((s) => s.campaign_name))]
+    .filter(Boolean).sort();
+  const uniqueClippers = [...new Map(
+    submissions.map((s) => [String(s.clipper_id), s.clipper_name])
+  ).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+
   useEffect(() => {
     let list = [...submissions];
     if (activeTab === "queue") {
@@ -33,6 +43,8 @@ export default function AdminSubmissions() {
       list.sort((a, b) => (a.campaign_name || "").localeCompare(b.campaign_name || ""));
     } else {
       if (activeTab !== "all") list = list.filter((s) => s.status === activeTab);
+      if (campaignFilter !== "all") list = list.filter((s) => s.campaign_name === campaignFilter);
+      if (clipperFilter !== "all") list = list.filter((s) => String(s.clipper_id) === clipperFilter);
       if (search) list = list.filter((s) =>
         s.clipper_name?.toLowerCase().includes(search.toLowerCase()) ||
         s.title?.toLowerCase().includes(search.toLowerCase()) ||
@@ -42,7 +54,7 @@ export default function AdminSubmissions() {
       if (sort === "earnings") list.sort((a, b) => b.earnings - a.earnings);
     }
     setFiltered(list);
-  }, [submissions, activeTab, search, sort]);
+  }, [submissions, activeTab, search, sort, campaignFilter, clipperFilter]);
 
   const onReviewed = (id, status, note) => {
     setSubmissions((prev) =>
@@ -79,7 +91,9 @@ export default function AdminSubmissions() {
   };
 
   const handleSkipAll = async () => {
-    if (!confirm(`Skip all ${filtered.length} clips in the queue? This marks them as won't submit.`)) return;
+    if (!confirm(
+      `Mark all ${filtered.length} clips as "Campaign Ended / Won't Submit"?\n\nThis only affects the external submission queue — it does NOT affect approvals or payments.`
+    )) return;
     setSkippingAll(true);
     try {
       await Promise.all(filtered.map((s) => api.patch(`/submissions/${s.id}/ext-status`, { ext_status: "skipped" })));
@@ -90,6 +104,8 @@ export default function AdminSubmissions() {
   };
 
   const queueCount = submissions.filter((s) => s.status === "approved" && s.ext_status === "not_submitted").length;
+
+  const activeFilters = campaignFilter !== "all" || clipperFilter !== "all" || search;
 
   return (
     <div>
@@ -125,18 +141,61 @@ export default function AdminSubmissions() {
         </div>
       )}
 
-      {/* Controls (hidden in queue tab) */}
+      {/* Filters (hidden in queue tab) */}
       {activeTab !== "queue" && (
-        <div className="flex flex-wrap gap-3 mb-4">
+        <div className="flex flex-wrap gap-2 mb-4">
+          {/* Search */}
           <div className="relative flex-1 min-w-48">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#555]" />
-            <input style={{ paddingLeft: "2rem" }} placeholder="Search clipper, video, campaign..." value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input style={{ paddingLeft: "2rem" }} placeholder="Search title, clipper, campaign..." value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
+
+          {/* Campaign filter */}
+          <div className="relative">
+            <select
+              value={campaignFilter}
+              onChange={(e) => setCampaignFilter(e.target.value)}
+              style={{ width: "auto", paddingRight: "2rem" }}
+              className={campaignFilter !== "all" ? "border-[#FF6B00]/50 text-[#FF6B00]" : ""}
+            >
+              <option value="all">All Campaigns</option>
+              {uniqueCampaigns.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Clipper filter */}
+          <div className="relative">
+            <select
+              value={clipperFilter}
+              onChange={(e) => setClipperFilter(e.target.value)}
+              style={{ width: "auto", paddingRight: "2rem" }}
+              className={clipperFilter !== "all" ? "border-[#FF6B00]/50 text-[#FF6B00]" : ""}
+            >
+              <option value="all">All Clippers</option>
+              {uniqueClippers.map(([id, name]) => (
+                <option key={id} value={id}>{name}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Sort */}
           <select value={sort} onChange={(e) => setSort(e.target.value)} style={{ width: "auto" }}>
             <option value="submitted_at">Newest first</option>
             <option value="views">Views: High to Low</option>
             <option value="earnings">Earnings: High to Low</option>
           </select>
+
+          {/* Clear filters */}
+          {activeFilters && (
+            <button
+              onClick={() => { setSearch(""); setCampaignFilter("all"); setClipperFilter("all"); }}
+              className="px-3 py-1.5 text-xs text-[#8b949e] hover:text-white border border-[#30363d] rounded-lg transition-colors"
+            >
+              Clear filters
+            </button>
+          )}
         </div>
       )}
 
@@ -150,7 +209,7 @@ export default function AdminSubmissions() {
             {tab === "queue" ? (
               <span className="flex items-center gap-1.5">
                 <Upload size={12} />
-                Queue
+                Ext. Queue
                 {queueCount > 0 && (
                   <span className={`text-[11px] font-bold px-1.5 rounded-full ${
                     activeTab === "queue" ? "bg-white/25" : "bg-[#FF6B00]/20 text-[#FF6B00]"
@@ -169,16 +228,42 @@ export default function AdminSubmissions() {
         ))}
       </div>
 
-      {/* Queue tab description + Skip All */}
+      {/* Queue tab: context banner + Skip All */}
       {activeTab === "queue" && (
-        <div className="flex items-center justify-between mb-4 px-1">
-          <p className="text-xs text-[#555]">Approved clips not yet submitted to the original platform — sorted by campaign</p>
-          {filtered.length > 0 && (
-            <button onClick={handleSkipAll} disabled={skippingAll}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-[#8b949e] hover:text-white border border-[#30363d] hover:border-[#555] hover:bg-[#21262d] transition-all disabled:opacity-50">
-              <SkipForward size={12} />
-              {skippingAll ? "Skipping..." : "Skip All"}
-            </button>
+        <div className="mb-4 p-3 rounded-xl bg-[#0d1117] border border-[#21262d]">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold text-white mb-0.5">External Submission Queue</p>
+              <p className="text-xs text-[#555] leading-relaxed">
+                These are approved clips not yet sent to the original platform. Sorted by campaign.
+                <br />
+                <span className="text-[#333]">Marking as skipped or submitted here does NOT affect approvals or payments.</span>
+              </p>
+            </div>
+            {filtered.length > 0 && (
+              <button onClick={handleSkipAll} disabled={skippingAll}
+                className="flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-[#8b949e] hover:text-white border border-[#30363d] hover:border-[#555] hover:bg-[#21262d] transition-all disabled:opacity-50">
+                <SkipForward size={12} />
+                {skippingAll ? "Marking..." : "Campaign Ended — Skip All"}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Active filter summary */}
+      {activeTab !== "queue" && (campaignFilter !== "all" || clipperFilter !== "all") && (
+        <div className="flex items-center gap-2 mb-3 text-xs text-[#555]">
+          <span>Showing {filtered.length} result{filtered.length !== 1 ? "s" : ""}</span>
+          {campaignFilter !== "all" && (
+            <span className="px-2 py-0.5 rounded-full bg-[#FF6B00]/10 text-[#FF6B00] border border-[#FF6B00]/20">
+              {campaignFilter}
+            </span>
+          )}
+          {clipperFilter !== "all" && (
+            <span className="px-2 py-0.5 rounded-full bg-blue-900/20 text-blue-400 border border-blue-700/30">
+              {uniqueClippers.find(([id]) => id === clipperFilter)?.[1]}
+            </span>
           )}
         </div>
       )}
@@ -267,13 +352,49 @@ function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queue
     setExtSaving(false);
   };
 
+  // Payment eligibility
+  const minViews = parseInt(sub.min_views || 0);
+  const views = parseInt(sub.views || 0);
+  const earnings = parseFloat(sub.earnings || 0);
+  const notEligible = sub.status === "approved" && minViews > 0 && views < minViews;
+  const eligible = sub.status === "approved" && !notEligible;
+
+  const payBadge = () => {
+    if (notEligible) {
+      const need = (minViews - views).toLocaleString();
+      return (
+        <div className="text-right hidden sm:block w-28 flex-shrink-0">
+          <div className="flex items-center justify-end gap-1 text-xs font-medium text-[#e3b341]">
+            <AlertTriangle size={10} /> Need {need} more
+          </div>
+          <div className="text-[10px] text-[#484f58]">views for payment</div>
+        </div>
+      );
+    }
+    if (eligible) {
+      return (
+        <div className="text-right hidden sm:block w-28 flex-shrink-0">
+          <div className="text-sm font-mono font-bold text-[#FF6B00]">₹{earnings.toFixed(2)}</div>
+          <div className="text-[10px] text-green-500">eligible ✓</div>
+        </div>
+      );
+    }
+    // pending or rejected
+    return (
+      <div className="text-right hidden sm:block w-28 flex-shrink-0">
+        <div className="text-sm font-mono font-bold text-[#484f58]">₹{earnings.toFixed(2)}</div>
+        <div className="text-[10px] text-[#484f58]">earned</div>
+      </div>
+    );
+  };
+
   const extBadge = () => {
     if (sub.status !== "approved") return null;
     if (sub.ext_status === "submitted") {
       return (
         <button onClick={(e) => setExtStatus(e, "not_submitted")} disabled={extSaving}
           title="Click to undo"
-          className="hidden sm:inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full font-medium bg-green-400/10 text-green-400 border border-green-400/20 hover:bg-green-400/20 transition-colors">
+          className="hidden sm:inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full font-medium bg-green-400/10 text-green-400 border border-green-400/20 hover:bg-green-400/20 transition-colors flex-shrink-0">
           <CheckCircle size={10} /> Submitted
           <RotateCcw size={9} className="opacity-40" />
         </button>
@@ -283,7 +404,7 @@ function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queue
       return (
         <button onClick={(e) => setExtStatus(e, "not_submitted")} disabled={extSaving}
           title="Click to undo"
-          className="hidden sm:inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full font-medium bg-[#21262d] text-[#8b949e] border border-[#30363d] hover:bg-[#30363d] transition-colors">
+          className="hidden sm:inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full font-medium bg-[#21262d] text-[#8b949e] border border-[#30363d] hover:bg-[#30363d] transition-colors flex-shrink-0">
           <SkipForward size={10} /> Skipped
           <RotateCcw size={9} className="opacity-40" />
         </button>
@@ -291,8 +412,8 @@ function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queue
     }
     return (
       <button onClick={(e) => setExtStatus(e, "submitted")} disabled={extSaving}
-        className="hidden sm:inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full font-medium border border-dashed border-[#FF6B00]/40 text-[#FF6B00]/60 hover:bg-[#FF6B00]/10 hover:text-[#FF6B00] hover:border-[#FF6B00]/60 transition-colors">
-        <Upload size={10} /> Submit ✓
+        className="hidden sm:inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full font-medium border border-dashed border-[#FF6B00]/40 text-[#FF6B00]/60 hover:bg-[#FF6B00]/10 hover:text-[#FF6B00] hover:border-[#FF6B00]/60 transition-colors flex-shrink-0">
+        <Upload size={10} /> Mark Submitted
       </button>
     );
   };
@@ -316,7 +437,7 @@ function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queue
             <span className="text-[#E1306C]/70 font-mono">@{sub.ig_account}</span>
           )}
           <span>·</span>
-          <span>{sub.campaign_name}</span>
+          <span className="text-[#666]">{sub.campaign_name}</span>
         </div>
       </div>
 
@@ -344,14 +465,20 @@ function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queue
         <div className="text-xs text-[#555]">views</div>
       </div>
 
-      <div className="text-right w-20 flex-shrink-0">
-        <div className="text-sm font-mono font-bold text-[#FF6B00]">
-          ₹{parseFloat(sub.earnings || 0).toFixed(2)}
-        </div>
-        <div className="text-xs text-[#555]">earned</div>
-      </div>
+      {/* Payment eligibility */}
+      {payBadge()}
 
       {extBadge()}
+
+      {/* Open video link */}
+      {sub.video_url && (
+        <a href={sub.video_url} target="_blank" rel="noreferrer"
+          onClick={(e) => e.stopPropagation()}
+          title="Open video"
+          className="flex-shrink-0 p-1.5 rounded-lg text-[#484f58] hover:text-white hover:bg-[#21262d] transition-all opacity-0 group-hover:opacity-100">
+          <ExternalLink size={14} />
+        </a>
+      )}
 
       <span className={`hidden sm:inline-flex text-xs px-2 py-1 rounded-full font-medium flex-shrink-0 ${
         sub.status === "approved" ? "badge-approved" :
