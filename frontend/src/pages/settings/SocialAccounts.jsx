@@ -1,109 +1,223 @@
-import { useState } from "react";
-import { ChevronDown, ChevronUp, Plus, Info } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Plus, Trash2, Pencil, CheckCircle, X, ExternalLink, Instagram } from "lucide-react";
+import api from "../../utils/api";
 
-const PLATFORMS = [
-  {
-    id: "tiktok",
-    label: "TikTok",
-    desc: "Connect your TikTok account",
-    color: "#ff0050",
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.33-6.34V8.69a8.18 8.18 0 0 0 4.78 1.52V6.75a4.85 4.85 0 0 1-1.01-.06z"/>
-      </svg>
-    ),
-  },
-  {
-    id: "instagram",
-    label: "Instagram",
-    desc: "Connect your Instagram account",
-    color: "#E1306C",
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 1 0 0 12.324 6.162 6.162 0 0 0 0-12.324zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.406-11.845a1.44 1.44 0 1 0 0 2.881 1.44 1.44 0 0 0 0-2.881z"/>
-      </svg>
-    ),
-  },
-  {
-    id: "x",
-    label: "X",
-    desc: "Connect your X account",
-    color: "#ffffff",
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.748l7.73-8.835L1.254 2.25H8.08l4.265 5.638 5.899-5.638zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
-      </svg>
-    ),
-  },
-];
+const IG_ICON = (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+    <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 1 0 0 12.324 6.162 6.162 0 0 0 0-12.324zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.406-11.845a1.44 1.44 0 1 0 0 2.881 1.44 1.44 0 0 0 0-2.881z"/>
+  </svg>
+);
+
+const emptyForm = { platform: "instagram", username: "", access_token: "", ig_user_id: "" };
 
 export default function SocialAccounts() {
-  const [connected, setConnected] = useState({});
-  const [expanded, setExpanded] = useState({});
-  const [toast, setToast] = useState("");
+  const [accounts, setAccounts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showAdd, setShowAdd] = useState(false);
+  const [form, setForm] = useState(emptyForm);
+  const [saving, setSaving] = useState(false);
+  const [editId, setEditId] = useState(null);
+  const [editForm, setEditForm] = useState({ access_token: "", ig_user_id: "" });
+  const [error, setError] = useState("");
 
-  const handleConnect = (id, label) => {
-    setToast(`${label} connection is not yet integrated. Add OAuth in the backend to enable.`);
-    setTimeout(() => setToast(""), 4000);
+  const fetchAccounts = () => {
+    api.get("/social-accounts").then((res) => setAccounts(res.data)).finally(() => setLoading(false));
+  };
+
+  useEffect(() => { fetchAccounts(); }, []);
+
+  const handleAdd = async () => {
+    if (!form.username) return setError("Username is required");
+    setError("");
+    setSaving(true);
+    try {
+      await api.post("/social-accounts", form);
+      setForm(emptyForm);
+      setShowAdd(false);
+      fetchAccounts();
+    } catch (err) {
+      setError(err.response?.data?.error || "Failed to add account");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleUpdateToken = async (id) => {
+    setSaving(true);
+    try {
+      await api.patch(`/social-accounts/${id}`, editForm);
+      setEditId(null);
+      fetchAccounts();
+    } catch (err) {
+      setError(err.response?.data?.error || "Failed to update");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (id, username) => {
+    if (!confirm(`Remove @${username}?`)) return;
+    await api.delete(`/social-accounts/${id}`);
+    fetchAccounts();
+  };
+
+  const openEdit = (acct) => {
+    setEditId(acct.id);
+    setEditForm({ access_token: "", ig_user_id: acct.ig_user_id || "" });
   };
 
   return (
     <div>
       <h1 className="text-2xl font-bold text-white mb-1">Social Accounts</h1>
-      <p className="text-sm text-[#8b949e] mb-6">Link your social media accounts to verify ownership when submitting clips.</p>
+      <p className="text-sm text-[#8b949e] mb-6">
+        Link your Instagram pages here. Adding a Page Access Token enables automatic view tracking.
+      </p>
 
-      {toast && (
-        <div className="info-banner mb-4">
-          <Info size={14} />
-          <span>{toast}</span>
+      {error && (
+        <div className="mb-4 px-4 py-3 rounded-xl text-sm bg-red-400/10 border border-red-400/20 text-red-400">
+          {error}
         </div>
       )}
 
-      {/* Connect New Account */}
-      <div className="card mb-4">
-        <h2 className="text-sm font-semibold text-white mb-1">Connect New Account</h2>
-        <p className="text-xs text-[#484f58] mb-4">Link additional social media accounts to expand your submission options</p>
+      {/* Account list */}
+      <div className="space-y-2 mb-4">
+        {loading ? (
+          <div className="text-sm text-[#484f58] animate-pulse">Loading...</div>
+        ) : accounts.length === 0 ? (
+          <div className="card text-center py-8 text-[#484f58] text-sm">
+            No accounts linked yet — add your Instagram page below.
+          </div>
+        ) : (
+          accounts.map((acct) => (
+            <div key={acct.id} className="bg-[#161b22] border border-[#21262d] rounded-xl overflow-hidden">
+              <div className="flex items-center gap-3 p-4">
+                <div className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 bg-[#E1306C]/15 text-[#E1306C]">
+                  {IG_ICON}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-semibold text-white">@{acct.username}</div>
+                  <div className="text-xs text-[#484f58] mt-0.5">
+                    {acct.has_token ? (
+                      <span className="flex items-center gap-1 text-green-400">
+                        <CheckCircle size={10} /> Token added — auto view tracking enabled
+                      </span>
+                    ) : (
+                      "No token — views tracked manually only"
+                    )}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button onClick={() => editId === acct.id ? setEditId(null) : openEdit(acct)}
+                    className="p-2 text-[#484f58] hover:text-white hover:bg-[#21262d] rounded-lg transition-colors">
+                    <Pencil size={13} />
+                  </button>
+                  <button onClick={() => handleDelete(acct.id, acct.username)}
+                    className="p-2 text-[#484f58] hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors">
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              </div>
 
-        <div className="space-y-2">
-          {PLATFORMS.map((p) => (
-            <div key={p.id} className="flex items-center gap-4 p-3 rounded-xl bg-[#0d1117] border border-[#21262d]">
-              <div className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0"
-                style={{ background: `${p.color}22`, color: p.color }}>
-                {p.icon}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="text-sm font-medium text-white">{p.label}</div>
-                <div className="text-xs text-[#484f58]">{p.desc}</div>
-              </div>
-              <button
-                onClick={() => handleConnect(p.id, p.label)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold transition-all"
-                style={{ background: "#FF6B00", color: "white" }}>
-                <Plus size={13} /> Connect
-              </button>
+              {/* Inline token editor */}
+              {editId === acct.id && (
+                <div className="border-t border-[#21262d] p-4 bg-[#0d1117] space-y-3">
+                  <div>
+                    <label className="text-xs text-[#484f58] mb-1 block">
+                      Page Access Token
+                      <span className="ml-1 text-[#333]">(leave blank to keep existing)</span>
+                    </label>
+                    <input type="password" value={editForm.access_token}
+                      onChange={(e) => setEditForm({ ...editForm, access_token: e.target.value })}
+                      placeholder="EAAxxxxxxx..." className="w-full" />
+                  </div>
+                  <div>
+                    <label className="text-xs text-[#484f58] mb-1 block">
+                      Instagram Business Account ID
+                      <span className="ml-1 text-[#333]">(numeric ID from Graph API)</span>
+                    </label>
+                    <input value={editForm.ig_user_id}
+                      onChange={(e) => setEditForm({ ...editForm, ig_user_id: e.target.value })}
+                      placeholder="17841400000000000" className="w-full" />
+                  </div>
+                  <div className="flex gap-2 items-center">
+                    <button onClick={() => handleUpdateToken(acct.id)} disabled={saving}
+                      className="btn-primary text-sm">{saving ? "Saving..." : "Save Token"}</button>
+                    <button onClick={() => setEditId(null)} className="btn-ghost text-sm">Cancel</button>
+                    <a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noreferrer"
+                      className="ml-auto flex items-center gap-1 text-xs text-[#484f58] hover:text-[#FF6B00] transition-colors">
+                      <ExternalLink size={11} /> Graph API Explorer
+                    </a>
+                  </div>
+                </div>
+              )}
             </div>
-          ))}
-        </div>
+          ))
+        )}
       </div>
 
-      {/* Connected Accounts */}
-      <div className="card mb-4">
-        <h2 className="text-sm font-semibold text-white mb-1">Connected Accounts</h2>
-        <p className="text-xs text-[#484f58] mb-4">Manage your linked social media accounts</p>
+      {/* Add account button / form */}
+      {!showAdd ? (
+        <button onClick={() => { setShowAdd(true); setError(""); }}
+          className="flex items-center gap-2 w-full py-3 rounded-xl border border-dashed border-[#30363d] text-[#484f58] hover:border-[#FF6B00]/40 hover:text-[#FF6B00] transition-colors text-sm justify-center">
+          <Plus size={14} /> Add Instagram Account
+        </button>
+      ) : (
+        <div className="bg-[#161b22] border border-[#FF6B00]/30 rounded-xl p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-semibold text-white">Add Instagram Account</span>
+            <button onClick={() => { setShowAdd(false); setForm(emptyForm); setError(""); }}
+              className="text-[#484f58] hover:text-white"><X size={14} /></button>
+          </div>
 
-        <div className="text-sm text-[#484f58] text-center py-4">No accounts connected yet.</div>
-      </div>
+          <div>
+            <label className="text-xs text-[#484f58] mb-1 block">Instagram Username *</label>
+            <input value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })}
+              placeholder="@yourpagename" className="w-full" />
+          </div>
 
-      {/* How it works */}
-      <div className="rounded-xl p-4 border border-blue-900/40" style={{ background: "#0d1b2a" }}>
-        <div className="flex items-center gap-2 text-blue-400 text-sm font-semibold mb-2">
-          <Info size={14} /> How account verification works
+          <div>
+            <label className="text-xs text-[#484f58] mb-1 block">
+              Page Access Token <span className="text-[#333]">(optional — enables auto view tracking)</span>
+            </label>
+            <input type="password" value={form.access_token}
+              onChange={(e) => setForm({ ...form, access_token: e.target.value })}
+              placeholder="EAAxxxxxxx..." className="w-full" />
+          </div>
+
+          {form.access_token && (
+            <div>
+              <label className="text-xs text-[#484f58] mb-1 block">
+                Instagram Business Account ID <span className="text-[#333]">(required with token)</span>
+              </label>
+              <input value={form.ig_user_id}
+                onChange={(e) => setForm({ ...form, ig_user_id: e.target.value })}
+                placeholder="17841400000000000" className="w-full" />
+            </div>
+          )}
+
+          <div className="flex gap-2 items-center pt-1">
+            <button onClick={handleAdd} disabled={saving} className="btn-primary text-sm">
+              {saving ? "Adding..." : "Add Account"}
+            </button>
+            <button onClick={() => { setShowAdd(false); setForm(emptyForm); setError(""); }}
+              className="btn-ghost text-sm">Cancel</button>
+            <a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noreferrer"
+              className="ml-auto flex items-center gap-1 text-xs text-[#484f58] hover:text-[#FF6B00] transition-colors">
+              <ExternalLink size={11} /> How to get token
+            </a>
+          </div>
         </div>
+      )}
+
+      {/* Info box */}
+      <div className="mt-6 rounded-xl p-4 border border-blue-900/40 bg-[#0d1b2a]">
+        <div className="text-blue-400 text-xs font-semibold mb-2">How view tracking works</div>
         <ul className="space-y-1 text-xs text-[#8b949e]">
-          <li>• When you submit a clip, we check if you own the account that posted it</li>
-          <li>• Only clips from your verified accounts can be submitted</li>
-          <li>• You can connect multiple accounts per platform</li>
-          <li>• Remove accounts you no longer want to use for submissions</li>
+          <li>• Add your Instagram page username so you can pick it when submitting clips</li>
+          <li>• Admin sees which page each clip came from in the submissions panel</li>
+          <li>• Add a Page Access Token to enable automatic view count updates</li>
+          <li>• Without a token, views must be entered manually by the admin</li>
+          <li>• Get your token at developers.facebook.com → Graph API Explorer → select your page</li>
         </ul>
       </div>
     </div>

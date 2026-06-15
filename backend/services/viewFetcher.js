@@ -35,8 +35,49 @@ function extractInstagramShortcode(url) {
 // ─── Browser-like headers ─────────────────────────────────────────────────────
 const BROWSER_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1";
 
+const BASE_HEADERS = {
+  "User-Agent": BROWSER_UA,
+  "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+  "Accept-Language": "en-US,en;q=0.9",
+  "Accept-Encoding": "identity",
+  "Cache-Control": "no-cache",
+  "Referer": "https://www.instagram.com/",
+};
+
+// ─── Instagram Graph API view fetch ──────────────────────────────────────────
+async function fetchInstagramViewsViaGraph(accessToken, igUserId, videoUrl) {
+  const shortcode = extractInstagramShortcode(videoUrl);
+  if (!shortcode) return { views: null, error: "Invalid Instagram URL" };
+  try {
+    const apiUrl = `https://graph.facebook.com/v19.0/${igUserId}/media?fields=id,permalink,video_views,play_count&limit=50&access_token=${accessToken}`;
+    const { status, body } = await httpsGet(apiUrl, { "Accept": "application/json" });
+    if (status !== 200) {
+      const parsed = JSON.parse(body)?.error;
+      return { views: null, error: parsed?.message || `Graph API HTTP ${status}` };
+    }
+    const data = JSON.parse(body);
+    const items = data?.data || [];
+    const match = items.find((item) => extractInstagramShortcode(item.permalink || "") === shortcode);
+    if (!match) return { views: null, error: "Video not found in account media list (may be older than 50 items)" };
+    const views = match.video_views ?? match.play_count;
+    if (views === undefined || views === null) return { views: null, error: "Views not available on this media" };
+    console.log(`[viewFetcher] Graph API succeeded for ${shortcode}: ${views}`);
+    return { views: parseInt(views), error: null };
+  } catch (e) {
+    console.error(`[viewFetcher] Graph API error for ${shortcode}:`, e.message);
+    return { views: null, error: e.message };
+  }
+}
+
 // ─── Instagram view fetch ─────────────────────────────────────────────────────
-async function fetchInstagramViews(url) {
+async function fetchInstagramViews(url, socialAccount = null) {
+  // Try Graph API first when we have a token — far more reliable than scraping
+  if (socialAccount?.access_token && socialAccount?.ig_user_id) {
+    const graphResult = await fetchInstagramViewsViaGraph(socialAccount.access_token, socialAccount.ig_user_id, url);
+    if (graphResult.views !== null) return graphResult;
+    console.error(`[viewFetcher] Graph API failed, falling back to scraping: ${graphResult.error}`);
+  }
+
   const sessionId = process.env.INSTAGRAM_SESSION_ID;
   const shortcode = extractInstagramShortcode(url);
   if (!shortcode) return { views: null, error: "Invalid Instagram URL" };
@@ -47,13 +88,25 @@ async function fetchInstagramViews(url) {
     "X-IG-WWW-Claim": "0",
   } : {};
 
-  const BASE_HEADERS = {
-    "User-Agent": BROWSER_UA,
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-    "Accept-Language": "en-US,en;q=0.9",
-    "Accept-Encoding": "identity",
-    "Cache-Control": "no-cache",
-  };
+  // Attempt 0: /?__a=1&__d=dis JSON endpoint (no session needed, semi-public)
+  try {
+    const { status, body } = await httpsGet(
+      `https://www.instagram.com/reel/${shortcode}/?__a=1&__d=dis`,
+      { ...BASE_HEADERS, "Accept": "application/json, text/plain, */*" }
+    );
+    if (status === 200 && body.trim().startsWith("{")) {
+      const data = JSON.parse(body);
+      const views = data?.graphql?.shortcode_media?.video_view_count
+                 ?? data?.items?.[0]?.play_count
+                 ?? data?.items?.[0]?.view_count;
+      if (views !== undefined && views !== null) {
+        console.log(`[viewFetcher] Attempt 0 (__a=1) succeeded for ${shortcode}: ${views}`);
+        return { views: parseInt(views), error: null };
+      }
+    }
+  } catch (e) {
+    console.error(`[viewFetcher] Attempt 0 (__a=1) failed for ${shortcode}:`, e.message);
+  }
 
   // Attempt 1: i.instagram.com media info endpoint (requires session)
   if (sessionId) {
@@ -66,9 +119,14 @@ async function fetchInstagramViews(url) {
         const data = JSON.parse(body);
         const item = data?.items?.[0];
         const views = item?.play_count ?? item?.view_count ?? item?.video_view_count;
-        if (views !== undefined && views !== null) return { views: parseInt(views), error: null };
+        if (views !== undefined && views !== null) {
+          console.log(`[viewFetcher] Attempt 1 (i.instagram API) succeeded for ${shortcode}: ${views}`);
+          return { views: parseInt(views), error: null };
+        }
       }
-    } catch {}
+    } catch (e) {
+      console.error(`[viewFetcher] Attempt 1 (i.instagram API) failed for ${shortcode}:`, e.message);
+    }
 
     // Attempt 2: web API info endpoint
     try {
@@ -80,13 +138,17 @@ async function fetchInstagramViews(url) {
         const data = JSON.parse(body);
         const item = data?.items?.[0];
         const views = item?.play_count ?? item?.view_count ?? item?.video_view_count;
-        if (views !== undefined && views !== null) return { views: parseInt(views), error: null };
+        if (views !== undefined && views !== null) {
+          console.log(`[viewFetcher] Attempt 2 (web API) succeeded for ${shortcode}: ${views}`);
+          return { views: parseInt(views), error: null };
+        }
       }
-    } catch {}
+    } catch (e) {
+      console.error(`[viewFetcher] Attempt 2 (web API) failed for ${shortcode}:`, e.message);
+    }
   }
 
   // Attempt 3: Embed page scrape (public — no session needed)
-  // Instagram's captioned embed HTML contains view count data
   try {
     const { status, body } = await httpsGet(
       `https://www.instagram.com/reel/${shortcode}/embed/captioned/`,
@@ -99,19 +161,33 @@ async function fetchInstagramViews(url) {
         /"view_count"\s*:\s*(\d+)/,
         /playCount['"]\s*:\s*['"]?(\d+)/,
         /viewCount['"]\s*:\s*['"]?(\d+)/,
+        /"videoViewCount"\s*:\s*(\d+)/,
         /(\d[\d,]+)\s*(?:plays|views)/i,
       ];
       for (const p of patterns) {
         const m = body.match(p);
         if (m) {
           const views = parseInt(m[1].replace(/,/g, ""));
-          if (views > 0) return { views, error: null };
+          if (views > 0) {
+            console.log(`[viewFetcher] Attempt 3 (embed page) succeeded for ${shortcode}: ${views}`);
+            return { views, error: null };
+          }
         }
       }
+      // Log a snippet so we can see what Instagram actually returned
+      if (body.length < 500 || body.includes("login") || body.includes("consent")) {
+        console.error(`[viewFetcher] Attempt 3 embed page returned gate/login page for ${shortcode} (${body.length} bytes)`);
+      } else {
+        console.error(`[viewFetcher] Attempt 3 embed page: no view count patterns matched for ${shortcode}`);
+      }
+    } else {
+      console.error(`[viewFetcher] Attempt 3 embed page HTTP ${status} for ${shortcode}`);
     }
-  } catch {}
+  } catch (e) {
+    console.error(`[viewFetcher] Attempt 3 (embed page) failed for ${shortcode}:`, e.message);
+  }
 
-  // Attempt 4: Full page HTML (may contain JSON blobs in script tags)
+  // Attempt 4: Full page HTML
   try {
     const { status, body } = await httpsGet(
       `https://www.instagram.com/reel/${shortcode}/`,
@@ -128,24 +204,32 @@ async function fetchInstagramViews(url) {
         if (m) {
           const raw = m[2] ?? m[1];
           const views = parseInt(raw.replace(/,/g, ""));
-          if (views > 0) return { views, error: null };
+          if (views > 0) {
+            console.log(`[viewFetcher] Attempt 4 (full page) succeeded for ${shortcode}: ${views}`);
+            return { views, error: null };
+          }
         }
       }
+      console.error(`[viewFetcher] Attempt 4 full page: no patterns matched for ${shortcode}`);
+    } else {
+      console.error(`[viewFetcher] Attempt 4 full page HTTP ${status} for ${shortcode}`);
     }
-  } catch {}
+  } catch (e) {
+    console.error(`[viewFetcher] Attempt 4 (full page) failed for ${shortcode}:`, e.message);
+  }
 
   if (!sessionId) {
     return { views: null, error: "Set INSTAGRAM_SESSION_ID in Vercel env to enable auto-tracking" };
   }
-  return { views: null, error: "Could not fetch Instagram views — session may have expired" };
+  return { views: null, error: "Could not fetch Instagram views — all 5 attempts failed (check Vercel logs)" };
 }
 
 // ─── Main entry ───────────────────────────────────────────────────────────────
-async function fetchViews(videoUrl) {
+async function fetchViews(videoUrl, socialAccount = null) {
   const platform = detectPlatform(videoUrl);
 
   if (platform === "instagram") {
-    const result = await fetchInstagramViews(videoUrl);
+    const result = await fetchInstagramViews(videoUrl, socialAccount);
     return {
       platform,
       views: result.views,

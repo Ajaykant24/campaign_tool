@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import { Send, Info } from "lucide-react";
 import api from "../utils/api";
 
 export default function ClipperSubmit() {
   const [campaigns, setCampaigns] = useState([]);
-  const [form, setForm] = useState({ campaign_id: "", video_url: "", title: "", views: "" });
+  const [socialAccounts, setSocialAccounts] = useState([]);
+  const [form, setForm] = useState({ campaign_id: "", video_url: "", title: "", views: "", social_account_id: "" });
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState("");
   const [error, setError] = useState("");
@@ -17,6 +18,7 @@ export default function ClipperSubmit() {
       setCampaigns(active);
       if (active.length === 1) setForm((f) => ({ ...f, campaign_id: active[0].id }));
     });
+    api.get("/social-accounts").then((res) => setSocialAccounts(res.data)).catch(() => {});
   }, []);
 
   const selectedCampaign = campaigns.find((c) => c.id === parseInt(form.campaign_id));
@@ -36,6 +38,7 @@ export default function ClipperSubmit() {
         video_url: form.video_url,
         title: form.title,
         views: parseInt(form.views),
+        social_account_id: form.social_account_id ? parseInt(form.social_account_id) : null,
       });
       setSuccess("Video submitted! Waiting for admin review.");
       setTimeout(() => navigate("/dashboard"), 2000);
@@ -95,6 +98,23 @@ export default function ClipperSubmit() {
         <div>
           <label className="text-xs text-[#777] mb-1 block">Video URL * (Instagram, TikTok, Drive...)</label>
           <input placeholder="https://instagram.com/reel/..." value={form.video_url} onChange={(e) => setForm({ ...form, video_url: e.target.value })} />
+        </div>
+
+        <div>
+          <label className="text-xs text-[#777] mb-1 block">Posted from account</label>
+          {socialAccounts.length === 0 ? (
+            <div className="text-xs text-[#484f58] flex items-center gap-1.5 p-3 rounded-xl bg-[#0A0A0A] border border-[#1E1E1E]">
+              <Info size={12} />
+              <span>No accounts linked. <Link to="/settings/social" className="text-[#FF6B00] hover:underline">Add in Social Accounts →</Link></span>
+            </div>
+          ) : (
+            <select value={form.social_account_id} onChange={(e) => setForm({ ...form, social_account_id: e.target.value })}>
+              <option value="">Not listed / Other</option>
+              {socialAccounts.map((a) => (
+                <option key={a.id} value={a.id}>@{a.username} (Instagram)</option>
+              ))}
+            </select>
+          )}
         </div>
 
         <div>

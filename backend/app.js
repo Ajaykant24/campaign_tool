@@ -12,6 +12,7 @@ app.use("/api/campaigns", require("./routes/campaigns"));
 app.use("/api/submissions", require("./routes/submissions"));
 app.use("/api/cron", require("./routes/cron"));
 app.use("/api/payments", require("./routes/payments"));
+app.use("/api/social-accounts", require("./routes/socialAccounts"));
 app.get("/api/health", (req, res) => res.json({ status: "ok" }));
 
 // Global error handler — catches unhandled async route errors and returns JSON

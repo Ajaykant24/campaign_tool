@@ -1,23 +1,35 @@
 import { useEffect, useState, useRef } from "react";
-import { Plus, Pencil, Trash2, Megaphone, ImageIcon } from "lucide-react";
+import { Plus, Pencil, Trash2, Megaphone, ImageIcon, Users, ChevronDown, ChevronUp, Check, X, HardDrive, Music, Link as LinkIcon, Settings2, Upload, Type } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import api from "../utils/api";
 
 const EMPTY_FORM = {
   name: "", description: "", payment_type: "cpm", cpm: "", flat_rate: "",
-  max_payout: "", min_views: "", cover_image: "", status: "active", approval_type: "manual"
+  max_payout: "", min_views: "", cover_image: "", status: "active",
+  approval_type: "manual", join_type: "open",
+  drive_link: "", audio_link: "", logo_image: "", content_notes: "", screen_text: "",
 };
 
 export default function AdminCampaigns() {
   const [campaigns, setCampaigns] = useState([]);
+  const [queueStats, setQueueStats] = useState({}); // { [campaign_id]: { submitted, pending_ext, skipped, approved } }
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [membersPanel, setMembersPanel] = useState(null);
+  const [membersMap, setMembersMap] = useState({});
+  const navigate = useNavigate();
 
   useEffect(() => { fetchCampaigns(); }, []);
 
   const fetchCampaigns = () => {
     api.get("/campaigns").then((res) => setCampaigns(res.data)).finally(() => setLoading(false));
+    api.get("/submissions/queue-stats").then((res) => {
+      const map = {};
+      res.data.forEach((r) => { map[r.campaign_id] = r; });
+      setQueueStats(map);
+    }).catch(() => {});
   };
 
   const handleSave = async () => {
@@ -32,7 +44,8 @@ export default function AdminCampaigns() {
       setForm(EMPTY_FORM);
       fetchCampaigns();
     } catch (err) {
-      alert(err.response?.data?.error || "Failed to save campaign");
+      const e = err.response?.data?.error;
+      alert(typeof e === "string" ? e : (err.response?.data?.message || "Failed to save campaign"));
     }
   };
 
@@ -55,6 +68,12 @@ export default function AdminCampaigns() {
       cover_image: c.cover_image || "",
       status: c.status,
       approval_type: c.approval_type || "manual",
+      join_type: c.join_type || "open",
+      drive_link: c.drive_link || "",
+      audio_link: c.audio_link || "",
+      logo_image: c.logo_image || "",
+      content_notes: c.content_notes || "",
+      screen_text: c.screen_text || "",
     });
     setShowForm(true);
   };
@@ -65,10 +84,69 @@ export default function AdminCampaigns() {
   const handleImageUpload = (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    if (file.size > 500 * 1024) { alert("Image must be under 500 KB"); return; }
-    const reader = new FileReader();
-    reader.onload = (ev) => f("cover_image", ev.target.result);
-    reader.readAsDataURL(file);
+    if (file.size > 10 * 1024 * 1024) { alert("Image must be under 10 MB"); return; }
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const MAX_DIM = 800;
+      const scale = Math.min(1, MAX_DIM / img.width, MAX_DIM / img.height);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      let quality = 0.85;
+      let dataUrl = canvas.toDataURL("image/jpeg", quality);
+      while (dataUrl.length > 200 * 1024 && quality > 0.4) {
+        quality -= 0.1;
+        dataUrl = canvas.toDataURL("image/jpeg", quality);
+      }
+      f("cover_image", dataUrl);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); alert("Could not read this image file"); };
+    img.src = url;
+  };
+
+  const handleLogoUpload = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) { alert("Image must be under 10 MB"); return; }
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const MAX_DIM = 400;
+      const scale = Math.min(1, MAX_DIM / img.width, MAX_DIM / img.height);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      let quality = 0.85;
+      let dataUrl = canvas.toDataURL("image/png");
+      if (dataUrl.length > 150 * 1024) dataUrl = canvas.toDataURL("image/jpeg", quality);
+      while (dataUrl.length > 150 * 1024 && quality > 0.4) {
+        quality -= 0.1;
+        dataUrl = canvas.toDataURL("image/jpeg", quality);
+      }
+      f("logo_image", dataUrl);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); alert("Could not read this image file"); };
+    img.src = url;
+  };
+
+  const toggleMembers = async (campaignId) => {
+    if (membersPanel === campaignId) { setMembersPanel(null); return; }
+    setMembersPanel(campaignId);
+    if (!membersMap[campaignId]) {
+      const res = await api.get(`/campaigns/${campaignId}/members`);
+      setMembersMap((p) => ({ ...p, [campaignId]: res.data }));
+    }
+  };
+
+  const handleMemberAction = async (campaignId, userId, status) => {
+    await api.patch(`/campaigns/${campaignId}/members/${userId}`, { status });
+    const res = await api.get(`/campaigns/${campaignId}/members`);
+    setMembersMap((p) => ({ ...p, [campaignId]: res.data }));
   };
 
   return (
@@ -98,7 +176,7 @@ export default function AdminCampaigns() {
 
             {/* Cover image */}
             <div>
-              <label className="text-xs text-[#777] mb-1 block">Cover Image <span className="text-[#444]">(optional, max 500 KB)</span></label>
+              <label className="text-xs text-[#777] mb-1 block">Cover Image <span className="text-[#444]">(optional, up to 10 MB — auto-compressed)</span></label>
               <input type="hidden" ref={imgRef} />
               <div className="flex gap-2 items-center">
                 <button type="button" onClick={() => { const el = document.getElementById("cover-img-input"); el && el.click(); }}
@@ -106,9 +184,6 @@ export default function AdminCampaigns() {
                   <ImageIcon size={13} /> Upload Image
                 </button>
                 <input id="cover-img-input" type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
-                {form.cover_image && !form.cover_image.startsWith("data:") && (
-                  <span className="text-[10px] text-[#555] truncate max-w-[140px]">URL set</span>
-                )}
                 {form.cover_image && form.cover_image.startsWith("data:") && (
                   <span className="text-[10px] text-green-500">Image uploaded</span>
                 )}
@@ -118,42 +193,57 @@ export default function AdminCampaigns() {
               </div>
             </div>
 
-            {/* Description — full width */}
+            {/* Description */}
             <div className="sm:col-span-2">
               <label className="text-xs text-[#777] mb-1 block">Description <span className="text-[#444]">(optional)</span></label>
               <input placeholder="Details about this campaign..." value={form.description} onChange={(e) => f("description", e.target.value)} />
+            </div>
+
+            {/* Join type */}
+            <div className="sm:col-span-2">
+              <label className="text-xs text-[#777] mb-2 block">Campaign Access</label>
+              <div className="flex gap-2">
+                {[
+                  { value: "open", label: "Open", desc: "Anyone can submit clips" },
+                  { value: "approval", label: "Application Required", desc: "Clippers must apply & be approved first" },
+                ].map(({ value, label, desc }) => (
+                  <button key={value} type="button" onClick={() => f("join_type", value)}
+                    className={`flex-1 p-2.5 rounded-lg text-left text-xs border transition-all ${
+                      form.join_type === value
+                        ? "bg-[#FF6B00]/10 border-[#FF6B00] text-[#FF6B00]"
+                        : "bg-[#0d1117] border-[#30363d] text-[#8b949e] hover:border-[#555]"
+                    }`}>
+                    <div className="font-medium mb-0.5">{label}</div>
+                    <div className={`text-[10px] leading-tight ${form.join_type === value ? "text-[#FF6B00]/70" : "text-[#555]"}`}>{desc}</div>
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/* Payment type toggle */}
             <div className="sm:col-span-2">
               <label className="text-xs text-[#777] mb-2 block">Payment Type *</label>
               <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => f("payment_type", "cpm")}
+                <button type="button" onClick={() => f("payment_type", "cpm")}
                   className={`flex-1 py-2.5 rounded-lg text-sm font-medium transition-all border ${
                     form.payment_type === "cpm"
                       ? "bg-[#FF6B00]/10 border-[#FF6B00] text-[#FF6B00]"
                       : "bg-[#0d1117] border-[#30363d] text-[#8b949e] hover:border-[#555]"
-                  }`}
-                >
+                  }`}>
                   CPM — per 1,000 views
                 </button>
-                <button
-                  type="button"
-                  onClick={() => f("payment_type", "flat")}
+                <button type="button" onClick={() => f("payment_type", "flat")}
                   className={`flex-1 py-2.5 rounded-lg text-sm font-medium transition-all border ${
                     form.payment_type === "flat"
                       ? "bg-[#FF6B00]/10 border-[#FF6B00] text-[#FF6B00]"
                       : "bg-[#0d1117] border-[#30363d] text-[#8b949e] hover:border-[#555]"
-                  }`}
-                >
+                  }`}>
                   Flat Rate — per video
                 </button>
               </div>
             </div>
 
-            {/* Rate field — depends on payment type */}
+            {/* Rate field */}
             {form.payment_type === "cpm" ? (
               <div>
                 <label className="text-xs text-[#777] mb-1 block">CPM Rate (₹ per 1,000 views) *</label>
@@ -188,14 +278,13 @@ export default function AdminCampaigns() {
               </select>
             </div>
 
-            {/* Approval type */}
+            {/* Clip approval mode — 2 options only */}
             <div className="sm:col-span-2">
               <label className="text-xs text-[#777] mb-2 block">Clip Approval Mode *</label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 {[
                   { value: "manual", label: "Manual Review", desc: "Admin approves each clip" },
                   { value: "auto_min_views", label: "Auto on Min Views", desc: "Auto-approved when views threshold is met" },
-                  { value: "direct", label: "Direct Join", desc: "Clips approved instantly on submit" },
                 ].map(({ value, label, desc }) => (
                   <button key={value} type="button" onClick={() => f("approval_type", value)}
                     className={`p-2.5 rounded-lg text-left text-xs border transition-all ${
@@ -207,6 +296,69 @@ export default function AdminCampaigns() {
                     <div className={`text-[10px] leading-tight ${form.approval_type === value ? "text-[#FF6B00]/70" : "text-[#555]"}`}>{desc}</div>
                   </button>
                 ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Content Resources */}
+          <div className="border-t border-[#1E1E1E] pt-3 mb-3">
+            <p className="text-xs font-semibold text-white mb-3">Content Resources <span className="text-[#444] font-normal">(shown to clippers)</span></p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Drive link */}
+              <div>
+                <label className="text-xs text-[#777] mb-1 flex items-center gap-1 block"><HardDrive size={11} /> Google Drive Link</label>
+                <input placeholder="https://drive.google.com/..." value={form.drive_link} onChange={(e) => f("drive_link", e.target.value)} />
+              </div>
+
+              {/* Audio link */}
+              <div>
+                <label className="text-xs text-[#777] mb-1 flex items-center gap-1 block"><Music size={11} /> Audio / Music Link</label>
+                <input placeholder="Instagram audio, Spotify..." value={form.audio_link} onChange={(e) => f("audio_link", e.target.value)} />
+              </div>
+
+              {/* Logo upload */}
+              <div>
+                <label className="text-xs text-[#777] mb-1 block">Campaign Logo <span className="text-[#444]">(optional)</span></label>
+                <div className="flex gap-2 items-center">
+                  <button type="button" onClick={() => { const el = document.getElementById("logo-img-input"); el && el.click(); }}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#30363d] bg-[#0d1117] text-xs text-[#8b949e] hover:border-[#555] transition-all">
+                    <ImageIcon size={13} /> Upload Logo
+                  </button>
+                  <input id="logo-img-input" type="file" accept="image/*" className="hidden" onChange={handleLogoUpload} />
+                  {form.logo_image && <span className="text-[10px] text-green-500">Logo uploaded</span>}
+                  {form.logo_image && (
+                    <button type="button" onClick={() => f("logo_image", "")} className="text-[10px] text-red-400 hover:text-red-300">✕ Remove</button>
+                  )}
+                </div>
+                {form.logo_image && (
+                  <img src={form.logo_image} alt="logo" className="mt-2 h-10 w-10 rounded-lg object-contain bg-[#0d1117] border border-[#1E1E1E]" onError={(e) => (e.target.style.display = "none")} />
+                )}
+              </div>
+
+              {/* Content notes */}
+              <div>
+                <label className="text-xs text-[#777] mb-1 flex items-center gap-1 block"><LinkIcon size={11} /> Additional Links / Notes</label>
+                <textarea
+                  rows={3}
+                  placeholder={"Extra links, hashtags, posting instructions..."}
+                  value={form.content_notes}
+                  onChange={(e) => f("content_notes", e.target.value)}
+                  className="w-full resize-none text-sm"
+                  style={{ background: "var(--input-bg, #0d1117)", border: "1px solid #30363d", borderRadius: "0.5rem", padding: "0.5rem 0.75rem", color: "#c9d1d9", outline: "none" }}
+                />
+              </div>
+
+              {/* Text on Screen / Caption Script */}
+              <div className="sm:col-span-2">
+                <label className="text-xs text-[#777] mb-1 flex items-center gap-1 block"><Type size={11} /> Text on Screen / Caption Script <span className="text-[#444] font-normal ml-1">(clippers paste this in their videos)</span></label>
+                <textarea
+                  rows={4}
+                  placeholder={"Paste the captions, hashtags, or on-screen text clippers should use in their videos..."}
+                  value={form.screen_text}
+                  onChange={(e) => f("screen_text", e.target.value)}
+                  className="w-full resize-none text-sm font-mono"
+                  style={{ background: "var(--input-bg, #0d1117)", border: "1px solid #30363d", borderRadius: "0.5rem", padding: "0.5rem 0.75rem", color: "#c9d1d9", outline: "none" }}
+                />
               </div>
             </div>
           </div>
@@ -237,22 +389,33 @@ export default function AdminCampaigns() {
         <div className="space-y-3">
           {campaigns.map((c) => (
             <div key={c.id} className="card hover:border-[#333] transition-all">
-              <div className="flex items-start justify-between mb-3">
-                <div className="flex items-start gap-3">
+              <div className="flex items-start justify-between gap-3 mb-3">
+                <div className="flex items-start gap-3 min-w-0">
                   {c.cover_image && (
                     <img src={c.cover_image} alt="" className="w-12 h-12 rounded-lg object-cover flex-shrink-0" onError={(e) => (e.target.style.display = "none")} />
                   )}
-                  <div>
-                    <h3 className="text-sm font-bold text-white">{c.name}</h3>
-                    {c.description && <p className="text-xs text-[#555] mt-0.5">{c.description}</p>}
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-sm font-bold text-white">{c.name}</h3>
+                      {c.join_type === "approval" && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-blue-900/30 border border-blue-700/40 text-blue-400">Application Required</span>
+                      )}
+                    </div>
+                    {c.description && <p className="text-xs text-[#555] mt-0.5 line-clamp-2">{c.description}</p>}
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-shrink-0">
                   <span className={`text-xs px-2 py-1 rounded-full ${
                     c.status === "active" ? "badge-approved" : "badge-pending"
                   }`}>{c.status}</span>
-                  <button onClick={() => startEdit(c)} className="text-[#555] hover:text-white transition-colors p-1"><Pencil size={14} /></button>
-                  <button onClick={() => handleDelete(c.id)} className="text-[#555] hover:text-red-400 transition-colors p-1"><Trash2 size={14} /></button>
+                  <button onClick={() => startEdit(c)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-[#8b949e] hover:text-white hover:bg-[#21262d] border border-[#30363d] hover:border-[#555] transition-all">
+                    <Pencil size={13} /> Edit
+                  </button>
+                  <button onClick={() => handleDelete(c.id)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-[#8b949e] hover:text-red-400 hover:bg-red-400/10 border border-[#30363d] hover:border-red-400/30 transition-all">
+                    <Trash2 size={13} /> Delete
+                  </button>
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-3">
@@ -263,10 +426,92 @@ export default function AdminCampaigns() {
                 <Stat label="Submissions" value={c.total_submissions || 0} />
                 <Stat label="Total Views" value={(c.total_views || 0).toLocaleString()} />
               </div>
-              <div className="mt-2 text-xs text-[#FF6B00] font-mono">
-                Total Paid Out: ₹{parseFloat(c.total_earned || 0).toFixed(2)}
-                {c.min_views > 0 && <span className="text-[#555] ml-3">· Min {c.min_views.toLocaleString()} views</span>}
+              {/* External submission queue progress */}
+              {(() => {
+                const qs = queueStats[c.id];
+                if (!qs || Number(qs.approved) === 0) return null;
+                const total = Number(qs.approved);
+                const done = Number(qs.submitted);
+                const pending = Number(qs.pending_ext);
+                const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+                return (
+                  <div className="mt-3 pt-3 border-t border-[#1E1E1E]">
+                    <div className="flex items-center justify-between mb-1.5">
+                      <div className="flex items-center gap-1.5 text-xs text-[#555]">
+                        <Upload size={11} />
+                        <span>External submissions</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-xs">
+                        <span className="text-green-400 font-medium">{done} submitted</span>
+                        {pending > 0 && (
+                          <button onClick={() => navigate("/admin/submissions")}
+                            className="text-[#FF6B00] font-medium hover:underline">
+                            {pending} pending
+                          </button>
+                        )}
+                        {Number(qs.skipped) > 0 && <span className="text-[#555]">{qs.skipped} skipped</span>}
+                      </div>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-[#1E1E1E] overflow-hidden">
+                      <div className="h-full rounded-full bg-green-500 transition-all"
+                        style={{ width: `${pct}%` }} />
+                    </div>
+                  </div>
+                );
+              })()}
+
+              <div className="mt-2 flex items-center justify-between">
+                <div className="text-xs text-[#FF6B00] font-mono">
+                  Total Paid Out: ₹{parseFloat(c.total_earned || 0).toFixed(2)}
+                  {c.min_views > 0 && <span className="text-[#555] ml-3">· Min {c.min_views.toLocaleString()} views</span>}
+                </div>
+                {c.join_type === "approval" && (
+                  <button onClick={() => toggleMembers(c.id)}
+                    className="flex items-center gap-1 text-xs text-[#8b949e] hover:text-white transition-colors">
+                    <Users size={12} /> Applicants
+                    {membersPanel === c.id ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                  </button>
+                )}
               </div>
+
+              {/* Applicants panel */}
+              {membersPanel === c.id && (
+                <div className="mt-3 border-t border-[#1E1E1E] pt-3">
+                  {!membersMap[c.id] ? (
+                    <div className="text-xs text-[#555] animate-pulse py-2">Loading...</div>
+                  ) : membersMap[c.id].length === 0 ? (
+                    <div className="text-xs text-[#555] py-2">No applicants yet.</div>
+                  ) : (
+                    <div className="space-y-2">
+                      {membersMap[c.id].map((m) => (
+                        <div key={m.id} className="flex items-center justify-between gap-2">
+                          <div className="flex-1 min-w-0">
+                            <div className="text-xs text-white truncate">{m.name}</div>
+                            <div className="text-[10px] text-[#555] truncate">{m.email}</div>
+                          </div>
+                          <span className={`text-[10px] px-1.5 py-0.5 rounded-full shrink-0 ${
+                            m.status === "approved" ? "bg-green-900/30 text-green-400 border border-green-700/30"
+                            : m.status === "rejected" ? "bg-red-900/30 text-red-400 border border-red-700/30"
+                            : "bg-yellow-900/30 text-yellow-400 border border-yellow-700/30"
+                          }`}>{m.status}</span>
+                          {m.status === "pending" && (
+                            <div className="flex gap-1 shrink-0">
+                              <button onClick={() => handleMemberAction(c.id, m.user_id, "approved")}
+                                className="p-1 rounded bg-green-900/30 hover:bg-green-900/50 text-green-400 transition-colors">
+                                <Check size={12} />
+                              </button>
+                              <button onClick={() => handleMemberAction(c.id, m.user_id, "rejected")}
+                                className="p-1 rounded bg-red-900/30 hover:bg-red-900/50 text-red-400 transition-colors">
+                                <X size={12} />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           ))}
         </div>

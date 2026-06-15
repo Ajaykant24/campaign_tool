@@ -5,29 +5,46 @@ const { authMiddleware, adminOnly } = require("../middleware/auth");
 const { fetchViews } = require("../services/viewFetcher");
 const { trackSubmission } = require("../services/viewTracker");
 
+// Per-campaign external submission queue stats
+router.get("/queue-stats", authMiddleware, adminOnly, async (req, res) => {
+  const result = await db.execute(`
+    SELECT s.campaign_id,
+      COUNT(CASE WHEN s.status = 'approved' THEN 1 END) as approved,
+      COUNT(CASE WHEN s.status = 'approved' AND s.ext_status = 'submitted' THEN 1 END) as submitted,
+      COUNT(CASE WHEN s.status = 'approved' AND s.ext_status = 'not_submitted' THEN 1 END) as pending_ext,
+      COUNT(CASE WHEN s.status = 'approved' AND s.ext_status = 'skipped' THEN 1 END) as skipped
+    FROM submissions s GROUP BY s.campaign_id
+  `);
+  res.json(result.rows);
+});
+
 // Admin stats
 router.get("/admin/stats", authMiddleware, adminOnly, async (req, res) => {
-  const viewsRes = await db.execute("SELECT SUM(views) as total FROM submissions WHERE status='approved'");
-  const earningsRes = await db.execute(`
-    SELECT SUM(CASE
-      WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
-      WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END) as total
-    FROM submissions s JOIN campaigns c ON s.campaign_id = c.id
-    WHERE s.status='approved'`);
-  const statusRes = await db.execute("SELECT status, COUNT(*) as count FROM submissions GROUP BY status");
-  const topRes = await db.execute(`
-    SELECT u.name, u.email, SUM(s.views) as total_views,
-      SUM(CASE
+  // Run all four aggregates in parallel — each is a separate Turso round-trip,
+  // so Promise.all turns ~4x sequential latency into ~1x.
+  const [viewsRes, earningsRes, statusRes, topRes] = await Promise.all([
+    db.execute("SELECT SUM(views) as total FROM submissions WHERE status='approved'"),
+    db.execute(`
+      SELECT SUM(CASE
         WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
-        WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END) as total_earned,
-      COUNT(s.id) as submission_count
-    FROM submissions s
-    JOIN users u ON s.clipper_id = u.id
-    JOIN campaigns c ON s.campaign_id = c.id
-    WHERE s.status = 'approved'
-    GROUP BY s.clipper_id
-    ORDER BY total_views DESC
-    LIMIT 10`);
+        WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END) as total
+      FROM submissions s JOIN campaigns c ON s.campaign_id = c.id
+      WHERE s.status='approved'`),
+    db.execute("SELECT status, COUNT(*) as count FROM submissions GROUP BY status"),
+    db.execute(`
+      SELECT u.name, u.email, SUM(s.views) as total_views,
+        SUM(CASE
+          WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
+          WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END) as total_earned,
+        COUNT(s.id) as submission_count
+      FROM submissions s
+      JOIN users u ON s.clipper_id = u.id
+      JOIN campaigns c ON s.campaign_id = c.id
+      WHERE s.status = 'approved'
+      GROUP BY s.clipper_id
+      ORDER BY total_views DESC
+      LIMIT 10`),
+  ]);
   res.json({
     totalViews: Number(viewsRes.rows[0]?.total || 0),
     totalEarnings: Math.round(Number(earningsRes.rows[0]?.total || 0) * 100) / 100,
@@ -53,15 +70,17 @@ router.get("/", authMiddleware, async (req, res) => {
   const { status, campaign_id, sort } = req.query;
   let sql = `
     SELECT s.id, s.video_url, s.title, s.views, s.status, s.admin_note, s.submitted_at, s.reviewed_at,
-      s.last_view_update, s.clipper_id, s.campaign_id,
+      s.last_view_update, s.ext_status, s.clipper_id, s.campaign_id, s.social_account_id,
       u.name as clipper_name, u.email as clipper_email,
       c.name as campaign_name, c.cpm, c.flat_rate, c.payment_type, c.min_views, c.status as campaign_status,
       ROUND(CASE
         WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
-        WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END, 2) as earnings
+        WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END, 2) as earnings,
+      sa.username as ig_account
     FROM submissions s
     JOIN users u ON s.clipper_id = u.id
     JOIN campaigns c ON s.campaign_id = c.id
+    LEFT JOIN social_accounts sa ON sa.id = s.social_account_id
     WHERE 1=1`;
   const args = [];
   if (req.user.role !== "admin") { sql += " AND s.clipper_id = ?"; args.push(req.user.id); }
@@ -95,7 +114,7 @@ router.get("/:id", authMiddleware, async (req, res) => {
 
 // Submit a clip
 router.post("/", authMiddleware, async (req, res) => {
-  const { campaign_id, video_url, title } = req.body;
+  const { campaign_id, video_url, title, social_account_id } = req.body;
   if (!campaign_id || !video_url)
     return res.status(400).json({ error: "Campaign and video URL are required" });
 
@@ -108,6 +127,17 @@ router.post("/", authMiddleware, async (req, res) => {
   });
   if (!campRes.rows.length)
     return res.status(404).json({ error: "Campaign not found or inactive" });
+
+  // Block submission if campaign requires membership approval and clipper isn't approved
+  if (campRes.rows[0].join_type === "approval") {
+    const memberRes = await db.execute({
+      sql: "SELECT status FROM campaign_members WHERE campaign_id = ? AND clipper_id = ?",
+      args: [campaign_id, req.user.id],
+    });
+    if (!memberRes.rows.length || memberRes.rows[0].status !== "approved") {
+      return res.status(403).json({ error: "You must be an approved member of this campaign to submit clips" });
+    }
+  }
 
   // Duplicate check — same URL already submitted for this campaign
   const dupCheck = await db.execute({
@@ -129,8 +159,8 @@ router.post("/", authMiddleware, async (req, res) => {
   const initialStatus = campRes.rows[0].approval_type === "direct" ? "approved" : "pending";
 
   const result = await db.execute({
-    sql: "INSERT INTO submissions (clipper_id, campaign_id, video_url, title, views, status) VALUES (?, ?, ?, ?, 0, ?)",
-    args: [req.user.id, campaign_id, cleanUrl, title || "", initialStatus]
+    sql: "INSERT INTO submissions (clipper_id, campaign_id, video_url, title, views, status, social_account_id) VALUES (?, ?, ?, ?, 0, ?, ?)",
+    args: [req.user.id, campaign_id, cleanUrl, title || "", initialStatus, social_account_id || null]
   });
 
   const newId = Number(result.lastInsertRowid);
@@ -141,15 +171,28 @@ router.post("/", authMiddleware, async (req, res) => {
   res.json({ id: newId, message: "Clip submitted! Views will be tracked automatically." });
 });
 
-// Admin: update views
-router.patch("/:id/views", authMiddleware, async (req, res) => {
-  const { views } = req.body;
-  const result = await db.execute({ sql: "SELECT * FROM submissions WHERE id = ?", args: [req.params.id] });
-  if (!result.rows.length) return res.status(404).json({ error: "Not found" });
-  const sub = result.rows[0];
-  if (req.user.role !== "admin" && Number(sub.clipper_id) !== req.user.id)
-    return res.status(403).json({ error: "Forbidden" });
-  await db.execute({ sql: "UPDATE submissions SET views = ? WHERE id = ?", args: [parseInt(views), req.params.id] });
+// Admin: manually set views for a submission
+router.patch("/:id/views", authMiddleware, adminOnly, async (req, res) => {
+  const views = parseInt(req.body.views);
+  if (isNaN(views) || views < 0) return res.status(400).json({ error: "Invalid views value" });
+
+  await db.execute({
+    sql: "UPDATE submissions SET views = ?, last_view_update = CURRENT_TIMESTAMP WHERE id = ?",
+    args: [views, req.params.id],
+  });
+
+  // Auto-approve if campaign uses auto_min_views and threshold is now met
+  await db.execute({
+    sql: `UPDATE submissions SET status = 'approved', reviewed_at = CURRENT_TIMESTAMP,
+            admin_note = 'Auto-approved: min views reached'
+          WHERE id = ? AND status = 'pending'
+            AND EXISTS (
+              SELECT 1 FROM campaigns c WHERE c.id = campaign_id
+              AND c.approval_type = 'auto_min_views' AND c.min_views > 0 AND ? >= c.min_views
+            )`,
+    args: [req.params.id, views],
+  });
+
   res.json({ message: "Views updated" });
 });
 
@@ -177,8 +220,8 @@ router.patch("/:id/review", authMiddleware, adminOnly, async (req, res) => {
 // Admin: manually trigger view refresh for all active submissions
 router.post("/refresh-views", authMiddleware, adminOnly, async (req, res) => {
   const { runTracker } = require("../services/viewTracker");
-  res.json({ message: "View refresh started in background" });
-  runTracker().catch(() => {});
+  const result = await runTracker();
+  res.json({ ok: true, checked: result.checked ?? 0, updated: result.updated ?? 0 });
 });
 
 // Admin: check tracking config status
@@ -200,6 +243,15 @@ router.get("/tracking-status", authMiddleware, adminOnly, async (req, res) => {
     instagram: { configured: igSession, working: igWorking },
     interval: "4 hours",
   });
+});
+
+// Admin: update external submission status
+router.patch("/:id/ext-status", authMiddleware, adminOnly, async (req, res) => {
+  const { ext_status } = req.body;
+  if (!["not_submitted", "submitted", "skipped"].includes(ext_status))
+    return res.status(400).json({ error: "Invalid ext_status" });
+  await db.execute({ sql: "UPDATE submissions SET ext_status = ? WHERE id = ?", args: [ext_status, req.params.id] });
+  res.json({ message: "Updated" });
 });
 
 router.delete("/:id", authMiddleware, adminOnly, async (req, res) => {
