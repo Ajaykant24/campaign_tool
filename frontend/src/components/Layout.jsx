@@ -104,7 +104,7 @@ function ClipperLayout({ user, logout }) {
         </button>
         <div className="flex items-center gap-2 ml-3">
           <div className="w-7 h-7 rounded-lg bg-[#FF6B00] flex items-center justify-center text-xs font-bold text-white">C</div>
-          <span className="font-bold text-sm text-white tracking-wide">Companion</span>
+          <span className="font-bold text-sm text-white tracking-wide">Campaign</span>
         </div>
       </header>
 
@@ -165,7 +165,7 @@ function ClipperLayout({ user, logout }) {
         <div className="px-5 py-4 border-b border-[#21262d]">
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 rounded-lg bg-[#FF6B00] flex items-center justify-center text-xs font-bold text-white">C</div>
-            <span className="font-bold text-sm text-white tracking-wide">Companion</span>
+            <span className="font-bold text-sm text-white tracking-wide">Campaign</span>
           </div>
         </div>
 
@@ -247,7 +247,7 @@ function AdminLayout({ user, logout }) {
         </button>
         <div className="flex items-center gap-2 ml-3">
           <div className="w-7 h-7 rounded-lg bg-[#FF6B00] flex items-center justify-center text-xs font-bold text-white">C</div>
-          <span className="font-bold text-sm text-white tracking-wide">Companion</span>
+          <span className="font-bold text-sm text-white tracking-wide">Campaign</span>
         </div>
       </header>
 
@@ -266,7 +266,7 @@ function AdminLayout({ user, logout }) {
           <div>
             <div className="flex items-center gap-2">
               <div className="w-7 h-7 rounded-lg bg-[#FF6B00] flex items-center justify-center text-xs font-bold text-white">C</div>
-              <span className="font-bold text-sm text-white tracking-wide">Companion</span>
+              <span className="font-bold text-sm text-white tracking-wide">Campaign</span>
             </div>
             <div className="mt-1.5 text-xs text-[#484f58]">Admin Panel</div>
           </div>

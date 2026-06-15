@@ -38,7 +38,7 @@ export default function Login() {
             style={{ boxShadow: "0 0 30px rgba(255,107,0,0.4)" }}>
             C
           </div>
-          <h1 className="text-2xl font-bold text-white">Companion</h1>
+          <h1 className="text-2xl font-bold text-white">Campaign</h1>
           <p className="text-sm text-[#484f58] mt-1">Content Clipping Platform</p>
         </div>
 

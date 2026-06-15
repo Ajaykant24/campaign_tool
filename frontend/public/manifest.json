@@ -1,6 +1,6 @@
 {
-  "name": "Companion Tool",
-  "short_name": "Companion",
+  "name": "Campaign Tool",
+  "short_name": "Campaign",
   "description": "Manage campaign clips and track your earnings",
   "start_url": "/",
   "display": "standalone",
