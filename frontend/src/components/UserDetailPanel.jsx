@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import {
   X, CheckCircle, XCircle, Clock, Eye, Pencil, Plus, Check,
-  Trash2, AlertTriangle, ShieldCheck, ExternalLink,
+  Trash2, AlertTriangle, ShieldCheck, ExternalLink, ChevronDown, ChevronUp,
 } from "lucide-react";
 import api from "../utils/api";
 
@@ -277,6 +277,7 @@ export default function UserDetailPanel({ user, onClose }) {
               {/* ── PAYMENTS ── */}
               {tab === "payments" && (
                 <div>
+                  {/* Summary totals */}
                   {data.payments.length > 0 && (
                     <div className="grid grid-cols-2 gap-3 mb-5">
                       <div className="bg-[#161b22] border border-[#21262d] rounded-xl p-3">
@@ -300,10 +301,23 @@ export default function UserDetailPanel({ user, onClose }) {
                     </div>
                   )}
 
+                  {/* Submission Earnings — per campaign, with quick Pay button */}
+                  {data.campaigns?.filter((c) => c.approved > 0).length > 0 && (
+                    <SubmissionEarningsSection
+                      campaigns={data.campaigns.filter((c) => c.approved > 0)}
+                      onCreatePayment={(c) => setPaymentForm({
+                        ...emptyPayment,
+                        campaign_name: c.campaign_name,
+                        views: String(Number(c.total_views)),
+                        earning: Number(c.earned).toFixed(2),
+                      })}
+                    />
+                  )}
+
                   {!paymentForm && (
                     <button onClick={() => setPaymentForm({ ...emptyPayment })}
                       className="flex items-center gap-2 w-full py-3 rounded-xl border border-dashed border-[#30363d] text-[#484f58] hover:border-[#FF6B00]/40 hover:text-[#FF6B00] transition-colors text-sm mb-4 justify-center">
-                      <Plus size={14} /> Add Payment Record
+                      <Plus size={14} /> Add Payment Record Manually
                     </button>
                   )}
 
@@ -570,6 +584,77 @@ export default function UserDetailPanel({ user, onClose }) {
         </div>
       )}
     </>
+  );
+}
+
+function SubmissionEarningsSection({ campaigns, onCreatePayment }) {
+  const [open, setOpen] = useState(true);
+  const totalEarned = campaigns.reduce((a, c) => a + Number(c.earned), 0);
+
+  return (
+    <div className="mb-5 bg-[#0d1117] border border-[#21262d] rounded-xl overflow-hidden">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="w-full flex items-center justify-between px-4 py-3 hover:bg-[#161b22] transition-colors"
+      >
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-bold text-white uppercase tracking-wider">Submission Earnings</span>
+          <span className="text-[10px] text-[#484f58]">from approved clips</span>
+        </div>
+        <div className="flex items-center gap-3">
+          {totalEarned > 0 && (
+            <span className="text-sm font-mono font-bold text-[#FF6B00]">₹{totalEarned.toFixed(2)}</span>
+          )}
+          {open ? <ChevronUp size={14} className="text-[#484f58]" /> : <ChevronDown size={14} className="text-[#484f58]" />}
+        </div>
+      </button>
+
+      {open && (
+        <div className="border-t border-[#21262d]">
+          {campaigns.map((c) => {
+            const minViews = Number(c.min_views || 0);
+            const totalViews = Number(c.total_views || 0);
+            const earned = Number(c.earned || 0);
+            const eligible = minViews === 0 || totalViews >= minViews * c.approved;
+            return (
+              <div key={c.campaign_id}
+                className="flex items-center gap-3 px-4 py-3 border-b border-[#21262d] last:border-b-0">
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-medium text-white truncate">{c.campaign_name}</div>
+                  <div className="text-xs text-[#484f58] mt-0.5 flex items-center gap-2 flex-wrap">
+                    <span className="text-green-400">{c.approved} approved</span>
+                    <span>·</span>
+                    <span>{totalViews.toLocaleString()} views</span>
+                    {!eligible && minViews > 0 && (
+                      <span className="flex items-center gap-0.5 text-[#e3b341]">
+                        <AlertTriangle size={9} /> min views not met
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="text-right flex-shrink-0">
+                  <div className={`text-sm font-mono font-bold ${earned > 0 ? "text-[#FF6B00]" : "text-[#484f58]"}`}>
+                    ₹{earned.toFixed(2)}
+                  </div>
+                  {earned === 0 && totalViews === 0 && (
+                    <div className="text-[10px] text-[#333]">set views first</div>
+                  )}
+                </div>
+                <button
+                  onClick={() => onCreatePayment(c)}
+                  className="flex-shrink-0 flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-[#FF6B00]/10 text-[#FF6B00] border border-[#FF6B00]/20 hover:bg-[#FF6B00]/20 transition-colors font-medium"
+                >
+                  <Plus size={11} /> Pay
+                </button>
+              </div>
+            );
+          })}
+          <div className="px-4 py-2.5 text-[10px] text-[#333]">
+            Click "+ Pay" to create a payment record pre-filled with these values. You can edit the amount before saving.
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
