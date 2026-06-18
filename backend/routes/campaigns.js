@@ -83,14 +83,14 @@ router.get("/:id/submissions", authMiddleware, async (req, res) => {
 });
 
 router.post("/", authMiddleware, adminOnly, async (req, res) => {
-  const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes } = req.body;
+  const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text } = req.body;
   if (!name) return res.status(400).json({ error: "Campaign name required" });
   if (payment_type === "flat" && !flat_rate) return res.status(400).json({ error: "Flat rate required" });
   if (payment_type !== "flat" && !cpm) return res.status(400).json({ error: "CPM rate required" });
 
   const result = await db.execute({
-    sql: `INSERT INTO campaigns (name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, created_by)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT INTO campaigns (name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text, created_by)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       name,
       description || "",
@@ -107,6 +107,7 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
       audio_link || "",
       logo_image || "",
       content_notes || "",
+      screen_text || "",
       req.user.id,
     ],
   });
@@ -114,7 +115,7 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
 });
 
 router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
-  const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes } = req.body;
+  const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text } = req.body;
 
   const num = (v) => (v !== undefined && v !== "" && v !== null ? parseFloat(v) : null);
   const int = (v) => (v !== undefined && v !== "" && v !== null ? parseInt(v) : null);
@@ -130,7 +131,8 @@ router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
         approval_type=COALESCE(?,approval_type),
         join_type=COALESCE(?,join_type),
         drive_link=COALESCE(?,drive_link), audio_link=COALESCE(?,audio_link),
-        logo_image=COALESCE(?,logo_image), content_notes=COALESCE(?,content_notes)
+        logo_image=COALESCE(?,logo_image), content_notes=COALESCE(?,content_notes),
+        screen_text=COALESCE(?,screen_text)
         WHERE id=?`,
       args: [
         name || null, description || null,
@@ -145,6 +147,7 @@ router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
         audio_link !== undefined ? audio_link : null,
         logo_image !== undefined ? logo_image : null,
         content_notes !== undefined ? content_notes : null,
+        screen_text !== undefined ? screen_text : null,
         req.params.id,
       ],
     });
