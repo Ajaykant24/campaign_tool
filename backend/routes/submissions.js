@@ -4,6 +4,14 @@ const { db } = require("../db");
 const { authMiddleware, adminOnly } = require("../middleware/auth");
 const { fetchViews } = require("../services/viewFetcher");
 const { trackSubmission } = require("../services/viewTracker");
+const { syncCampaignAutoPayments } = require("../services/paymentSync");
+
+// Re-sync the auto payment records for a submission's campaign. Fire-and-forget
+// so it never blocks or fails the admin's request.
+const resyncForSubmission = (submissionId) =>
+  db.execute({ sql: "SELECT campaign_id FROM submissions WHERE id = ?", args: [submissionId] })
+    .then((r) => r.rows.length && syncCampaignAutoPayments(Number(r.rows[0].campaign_id)))
+    .catch(() => {});
 
 // Per-campaign external submission queue stats
 router.get("/queue-stats", authMiddleware, adminOnly, async (req, res) => {
@@ -165,8 +173,9 @@ router.post("/", authMiddleware, async (req, res) => {
 
   const newId = Number(result.lastInsertRowid);
 
-  // Fire-and-forget background view fetch (does NOT block the response)
-  trackSubmission(newId).catch(() => {});
+  // Fire-and-forget background view fetch (does NOT block the response), then
+  // re-sync payments so direct-approval clips with views appear right away.
+  trackSubmission(newId).then(() => resyncForSubmission(newId)).catch(() => {});
 
   res.json({ id: newId, message: "Clip submitted! Views will be tracked automatically." });
 });
@@ -193,6 +202,7 @@ router.patch("/:id/views", authMiddleware, adminOnly, async (req, res) => {
     args: [req.params.id, views],
   });
 
+  resyncForSubmission(req.params.id);
   res.json({ message: "Views updated" });
 });
 
@@ -214,6 +224,9 @@ router.patch("/:id/review", authMiddleware, adminOnly, async (req, res) => {
       args: [status, admin_note || null, req.params.id]
     });
   }
+  // Approving/rejecting a clip changes the payable pool — rebuild the campaign's
+  // auto payment records (this is what auto-creates the payment on approval).
+  resyncForSubmission(req.params.id);
   res.json({ message: `Submission ${status}` });
 });
 
@@ -263,11 +276,16 @@ router.patch("/:id/payment-status", authMiddleware, adminOnly, async (req, res) 
     sql: "UPDATE submissions SET payment_status = ?, paid_at = ? WHERE id = ?",
     args: [payment_status, payment_status === "paid" ? new Date().toISOString() : null, req.params.id],
   });
+  // Paid clips drop out of the pending pool; unpaid ones re-enter it.
+  resyncForSubmission(req.params.id);
   res.json({ message: "Updated" });
 });
 
 router.delete("/:id", authMiddleware, adminOnly, async (req, res) => {
+  // Capture the campaign before deleting so we can rebuild its payment records.
+  const sub = await db.execute({ sql: "SELECT campaign_id FROM submissions WHERE id = ?", args: [req.params.id] });
   await db.execute({ sql: "DELETE FROM submissions WHERE id = ?", args: [req.params.id] });
+  if (sub.rows.length) syncCampaignAutoPayments(Number(sub.rows[0].campaign_id)).catch(() => {});
   res.json({ message: "Submission deleted" });
 });
 

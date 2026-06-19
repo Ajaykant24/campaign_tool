@@ -57,11 +57,16 @@ const initDb = async () => {
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN logo_image TEXT DEFAULT ''"); } catch (_) {}
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN content_notes TEXT DEFAULT ''"); } catch (_) {}
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN screen_text TEXT DEFAULT ''"); } catch (_) {}
+  try { await db.execute("ALTER TABLE campaigns ADD COLUMN tracking_enabled INTEGER NOT NULL DEFAULT 1"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN last_view_update DATETIME"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN ext_status TEXT NOT NULL DEFAULT 'not_submitted'"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN social_account_id INTEGER"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN payment_status TEXT NOT NULL DEFAULT 'unpaid'"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN paid_at DATETIME"); } catch (_) {}
+  // Payment records: link auto-generated records to a campaign + track origin & clip count
+  try { await db.execute("ALTER TABLE payment_records ADD COLUMN campaign_id INTEGER"); } catch (_) {}
+  try { await db.execute("ALTER TABLE payment_records ADD COLUMN source TEXT NOT NULL DEFAULT 'manual'"); } catch (_) {}
+  try { await db.execute("ALTER TABLE payment_records ADD COLUMN clips INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
 
   await db.execute(`CREATE TABLE IF NOT EXISTS social_accounts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -87,9 +92,12 @@ const initDb = async () => {
   await db.execute(`CREATE TABLE IF NOT EXISTS payment_records (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     clipper_id INTEGER NOT NULL,
+    campaign_id INTEGER,
     campaign_name TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT 'manual',
     views INTEGER NOT NULL DEFAULT 0,
     cpm REAL DEFAULT 0,
+    clips INTEGER NOT NULL DEFAULT 0,
     earning REAL NOT NULL DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'pending',
     note TEXT DEFAULT '',
@@ -107,6 +115,7 @@ const initDb = async () => {
     CREATE INDEX IF NOT EXISTS idx_campaign_members_clipper_id ON campaign_members(clipper_id);
     CREATE INDEX IF NOT EXISTS idx_social_accounts_user_id ON social_accounts(user_id);
     CREATE INDEX IF NOT EXISTS idx_payment_records_clipper_id ON payment_records(clipper_id);
+    CREATE INDEX IF NOT EXISTS idx_payment_records_campaign_id ON payment_records(campaign_id);
   `);
 
   // Seed admin user if not exists
@@ -137,7 +146,7 @@ const seedAdmin = async () => {
 };
 
 // Bump this whenever initDb() gains a new migration so it re-runs once.
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 // Run schema init + admin seeding exactly once per process. On a warm DB the
 // fast path is just 2 cheap queries (ensure _meta + read version), so cold

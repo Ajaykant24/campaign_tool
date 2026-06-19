@@ -9,7 +9,7 @@ router.get("/", authMiddleware, async (req, res) => {
     sql: `
       SELECT c.id, c.name, c.description, c.cpm, c.flat_rate, c.payment_type,
         c.max_payout, c.min_views, c.cover_image, c.status, c.created_at,
-        c.approval_type, c.join_type,
+        c.approval_type, c.join_type, c.tracking_enabled,
         c.drive_link, c.audio_link, c.logo_image, c.content_notes, c.screen_text,
         COUNT(s.id) as total_submissions,
         SUM(CASE WHEN s.status='approved' THEN 1 ELSE 0 END) as approved_count,
@@ -63,7 +63,7 @@ router.get("/:id", authMiddleware, async (req, res) => {
 router.get("/:id/submissions", authMiddleware, async (req, res) => {
   let sql = `
     SELECT s.id, s.video_url, s.title, s.views, s.status, s.admin_note, s.submitted_at, s.reviewed_at,
-      s.last_view_update, s.ext_status, s.clipper_id, s.campaign_id, s.social_account_id,
+      s.last_view_update, s.ext_status, s.payment_status, s.paid_at, s.clipper_id, s.campaign_id, s.social_account_id,
       u.name as clipper_name, u.email as clipper_email,
       c.name as campaign_name, c.cpm, c.flat_rate, c.payment_type, c.min_views, c.status as campaign_status,
       ROUND(CASE
@@ -156,6 +156,14 @@ router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
     console.error("PATCH /campaigns/:id error:", err.message);
     res.status(500).json({ error: err.message || "Failed to update campaign" });
   }
+});
+
+// Admin: turn view tracking on/off for a campaign. While off, the view tracker
+// skips this campaign's clips so every clipper's payout for it freezes.
+router.patch("/:id/tracking", authMiddleware, adminOnly, async (req, res) => {
+  const enabled = req.body.enabled ? 1 : 0;
+  await db.execute({ sql: "UPDATE campaigns SET tracking_enabled = ? WHERE id = ?", args: [enabled, req.params.id] });
+  res.json({ message: enabled ? "Tracking resumed" : "Tracking stopped", tracking_enabled: enabled });
 });
 
 router.delete("/:id", authMiddleware, adminOnly, async (req, res) => {

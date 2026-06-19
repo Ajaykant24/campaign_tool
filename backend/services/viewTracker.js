@@ -1,5 +1,6 @@
 const { db } = require("../db");
 const { fetchViews } = require("./viewFetcher");
+const { syncAllActiveAutoPayments } = require("./paymentSync");
 
 const INTERVAL_MS = 4 * 60 * 60 * 1000; // 4 hours (like Dubble)
 let trackerInterval = null;
@@ -33,12 +34,15 @@ async function runTracker() {
   let checked = 0;
   let updated = 0;
   try {
-    // Only get submissions for ACTIVE campaigns (paused/completed = skip)
+    // Only get submissions for ACTIVE, tracking-enabled campaigns
+    // (paused/completed campaigns, or ones with tracking turned off, are skipped
+    // so their payouts freeze).
     const result = await db.execute(`
       SELECT s.id, s.video_url, s.views, s.social_account_id
       FROM submissions s
       JOIN campaigns c ON s.campaign_id = c.id
       WHERE c.status = 'active'
+        AND c.tracking_enabled = 1
         AND s.status != 'rejected'
       ORDER BY s.submitted_at DESC
     `);
@@ -82,6 +86,9 @@ async function runTracker() {
       });
       console.log(`✅ [ViewTracker] Auto-approved submission #${row.id}`);
     }
+
+    // Rebuild auto payment records so payouts follow the refreshed view counts.
+    await syncAllActiveAutoPayments();
   } catch (err) {
     console.error("[ViewTracker] Run failed:", err.message);
     return { skipped: false, checked, updated, error: err.message };

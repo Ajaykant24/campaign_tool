@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const { db } = require("../db");
 const { authMiddleware, adminOnly } = require("../middleware/auth");
+const { syncCampaignAutoPayments } = require("../services/paymentSync");
 
 // GET /payments — clippers see own records; admins see all (filter by ?clipper_id=)
 router.get("/", authMiddleware, async (req, res) => {
@@ -58,9 +59,12 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
 router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
   const { status, campaign_name, views, cpm, earning, note } = req.body;
 
-  const completedAt = status === "completed" ? "CURRENT_TIMESTAMP" : null;
-
   try {
+    // Load the record first so we can settle its clips on auto records.
+    const before = await db.execute({ sql: "SELECT * FROM payment_records WHERE id = ?", args: [req.params.id] });
+    if (!before.rows.length) return res.status(404).json({ error: "Payment record not found" });
+    const rec = before.rows[0];
+
     await db.execute({
       sql: `UPDATE payment_records SET
               campaign_name = COALESCE(?, campaign_name),
@@ -82,6 +86,27 @@ router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
         req.params.id,
       ],
     });
+
+    // Settlement for auto records: completing one marks its clips paid (so they
+    // leave the pending pool and the record freezes); reopening reverses that.
+    if (rec.source === "auto" && rec.campaign_id && status && status !== rec.status) {
+      if (status === "completed") {
+        await db.execute({
+          sql: `UPDATE submissions SET payment_status = 'paid', paid_at = CURRENT_TIMESTAMP
+                WHERE campaign_id = ? AND clipper_id = ? AND status = 'approved' AND payment_status = 'unpaid'`,
+          args: [rec.campaign_id, rec.clipper_id],
+        });
+      } else if (rec.status === "completed") {
+        // Reopening a settled record — return its clips to the unpaid pool.
+        await db.execute({
+          sql: `UPDATE submissions SET payment_status = 'unpaid', paid_at = NULL
+                WHERE campaign_id = ? AND clipper_id = ? AND status = 'approved' AND payment_status = 'paid'`,
+          args: [rec.campaign_id, rec.clipper_id],
+        });
+      }
+      syncCampaignAutoPayments(Number(rec.campaign_id)).catch(() => {});
+    }
+
     res.json({ message: "Payment record updated" });
   } catch (err) {
     console.error("PATCH /payments/:id error:", err.message);

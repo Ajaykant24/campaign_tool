@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import { Plus, Pencil, Trash2, Megaphone, ImageIcon, Users, ChevronDown, ChevronUp, Check, X, HardDrive, Music, Link as LinkIcon, Settings2, Upload, Type } from "lucide-react";
+import { Plus, Pencil, Trash2, Megaphone, ImageIcon, Users, ChevronDown, ChevronUp, Check, X, HardDrive, Music, Link as LinkIcon, Settings2, Upload, Type, Radio, PauseCircle, Video } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import api from "../utils/api";
 
@@ -53,6 +53,13 @@ export default function AdminCampaigns() {
     if (!confirm("Delete this campaign?")) return;
     await api.delete(`/campaigns/${id}`);
     setCampaigns((prev) => prev.filter((c) => c.id !== id));
+  };
+
+  const toggleTracking = async (c) => {
+    const enabled = Number(c.tracking_enabled) !== 1; // currently on → turning off
+    if (!enabled && !confirm(`Stop view tracking for "${c.name}"?\n\nViews and payouts will freeze for ALL clippers in this campaign until you resume.`)) return;
+    await api.patch(`/campaigns/${c.id}/tracking`, { enabled });
+    setCampaigns((prev) => prev.map((x) => x.id === c.id ? { ...x, tracking_enabled: enabled ? 1 : 0 } : x));
   };
 
   const startEdit = (c) => {
@@ -408,6 +415,18 @@ export default function AdminCampaigns() {
                   <span className={`text-xs px-2 py-1 rounded-full ${
                     c.status === "active" ? "badge-approved" : "badge-pending"
                   }`}>{c.status}</span>
+                  {Number(c.tracking_enabled) === 0 && (
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-yellow-900/30 border border-yellow-700/40 text-yellow-400">Tracking off</span>
+                  )}
+                  <button onClick={() => toggleTracking(c)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${
+                      Number(c.tracking_enabled) === 0
+                        ? "text-green-400 border-green-400/30 hover:bg-green-400/10"
+                        : "text-[#8b949e] border-[#30363d] hover:text-yellow-400 hover:border-yellow-400/30 hover:bg-yellow-400/10"
+                    }`}
+                    title={Number(c.tracking_enabled) === 0 ? "Resume view tracking" : "Stop view tracking (freezes payouts)"}>
+                    {Number(c.tracking_enabled) === 0 ? <><Radio size={13} /> Resume</> : <><PauseCircle size={13} /> Stop tracking</>}
+                  </button>
                   <button onClick={() => startEdit(c)}
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-[#8b949e] hover:text-white hover:bg-[#21262d] border border-[#30363d] hover:border-[#555] transition-all">
                     <Pencil size={13} /> Edit
@@ -426,6 +445,11 @@ export default function AdminCampaigns() {
                 <Stat label="Submissions" value={c.total_submissions || 0} />
                 <Stat label="Total Views" value={(c.total_views || 0).toLocaleString()} />
               </div>
+              <button onClick={() => navigate(`/admin/submissions?campaign=${encodeURIComponent(c.name)}`)}
+                className="mt-3 w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-[#8b949e] hover:text-white bg-[#0d1117] hover:bg-[#21262d] border border-[#30363d] hover:border-[#555] transition-all">
+                <Video size={13} /> View submissions
+                {Number(c.total_submissions) > 0 && <span className="text-[#FF6B00] font-mono">({c.total_submissions})</span>}
+              </button>
               {/* External submission queue progress */}
               {(() => {
                 const qs = queueStats[c.id];
