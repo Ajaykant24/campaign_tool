@@ -686,6 +686,14 @@ function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queue
           <ExternalLink size={14} />
         </a>
       )}
+
+      {/* Always-visible review button — tap to approve / set pending / reject */}
+      <button
+        onClick={(e) => { e.stopPropagation(); onClick(); }}
+        title="Review / change status"
+        className="flex-shrink-0 p-1.5 rounded-lg text-[#484f58] hover:text-[#FF6B00] hover:bg-[#FF6B00]/10 transition-all">
+        <Pencil size={14} />
+      </button>
     </div>
   );
 }

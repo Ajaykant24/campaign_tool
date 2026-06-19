@@ -67,6 +67,8 @@ const initDb = async () => {
   try { await db.execute("ALTER TABLE payment_records ADD COLUMN campaign_id INTEGER"); } catch (_) {}
   try { await db.execute("ALTER TABLE payment_records ADD COLUMN source TEXT NOT NULL DEFAULT 'manual'"); } catch (_) {}
   try { await db.execute("ALTER TABLE payment_records ADD COLUMN clips INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
+  // Remove auto-generated payment records — payments are manual-only from now on.
+  try { await db.execute("DELETE FROM payment_records WHERE source = 'auto'"); } catch (_) {}
 
   await db.execute(`CREATE TABLE IF NOT EXISTS social_accounts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -146,7 +148,7 @@ const seedAdmin = async () => {
 };
 
 // Bump this whenever initDb() gains a new migration so it re-runs once.
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 // Run schema init + admin seeding exactly once per process. On a warm DB the
 // fast path is just 2 cheap queries (ensure _meta + read version), so cold
