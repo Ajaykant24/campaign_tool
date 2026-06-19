@@ -166,7 +166,7 @@ export default function AdminPayments() {
         </button>
       </div>
 
-      {/* Summary — all records (auto + manual) */}
+      {/* Summary */}
       <div className="grid grid-cols-2 gap-4 mb-4">
         <div className="card">
           <div className="text-xs text-[#8b949e] uppercase tracking-wider mb-1">Pending</div>
