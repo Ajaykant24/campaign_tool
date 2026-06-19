@@ -1,19 +1,21 @@
 import { useEffect, useState, useRef } from "react";
 import { Search, Eye, CheckCircle, XCircle, Clock, RefreshCw, Pencil, Upload,
   SkipForward, RotateCcw, ExternalLink, AlertTriangle, CheckSquare, Square, Wallet } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 import api from "../utils/api";
 import VideoModal from "../components/VideoModal";
 
 const STATUS_TABS = ["all", "pending", "approved", "rejected", "queue"];
 
 export default function AdminSubmissions() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [submissions, setSubmissions] = useState([]);
   const [filtered, setFiltered] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("all");
   const [sort, setSort] = useState("submitted_at");
   const [search, setSearch] = useState("");
-  const [campaignFilter, setCampaignFilter] = useState("all");
+  const [campaignFilter, setCampaignFilter] = useState(searchParams.get("campaign") || "all");
   const [clipperFilter, setClipperFilter] = useState("all");
   const [selected, setSelected] = useState(null);
   const [syncing, setSyncing] = useState(false);
@@ -34,8 +36,10 @@ export default function AdminSubmissions() {
       .finally(() => setLoading(false));
   };
 
-  const uniqueCampaigns = [...new Set(submissions.map((s) => s.campaign_name))]
-    .filter(Boolean).sort();
+  const uniqueCampaigns = [...new Set([
+    ...submissions.map((s) => s.campaign_name),
+    ...(campaignFilter !== "all" ? [campaignFilter] : []), // keep the linked-to campaign selectable even with 0 subs
+  ])].filter(Boolean).sort();
   const uniqueClippers = [...new Map(
     submissions.map((s) => [String(s.clipper_id), s.clipper_name])
   ).entries()].sort((a, b) => a[1].localeCompare(b[1]));
@@ -214,6 +218,39 @@ export default function AdminSubmissions() {
   const queueCount = submissions.filter((s) => s.status === "approved" && s.ext_status === "not_submitted").length;
   const activeFilters = campaignFilter !== "all" || clipperFilter !== "all" || search;
 
+  // Campaign-first navigation: the landing view is a grid of campaign cards;
+  // picking one drills into that campaign's focused submission list.
+  const showOverview = campaignFilter === "all" && activeTab !== "queue";
+
+  const campaignGroups = (() => {
+    const m = {};
+    submissions.forEach((s) => {
+      const key = s.campaign_name || "—";
+      if (!m[key]) m[key] = { name: key, total: 0, pending: 0, approved: 0, rejected: 0, earned: 0, status: s.campaign_status };
+      m[key].total++;
+      if (s.status === "pending") m[key].pending++;
+      else if (s.status === "approved") { m[key].approved++; m[key].earned += parseFloat(s.earnings || 0); }
+      else if (s.status === "rejected") m[key].rejected++;
+    });
+    return Object.values(m).sort((a, b) => b.pending - a.pending || b.total - a.total);
+  })();
+
+  const openCampaign = (name) => {
+    setActiveTab("all");
+    setSearch("");
+    setClipperFilter("all");
+    setCampaignFilter(name);
+    setSearchParams({ campaign: name }, { replace: true });
+  };
+
+  const backToOverview = () => {
+    setCampaignFilter("all");
+    setSearch("");
+    setClipperFilter("all");
+    setActiveTab("all");
+    setSearchParams({}, { replace: true });
+  };
+
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
@@ -247,6 +284,54 @@ export default function AdminSubmissions() {
         </div>
       )}
 
+      {/* ── CAMPAIGN OVERVIEW (landing) ── */}
+      {showOverview && (
+        loading ? (
+          <div className="text-center py-16 text-[#555] text-sm animate-pulse">Loading campaigns...</div>
+        ) : campaignGroups.length === 0 ? (
+          <div className="text-center py-16 text-[#555] text-sm">No submissions yet.</div>
+        ) : (
+          <div>
+            <p className="text-xs text-[#555] mb-3">Pick a campaign to review its submissions</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+              {campaignGroups.map((g) => (
+                <button key={g.name} onClick={() => openCampaign(g.name)}
+                  className="text-left card hover:border-[#FF6B00]/50 transition-all group">
+                  <div className="flex items-start justify-between gap-2 mb-3">
+                    <h3 className="text-sm font-bold text-white group-hover:text-[#FF6B00] transition-colors truncate">{g.name}</h3>
+                    {g.status && g.status !== "active" && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#21262d] text-[#8b949e] flex-shrink-0">{g.status}</span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-3 text-xs mb-3">
+                    <span className="text-yellow-400 font-medium">{g.pending} pending</span>
+                    <span className="text-green-400 font-medium">{g.approved} approved</span>
+                    {g.rejected > 0 && <span className="text-red-400/80">{g.rejected} rejected</span>}
+                  </div>
+                  <div className="flex items-center justify-between pt-2 border-t border-[#1E1E1E]">
+                    <span className="text-[10px] text-[#555] uppercase tracking-wider">{g.total} clip{g.total !== 1 ? "s" : ""}</span>
+                    <span className="text-sm font-mono font-bold text-[#FF6B00]">₹{g.earned.toFixed(2)}</span>
+                  </div>
+                  {g.pending > 0 && (
+                    <div className="mt-2 text-[10px] text-[#FF6B00] font-medium flex items-center gap-1">
+                      {g.pending} awaiting review →
+                    </div>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+        )
+      )}
+
+      {!showOverview && (
+      <>
+      {/* Back to campaign overview */}
+      <button onClick={backToOverview}
+        className="inline-flex items-center gap-1.5 text-sm text-[#8b949e] hover:text-white mb-4 transition-colors">
+        ← All campaigns
+      </button>
+
       {/* Filters */}
       {activeTab !== "queue" && (
         <div className="flex flex-wrap gap-2 mb-4">
@@ -254,7 +339,11 @@ export default function AdminSubmissions() {
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#555]" />
             <input style={{ paddingLeft: "2rem" }} placeholder="Search title, clipper, campaign..." value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
-          <select value={campaignFilter} onChange={(e) => setCampaignFilter(e.target.value)} style={{ width: "auto" }}
+          <select value={campaignFilter} onChange={(e) => {
+              const v = e.target.value;
+              setCampaignFilter(v);
+              setSearchParams(v === "all" ? {} : { campaign: v }, { replace: true });
+            }} style={{ width: "auto" }}
             className={campaignFilter !== "all" ? "border-[#FF6B00]/50 text-[#FF6B00]" : ""}>
             <option value="all">All Campaigns</option>
             {uniqueCampaigns.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -459,6 +548,8 @@ export default function AdminSubmissions() {
             </div>
           )}
         </>
+      )}
+      </>
       )}
 
       {selected && (
