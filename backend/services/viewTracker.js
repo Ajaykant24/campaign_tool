@@ -1,6 +1,5 @@
 const { db } = require("../db");
 const { fetchViews } = require("./viewFetcher");
-const { syncAllActiveAutoPayments } = require("./paymentSync");
 
 const INTERVAL_MS = 4 * 60 * 60 * 1000; // 4 hours (like Dubble)
 let trackerInterval = null;
@@ -66,7 +65,7 @@ async function runTracker() {
       if (i + 5 < subs.length) await sleep(1000); // 1s between batches
     }
 
-    console.log(`✅ [ViewTracker] Refresh complete for ${subs.length} submissions`);
+    console.log(`✅ [ViewTracker] Refresh complete — checked ${checked}, updated ${updated}`);
 
     // Auto-approve pending submissions that have hit the min_views threshold
     const autoApproveRes = await db.execute(`
@@ -86,9 +85,6 @@ async function runTracker() {
       });
       console.log(`✅ [ViewTracker] Auto-approved submission #${row.id}`);
     }
-
-    // Rebuild auto payment records so payouts follow the refreshed view counts.
-    await syncAllActiveAutoPayments();
   } catch (err) {
     console.error("[ViewTracker] Run failed:", err.message);
     return { skipped: false, checked, updated, error: err.message };
