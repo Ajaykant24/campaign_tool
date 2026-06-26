@@ -415,6 +415,21 @@ export default function CampaignDetail() {
             </div>
           )}
 
+          {/* Tags */}
+          {resourcesVisible && campaign.tags && campaign.tags.trim() && (
+            <BulletSection title="Tags" intro="Must tag the following:" text={campaign.tags} />
+          )}
+
+          {/* Captions */}
+          {resourcesVisible && campaign.captions && campaign.captions.trim() && (
+            <BulletSection title="Captions" text={campaign.captions} />
+          )}
+
+          {/* Video Guidelines */}
+          {resourcesVisible && campaign.video_guidelines && campaign.video_guidelines.trim() && (
+            <BulletSection title="Video Guidelines" text={campaign.video_guidelines} />
+          )}
+
           {/* Campaign Resources */}
           {resourcesVisible && (campaign.drive_link || campaign.audio_link || campaign.logo_image) && (
             <div className="card">
@@ -528,6 +543,24 @@ export default function CampaignDetail() {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+function BulletSection({ title, intro, text }) {
+  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  return (
+    <div className="card">
+      <h3 className="text-sm font-bold text-white mb-3 uppercase tracking-wide">{title}</h3>
+      {intro && <p className="text-sm text-[#8b949e] mb-2">{intro}</p>}
+      <ul className="space-y-1.5">
+        {lines.map((line, i) => (
+          <li key={i} className="flex gap-2 text-sm text-[#8b949e] leading-relaxed">
+            <span className="text-[#FF6B00] flex-shrink-0 mt-0.5">•</span>
+            <span>{line}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import { Plus, Pencil, Trash2, Megaphone, ImageIcon, Users, ChevronDown, ChevronUp, Check, X, HardDrive, Music, Link as LinkIcon, Settings2, Upload, Type, Radio, PauseCircle, Video } from "lucide-react";
+import { Plus, Pencil, Trash2, Megaphone, ImageIcon, Users, ChevronDown, ChevronUp, Check, X, HardDrive, Music, Link as LinkIcon, Settings2, Upload, Type, Radio, PauseCircle, Video, Hash, MessageSquare, ListChecks } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import api from "../utils/api";
 
@@ -8,6 +8,7 @@ const EMPTY_FORM = {
   max_payout: "", min_views: "", cover_image: "", status: "active",
   approval_type: "manual", join_type: "open",
   drive_link: "", audio_link: "", logo_image: "", content_notes: "", screen_text: "",
+  tags: "", captions: "", video_guidelines: "",
 };
 
 export default function AdminCampaigns() {
@@ -81,6 +82,9 @@ export default function AdminCampaigns() {
       logo_image: c.logo_image || "",
       content_notes: c.content_notes || "",
       screen_text: c.screen_text || "",
+      tags: c.tags || "",
+      captions: c.captions || "",
+      video_guidelines: c.video_guidelines || "",
     });
     setShowForm(true);
   };
@@ -357,13 +361,52 @@ export default function AdminCampaigns() {
 
               {/* Text on Screen / Caption Script */}
               <div className="sm:col-span-2">
-                <label className="text-xs text-[#777] mb-1 flex items-center gap-1 block"><Type size={11} /> Text on Screen / Caption Script <span className="text-[#444] font-normal ml-1">(clippers paste this in their videos)</span></label>
+                <label className="text-xs text-[#777] mb-1 flex items-center gap-1 block"><Type size={11} /> Text on Screen <span className="text-[#444] font-normal ml-1">(on-screen text clippers must add to videos)</span></label>
                 <textarea
                   rows={4}
-                  placeholder={"Paste the captions, hashtags, or on-screen text clippers should use in their videos..."}
+                  placeholder={"e.g. Nitro Circus Summer U.S. Tour"}
                   value={form.screen_text}
                   onChange={(e) => f("screen_text", e.target.value)}
                   className="w-full resize-none text-sm font-mono"
+                  style={{ background: "var(--input-bg, #0d1117)", border: "1px solid #30363d", borderRadius: "0.5rem", padding: "0.5rem 0.75rem", color: "#c9d1d9", outline: "none" }}
+                />
+              </div>
+
+              {/* Tags */}
+              <div className="sm:col-span-2">
+                <label className="text-xs text-[#777] mb-1 flex items-center gap-1 block"><Hash size={11} /> Tags <span className="text-[#444] font-normal ml-1">(one per line — accounts clippers must tag)</span></label>
+                <textarea
+                  rows={3}
+                  placeholder={"Instagram: @nitrocircus\nTikTok: @nitrocircus"}
+                  value={form.tags}
+                  onChange={(e) => f("tags", e.target.value)}
+                  className="w-full resize-none text-sm"
+                  style={{ background: "var(--input-bg, #0d1117)", border: "1px solid #30363d", borderRadius: "0.5rem", padding: "0.5rem 0.75rem", color: "#c9d1d9", outline: "none" }}
+                />
+              </div>
+
+              {/* Captions */}
+              <div className="sm:col-span-2">
+                <label className="text-xs text-[#777] mb-1 flex items-center gap-1 block"><MessageSquare size={11} /> Captions <span className="text-[#444] font-normal ml-1">(one rule per line)</span></label>
+                <textarea
+                  rows={3}
+                  placeholder={"MUST reference that tickets are on sale now\nCANNOT mention competitor names"}
+                  value={form.captions}
+                  onChange={(e) => f("captions", e.target.value)}
+                  className="w-full resize-none text-sm"
+                  style={{ background: "var(--input-bg, #0d1117)", border: "1px solid #30363d", borderRadius: "0.5rem", padding: "0.5rem 0.75rem", color: "#c9d1d9", outline: "none" }}
+                />
+              </div>
+
+              {/* Video Guidelines */}
+              <div className="sm:col-span-2">
+                <label className="text-xs text-[#777] mb-1 flex items-center gap-1 block"><ListChecks size={11} /> Video Guidelines <span className="text-[#444] font-normal ml-1">(one rule per line)</span></label>
+                <textarea
+                  rows={4}
+                  placeholder={"Video MUST be from the approved clips\n10 seconds or longer\nContent must be positive"}
+                  value={form.video_guidelines}
+                  onChange={(e) => f("video_guidelines", e.target.value)}
+                  className="w-full resize-none text-sm"
                   style={{ background: "var(--input-bg, #0d1117)", border: "1px solid #30363d", borderRadius: "0.5rem", padding: "0.5rem 0.75rem", color: "#c9d1d9", outline: "none" }}
                 />
               </div>

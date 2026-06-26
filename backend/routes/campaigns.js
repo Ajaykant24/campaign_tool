@@ -11,6 +11,7 @@ router.get("/", authMiddleware, async (req, res) => {
         c.max_payout, c.min_views, c.cover_image, c.status, c.created_at,
         c.approval_type, c.join_type, c.tracking_enabled,
         c.drive_link, c.audio_link, c.logo_image, c.content_notes, c.screen_text,
+        c.tags, c.captions, c.video_guidelines,
         COUNT(s.id) as total_submissions,
         SUM(CASE WHEN s.status='approved' THEN 1 ELSE 0 END) as approved_count,
         SUM(CASE WHEN s.status='approved' THEN s.views ELSE 0 END) as total_views,
@@ -83,14 +84,14 @@ router.get("/:id/submissions", authMiddleware, async (req, res) => {
 });
 
 router.post("/", authMiddleware, adminOnly, async (req, res) => {
-  const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text } = req.body;
+  const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text, tags, captions, video_guidelines } = req.body;
   if (!name) return res.status(400).json({ error: "Campaign name required" });
   if (payment_type === "flat" && !flat_rate) return res.status(400).json({ error: "Flat rate required" });
   if (payment_type !== "flat" && !cpm) return res.status(400).json({ error: "CPM rate required" });
 
   const result = await db.execute({
-    sql: `INSERT INTO campaigns (name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text, created_by)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT INTO campaigns (name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text, tags, captions, video_guidelines, created_by)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       name,
       description || "",
@@ -108,6 +109,9 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
       logo_image || "",
       content_notes || "",
       screen_text || "",
+      tags || "",
+      captions || "",
+      video_guidelines || "",
       req.user.id,
     ],
   });
@@ -115,7 +119,7 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
 });
 
 router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
-  const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text } = req.body;
+  const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text, tags, captions, video_guidelines } = req.body;
 
   const num = (v) => (v !== undefined && v !== "" && v !== null ? parseFloat(v) : null);
   const int = (v) => (v !== undefined && v !== "" && v !== null ? parseInt(v) : null);
@@ -132,7 +136,9 @@ router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
         join_type=COALESCE(?,join_type),
         drive_link=COALESCE(?,drive_link), audio_link=COALESCE(?,audio_link),
         logo_image=COALESCE(?,logo_image), content_notes=COALESCE(?,content_notes),
-        screen_text=COALESCE(?,screen_text)
+        screen_text=COALESCE(?,screen_text),
+        tags=COALESCE(?,tags), captions=COALESCE(?,captions),
+        video_guidelines=COALESCE(?,video_guidelines)
         WHERE id=?`,
       args: [
         name || null, description || null,
@@ -148,6 +154,9 @@ router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
         logo_image !== undefined ? logo_image : null,
         content_notes !== undefined ? content_notes : null,
         screen_text !== undefined ? screen_text : null,
+        tags !== undefined ? tags : null,
+        captions !== undefined ? captions : null,
+        video_guidelines !== undefined ? video_guidelines : null,
         req.params.id,
       ],
     });
