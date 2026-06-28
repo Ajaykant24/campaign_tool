@@ -4,6 +4,16 @@ const { db } = require("../db");
 const { authMiddleware, adminOnly } = require("../middleware/auth");
 const { fetchViews } = require("../services/viewFetcher");
 const { trackSubmission } = require("../services/viewTracker");
+const { resyncIfSettled } = require("../services/paymentSync");
+
+// Resolve a submission's campaign id and, if that campaign was already settled
+// (closed / tracking stopped), rebuild its payout so it follows this edit.
+// Fire-and-forget — never blocks the admin's response.
+function resyncSubmissionCampaign(submissionId) {
+  db.execute({ sql: "SELECT campaign_id FROM submissions WHERE id = ?", args: [submissionId] })
+    .then((r) => (r.rows.length ? resyncIfSettled(Number(r.rows[0].campaign_id)) : null))
+    .catch(() => {});
+}
 
 // Per-campaign external submission queue stats
 router.get("/queue-stats", authMiddleware, adminOnly, async (req, res) => {
@@ -193,6 +203,9 @@ router.patch("/:id/views", authMiddleware, adminOnly, async (req, res) => {
     args: [req.params.id, views],
   });
 
+  // If this clip's campaign was already settled, keep its payout in sync.
+  resyncSubmissionCampaign(req.params.id);
+
   res.json({ message: "Views updated" });
 });
 
@@ -214,6 +227,11 @@ router.patch("/:id/review", authMiddleware, adminOnly, async (req, res) => {
       args: [status, admin_note || null, req.params.id]
     });
   }
+
+  // A re-review (approve/reject/un-approve) changes who is payable, so keep an
+  // already-settled campaign's payout in sync.
+  resyncSubmissionCampaign(req.params.id);
+
   res.json({ message: `Submission ${status}` });
 });
 
@@ -267,10 +285,11 @@ router.patch("/:id/payment-status", authMiddleware, adminOnly, async (req, res) 
 });
 
 router.delete("/:id", authMiddleware, adminOnly, async (req, res) => {
-  // Capture the campaign before deleting so we can rebuild its payment records.
+  // Capture the campaign before deleting so we can rebuild its payment records
+  // (only if it was already settled).
   const sub = await db.execute({ sql: "SELECT campaign_id FROM submissions WHERE id = ?", args: [req.params.id] });
   await db.execute({ sql: "DELETE FROM submissions WHERE id = ?", args: [req.params.id] });
-  if (sub.rows.length) syncCampaignAutoPayments(Number(sub.rows[0].campaign_id)).catch(() => {});
+  if (sub.rows.length) resyncIfSettled(Number(sub.rows[0].campaign_id)).catch(() => {});
   res.json({ message: "Submission deleted" });
 });
 

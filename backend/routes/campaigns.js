@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const { db } = require("../db");
 const { authMiddleware, adminOnly } = require("../middleware/auth");
+const { settleCampaignPayments } = require("../services/paymentSync");
 
 router.get("/", authMiddleware, async (req, res) => {
   const isAdmin = req.user.role === "admin";
@@ -160,7 +161,15 @@ router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
         req.params.id,
       ],
     });
-    res.json({ message: "Campaign updated" });
+    // Closing a campaign settles its payouts: one pending payment record per
+    // clipper, built from their final (manually-entered) views.
+    let settlement = null;
+    if (status === "closed") {
+      try { settlement = await settleCampaignPayments(req.params.id); }
+      catch (e) { console.error("settleCampaignPayments (close) error:", e.message); }
+    }
+
+    res.json({ message: "Campaign updated", settlement });
   } catch (err) {
     console.error("PATCH /campaigns/:id error:", err.message);
     res.status(500).json({ error: err.message || "Failed to update campaign" });
@@ -172,7 +181,15 @@ router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
 router.patch("/:id/tracking", authMiddleware, adminOnly, async (req, res) => {
   const enabled = req.body.enabled ? 1 : 0;
   await db.execute({ sql: "UPDATE campaigns SET tracking_enabled = ? WHERE id = ?", args: [enabled, req.params.id] });
-  res.json({ message: enabled ? "Tracking resumed" : "Tracking stopped", tracking_enabled: enabled });
+
+  // Stopping tracking freezes views, so settle the payouts at that point too.
+  let settlement = null;
+  if (!enabled) {
+    try { settlement = await settleCampaignPayments(req.params.id); }
+    catch (e) { console.error("settleCampaignPayments (stop tracking) error:", e.message); }
+  }
+
+  res.json({ message: enabled ? "Tracking resumed" : "Tracking stopped", tracking_enabled: enabled, settlement });
 });
 
 router.delete("/:id", authMiddleware, adminOnly, async (req, res) => {
