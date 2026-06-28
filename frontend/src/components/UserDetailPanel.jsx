@@ -86,6 +86,20 @@ export default function UserDetailPanel({ user, onClose }) {
     setPaymentForm(next);
   };
 
+  // Pre-fill the payment form from a campaign's approved-clip earnings and jump
+  // to the Payments tab. CPM is carried over so the earning auto-recalculates
+  // from views × CPM if the admin tweaks either field.
+  const prefillPaymentFromCampaign = (c) => {
+    setPaymentForm({
+      ...emptyPayment,
+      campaign_name: c.campaign_name,
+      views: String(Number(c.total_views || 0)),
+      cpm: c.payment_type === "flat" ? "" : String(c.cpm ?? ""),
+      earning: Number(c.earned || 0).toFixed(2),
+    });
+    setTab("payments");
+  };
+
   const savePayment = async () => {
     if (!paymentForm.campaign_name || paymentForm.earning === "") return;
     setSaving(true);
@@ -254,6 +268,21 @@ export default function UserDetailPanel({ user, onClose }) {
                               <div className="text-[10px] text-[#484f58]">views</div>
                             </div>
                           </div>
+                          <div className="mt-3 pt-3 border-t border-[#21262d] flex items-center justify-between gap-2">
+                            <span className="text-[10px] text-[#484f58]">
+                              {c.payment_type === "flat"
+                                ? `Flat ₹${Number(c.flat_rate).toFixed(2)}/video`
+                                : `CPM ₹${Number(c.cpm).toFixed(2)} / 1K views`}
+                            </span>
+                            <button
+                              onClick={() => prefillPaymentFromCampaign(c)}
+                              disabled={c.approved === 0}
+                              className="flex-shrink-0 flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg bg-[#FF6B00]/10 text-[#FF6B00] border border-[#FF6B00]/20 hover:bg-[#FF6B00]/20 transition-colors font-medium disabled:opacity-40 disabled:cursor-not-allowed"
+                              title={c.approved === 0 ? "No approved clips to pay yet" : "Create a payment record for this campaign"}
+                            >
+                              <Plus size={11} /> Add to Payments
+                            </button>
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -305,12 +334,7 @@ export default function UserDetailPanel({ user, onClose }) {
                   {data.campaigns?.filter((c) => c.approved > 0).length > 0 && (
                     <SubmissionEarningsSection
                       campaigns={data.campaigns.filter((c) => c.approved > 0)}
-                      onCreatePayment={(c) => setPaymentForm({
-                        ...emptyPayment,
-                        campaign_name: c.campaign_name,
-                        views: String(Number(c.total_views)),
-                        earning: Number(c.earned).toFixed(2),
-                      })}
+                      onCreatePayment={prefillPaymentFromCampaign}
                     />
                   )}
 
