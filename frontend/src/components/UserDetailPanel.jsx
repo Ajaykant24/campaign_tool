@@ -131,6 +131,12 @@ export default function UserDetailPanel({ user, onClose }) {
     refresh();
   };
 
+  // A campaign counts as "added" once a payment record exists for it (matched
+  // by name). Used to flip the Pay button to "Added" so the admin doesn't
+  // accidentally create duplicate payouts.
+  const isCampaignPaid = (name) =>
+    !!data?.payments?.some((p) => (p.campaign_name || "").trim() === (name || "").trim());
+
   const avatarColors = [
     "from-[#FF6B00] to-[#FF9900]",
     "from-purple-500 to-pink-500",
@@ -274,14 +280,24 @@ export default function UserDetailPanel({ user, onClose }) {
                                 ? `Flat ₹${Number(c.flat_rate).toFixed(2)}/video`
                                 : `CPM ₹${Number(c.cpm).toFixed(2)} / 1K views`}
                             </span>
-                            <button
-                              onClick={() => prefillPaymentFromCampaign(c)}
-                              disabled={c.approved === 0}
-                              className="flex-shrink-0 flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg bg-[#FF6B00]/10 text-[#FF6B00] border border-[#FF6B00]/20 hover:bg-[#FF6B00]/20 transition-colors font-medium disabled:opacity-40 disabled:cursor-not-allowed"
-                              title={c.approved === 0 ? "No approved clips to pay yet" : "Create a payment record for this campaign"}
-                            >
-                              <Plus size={11} /> Add to Payments
-                            </button>
+                            {isCampaignPaid(c.campaign_name) ? (
+                              <button
+                                onClick={() => setTab("payments")}
+                                className="flex-shrink-0 flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg bg-green-400/10 text-green-400 border border-green-400/20 hover:bg-green-400/20 transition-colors font-medium"
+                                title="Already in payments — tap to view"
+                              >
+                                <Check size={11} /> Added
+                              </button>
+                            ) : (
+                              <button
+                                onClick={() => prefillPaymentFromCampaign(c)}
+                                disabled={c.approved === 0}
+                                className="flex-shrink-0 flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg bg-[#FF6B00]/10 text-[#FF6B00] border border-[#FF6B00]/20 hover:bg-[#FF6B00]/20 transition-colors font-medium disabled:opacity-40 disabled:cursor-not-allowed"
+                                title={c.approved === 0 ? "No approved clips to pay yet" : "Create a payment record for this campaign"}
+                              >
+                                <Plus size={11} /> Add to Payments
+                              </button>
+                            )}
                           </div>
                         </div>
                       ))}
@@ -335,6 +351,7 @@ export default function UserDetailPanel({ user, onClose }) {
                     <SubmissionEarningsSection
                       campaigns={data.campaigns.filter((c) => c.approved > 0)}
                       onCreatePayment={prefillPaymentFromCampaign}
+                      isPaid={isCampaignPaid}
                     />
                   )}
 
@@ -611,7 +628,7 @@ export default function UserDetailPanel({ user, onClose }) {
   );
 }
 
-function SubmissionEarningsSection({ campaigns, onCreatePayment }) {
+function SubmissionEarningsSection({ campaigns, onCreatePayment, isPaid }) {
   const [open, setOpen] = useState(true);
   const totalEarned = campaigns.reduce((a, c) => a + Number(c.earned), 0);
 
@@ -664,12 +681,21 @@ function SubmissionEarningsSection({ campaigns, onCreatePayment }) {
                     <div className="text-[10px] text-[#333]">set views first</div>
                   )}
                 </div>
-                <button
-                  onClick={() => onCreatePayment(c)}
-                  className="flex-shrink-0 flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-[#FF6B00]/10 text-[#FF6B00] border border-[#FF6B00]/20 hover:bg-[#FF6B00]/20 transition-colors font-medium"
-                >
-                  <Plus size={11} /> Pay
-                </button>
+                {isPaid?.(c.campaign_name) ? (
+                  <span
+                    className="flex-shrink-0 flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-green-400/10 text-green-400 border border-green-400/20 font-medium"
+                    title="Already added to payments"
+                  >
+                    <Check size={11} /> Added
+                  </span>
+                ) : (
+                  <button
+                    onClick={() => onCreatePayment(c)}
+                    className="flex-shrink-0 flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-[#FF6B00]/10 text-[#FF6B00] border border-[#FF6B00]/20 hover:bg-[#FF6B00]/20 transition-colors font-medium"
+                  >
+                    <Plus size={11} /> Pay
+                  </button>
+                )}
               </div>
             );
           })}
