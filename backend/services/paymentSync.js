@@ -1,34 +1,40 @@
 const { db } = require("../db");
 
 // Earning expression shared with the submissions list query: respects the
-// min_views gate and flat-vs-cpm payment type. Kept in one place so the auto
-// payment records always match what the admin sees on the Submissions page.
+// min_views gate and flat-vs-cpm payment type. Kept in one place so the
+// settlement records always match what the admin sees on the Submissions page.
 const EARNING_SQL = `CASE
   WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
   WHEN c.payment_type='flat' THEN c.flat_rate
   ELSE c.cpm * s.views / 1000.0 END`;
 
 /**
- * Rebuild the pending, auto-generated payment records for a single campaign
- * from its approved+unpaid clips. One record per (clipper, campaign).
+ * Settle a campaign's payouts into payment_records — one pending record per
+ * clipper, built from their approved clips' (manually-entered) views.
  *
- * - Inserts a pending record the first time a clipper has a payable clip.
- * - Updates views/earning/clips/cpm while the record is still pending.
- * - Deletes a stale pending record if the clipper no longer has payable clips
- *   (e.g. their only approved clip was un-approved, rejected, or deleted).
- * - Never touches completed records — settled history stays frozen.
+ * This is called deliberately when a campaign is CLOSED or its tracking is
+ * STOPPED — i.e. when its view counts are final. It is NOT called on every
+ * approval, so it never spams the Payments page mid-campaign.
+ *
+ * Idempotent & safe to re-run:
+ *  - Inserts a pending record the first time a clipper has a payable clip.
+ *  - Updates views/earning/clips while the record is still pending (so editing
+ *    a clip's views after closing keeps the payout in sync).
+ *  - Never touches a 'completed' record — once you've marked a payout paid, it
+ *    stays frozen even if you re-close or re-settle.
+ *  - Removes a stale pending record if the clipper no longer has payable clips.
  */
-async function syncCampaignAutoPayments(campaignId) {
-  if (!campaignId) return;
+async function settleCampaignPayments(campaignId) {
+  if (!campaignId) return { created: 0, updated: 0, removed: 0 };
 
   const campRes = await db.execute({
     sql: "SELECT id, name, cpm FROM campaigns WHERE id = ?",
     args: [campaignId],
   });
-  if (!campRes.rows.length) return;
+  if (!campRes.rows.length) return { created: 0, updated: 0, removed: 0 };
   const campaign = campRes.rows[0];
 
-  // Aggregate payable (approved, unpaid, earning > 0) clips per clipper.
+  // Aggregate payable (approved, earning > 0) clips per clipper.
   const agg = await db.execute({
     sql: `SELECT s.clipper_id,
             SUM(s.views) AS views,
@@ -38,24 +44,30 @@ async function syncCampaignAutoPayments(campaignId) {
           JOIN campaigns c ON s.campaign_id = c.id
           WHERE s.campaign_id = ?
             AND s.status = 'approved'
-            AND s.payment_status = 'unpaid'
             AND (${EARNING_SQL}) > 0
           GROUP BY s.clipper_id`,
     args: [campaignId],
   });
 
-  const activeClipperIds = [];
+  let created = 0;
+  let updated = 0;
+  let removed = 0;
+  const payableClipperIds = [];
+
   for (const row of agg.rows) {
     const clipperId = Number(row.clipper_id);
-    activeClipperIds.push(clipperId);
+    payableClipperIds.push(clipperId);
 
+    // Any existing auto record for this clipper+campaign (pending OR completed)?
     const existing = await db.execute({
-      sql: `SELECT id FROM payment_records
-            WHERE campaign_id = ? AND clipper_id = ? AND source = 'auto' AND status = 'pending'`,
+      sql: `SELECT id, status FROM payment_records
+            WHERE campaign_id = ? AND clipper_id = ? AND source = 'auto'
+            ORDER BY id DESC LIMIT 1`,
       args: [campaignId, clipperId],
     });
 
     if (existing.rows.length) {
+      if (existing.rows[0].status === "completed") continue; // already paid — leave frozen
       await db.execute({
         sql: `UPDATE payment_records
               SET views = ?, clips = ?, earning = ?, cpm = ?, campaign_name = ?
@@ -69,6 +81,7 @@ async function syncCampaignAutoPayments(campaignId) {
           existing.rows[0].id,
         ],
       });
+      updated++;
     } else {
       await db.execute({
         sql: `INSERT INTO payment_records
@@ -84,42 +97,63 @@ async function syncCampaignAutoPayments(campaignId) {
           Number(row.earning || 0),
         ],
       });
+      created++;
     }
   }
 
-  // Drop pending auto records whose clipper no longer has payable clips here.
-  if (activeClipperIds.length) {
-    const placeholders = activeClipperIds.map(() => "?").join(",");
-    await db.execute({
+  // Drop pending auto records whose clipper no longer has payable clips here
+  // (e.g. their only approved clip was un-approved, rejected, or deleted).
+  if (payableClipperIds.length) {
+    const placeholders = payableClipperIds.map(() => "?").join(",");
+    const del = await db.execute({
       sql: `DELETE FROM payment_records
             WHERE campaign_id = ? AND source = 'auto' AND status = 'pending'
               AND clipper_id NOT IN (${placeholders})`,
-      args: [campaignId, ...activeClipperIds],
+      args: [campaignId, ...payableClipperIds],
     });
+    removed = Number(del.rowsAffected || 0);
   } else {
-    await db.execute({
+    const del = await db.execute({
       sql: `DELETE FROM payment_records
             WHERE campaign_id = ? AND source = 'auto' AND status = 'pending'`,
       args: [campaignId],
     });
+    removed = Number(del.rowsAffected || 0);
   }
+
+  return { created, updated, removed };
 }
 
 /**
- * Re-sync every campaign that currently has pending auto records, plus all
- * active campaigns (so newly-payable clips appear). Called after a view-tracker
- * run so payout amounts follow view growth.
+ * Has this campaign already been settled (does it have any auto records)?
+ * Used to decide whether edits to clips should re-sync the payout. We only
+ * re-sync campaigns that were already settled — we never create auto records
+ * for a still-running campaign as a side effect of a clip edit.
  */
-async function syncAllActiveAutoPayments() {
-  const res = await db.execute(`
-    SELECT id FROM campaigns WHERE status = 'active'
-    UNION
-    SELECT DISTINCT campaign_id AS id FROM payment_records
-      WHERE source = 'auto' AND status = 'pending' AND campaign_id IS NOT NULL
-  `);
-  for (const row of res.rows) {
-    await syncCampaignAutoPayments(Number(row.id));
+async function hasAutoPayments(campaignId) {
+  if (!campaignId) return false;
+  const r = await db.execute({
+    sql: "SELECT 1 FROM payment_records WHERE campaign_id = ? AND source = 'auto' LIMIT 1",
+    args: [campaignId],
+  });
+  return r.rows.length > 0;
+}
+
+/**
+ * Re-sync a campaign's payout ONLY if it has already been settled. Safe to call
+ * fire-and-forget after a clip's views/status/existence changes.
+ */
+async function resyncIfSettled(campaignId) {
+  if (!campaignId) return;
+  if (await hasAutoPayments(campaignId)) {
+    await settleCampaignPayments(campaignId);
   }
 }
 
-module.exports = { syncCampaignAutoPayments, syncAllActiveAutoPayments };
+module.exports = {
+  settleCampaignPayments,
+  hasAutoPayments,
+  resyncIfSettled,
+  // Back-compat alias for older call sites.
+  syncCampaignAutoPayments: settleCampaignPayments,
+};
