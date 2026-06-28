@@ -35,8 +35,10 @@ export default function AdminCampaigns() {
 
   const handleSave = async () => {
     try {
+      let settlement = null;
       if (editing) {
-        await api.patch(`/campaigns/${editing.id}`, form);
+        const res = await api.patch(`/campaigns/${editing.id}`, form);
+        settlement = res.data?.settlement;
       } else {
         await api.post("/campaigns", form);
       }
@@ -44,9 +46,19 @@ export default function AdminCampaigns() {
       setEditing(null);
       setForm(EMPTY_FORM);
       fetchCampaigns();
+      announceSettlement(settlement);
     } catch (err) {
       const e = err.response?.data?.error;
       alert(typeof e === "string" ? e : (err.response?.data?.message || "Failed to save campaign"));
+    }
+  };
+
+  // Tell the admin how many payout records a close/stop-tracking just produced.
+  const announceSettlement = (s) => {
+    if (!s) return;
+    const touched = (s.created || 0) + (s.updated || 0);
+    if (touched > 0) {
+      alert(`💰 Payouts settled — ${touched} clipper payment record${touched !== 1 ? "s" : ""} ready in Payments.\n\nGo to Payments to review and mark them paid.`);
     }
   };
 
@@ -58,9 +70,10 @@ export default function AdminCampaigns() {
 
   const toggleTracking = async (c) => {
     const enabled = Number(c.tracking_enabled) !== 1; // currently on → turning off
-    if (!enabled && !confirm(`Stop view tracking for "${c.name}"?\n\nViews and payouts will freeze for ALL clippers in this campaign until you resume.`)) return;
-    await api.patch(`/campaigns/${c.id}/tracking`, { enabled });
+    if (!enabled && !confirm(`Stop view tracking for "${c.name}"?\n\nViews will freeze and a payout record will be created for each clipper from their current views.`)) return;
+    const res = await api.patch(`/campaigns/${c.id}/tracking`, { enabled });
     setCampaigns((prev) => prev.map((x) => x.id === c.id ? { ...x, tracking_enabled: enabled ? 1 : 0 } : x));
+    announceSettlement(res.data?.settlement);
   };
 
   const startEdit = (c) => {
