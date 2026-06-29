@@ -21,7 +21,20 @@
     <script>
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js');
+          navigator.serviceWorker.register('/sw.js').then((reg) => {
+            // Check for a new version on load and every minute thereafter.
+            reg.update();
+            setInterval(() => reg.update(), 60 * 1000);
+          });
+
+          // When a new service worker takes control, reload once so the page
+          // picks up the freshly deployed assets instead of stale cached ones.
+          let refreshing = false;
+          navigator.serviceWorker.addEventListener('controllerchange', () => {
+            if (refreshing) return;
+            refreshing = true;
+            window.location.reload();
+          });
         });
       }
     </script>

@@ -1,4 +1,4 @@
-const CACHE = 'companion-v1';
+const CACHE = 'companion-v3';
 
 self.addEventListener('install', e => {
   self.skipWaiting();
