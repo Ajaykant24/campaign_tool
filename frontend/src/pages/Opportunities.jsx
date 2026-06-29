@@ -112,7 +112,7 @@ function CampaignCard({ campaign: c, gradient, onClick, dim }) {
       style={{
         border: "1px solid rgba(255,107,0,0.15)",
         opacity: dim ? 0.6 : 1,
-        minHeight: 260,
+        aspectRatio: "3 / 4",
         display: "flex",
         flexDirection: "column",
         justifyContent: "flex-end",
