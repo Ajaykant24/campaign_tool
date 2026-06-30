@@ -54,8 +54,31 @@ async function runTracker() {
     const accountsRes = await db.execute("SELECT id, access_token, ig_user_id FROM social_accounts WHERE access_token != ''");
     const accountsById = Object.fromEntries(accountsRes.rows.map((a) => [a.id, a]));
 
+    // If there's no Graph API token AND no session cookie, every Instagram
+    // fetch will be blocked — so skip the network work entirely instead of
+    // burning the serverless time budget and timing out (the Sync "crash").
+    const hasToken = accountsRes.rows.length > 0;
+    const hasSession = !!process.env.INSTAGRAM_SESSION_ID;
+    if (!hasToken && !hasSession) {
+      console.log("⏭️ [ViewTracker] No Graph API token or INSTAGRAM_SESSION_ID — skipping auto-fetch.");
+      return {
+        skipped: false,
+        checked,
+        updated: 0,
+        note: "Instagram auto-tracking isn't set up yet. Enter views manually, or add a Graph API token / INSTAGRAM_SESSION_ID to enable it.",
+      };
+    }
+
+    // Hard time budget so a slow Instagram can never push us past the
+    // serverless function limit (which showed up as the Sync Views crash).
+    const deadline = Date.now() + 45000;
+
     // Process in batches of 5 to avoid rate limits
     for (let i = 0; i < subs.length; i += 5) {
+      if (Date.now() > deadline) {
+        console.log(`⏱️ [ViewTracker] Time budget reached — processed ${i}/${subs.length}, stopping early`);
+        break;
+      }
       const batch = subs.slice(i, i + 5);
       const results = await Promise.all(batch.map((sub) => {
         const acct = sub.social_account_id ? accountsById[sub.social_account_id] : null;

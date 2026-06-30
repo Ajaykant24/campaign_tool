@@ -239,7 +239,7 @@ router.patch("/:id/review", authMiddleware, adminOnly, async (req, res) => {
 router.post("/refresh-views", authMiddleware, adminOnly, async (req, res) => {
   const { runTracker } = require("../services/viewTracker");
   const result = await runTracker();
-  res.json({ ok: true, checked: result.checked ?? 0, updated: result.updated ?? 0 });
+  res.json({ ok: true, checked: result.checked ?? 0, updated: result.updated ?? 0, note: result.note });
 });
 
 // Admin: check tracking config status

@@ -151,8 +151,8 @@ export default function AdminSubmissions() {
     setSyncResult(null);
     try {
       const res = await api.post("/submissions/refresh-views");
-      const { checked = 0, updated = 0 } = res.data;
-      setSyncResult({ ok: true, msg: `Checked ${checked} submissions — ${updated} view${updated !== 1 ? "s" : ""} updated` });
+      const { checked = 0, updated = 0, note } = res.data;
+      setSyncResult({ ok: true, msg: note || `Checked ${checked} submissions — ${updated} view${updated !== 1 ? "s" : ""} updated` });
       fetchSubmissions();
     } catch (err) {
       setSyncResult({ ok: false, msg: err.response?.data?.error || "Sync failed" });

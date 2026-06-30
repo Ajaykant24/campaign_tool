@@ -14,7 +14,7 @@ function httpsGet(url, headers = {}, redirects = 2) {
       res.on("end", () => resolve({ status: res.statusCode, body: data, headers: res.headers }));
     });
     req.on("error", reject);
-    req.setTimeout(14000, () => { req.destroy(); reject(new Error("Timeout")); });
+    req.setTimeout(6000, () => { req.destroy(); reject(new Error("Timeout")); });
   });
 }
 
