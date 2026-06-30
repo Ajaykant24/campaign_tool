@@ -49,23 +49,44 @@ async function fetchInstagramViewsViaGraph(accessToken, igUserId, videoUrl) {
   const shortcode = extractInstagramShortcode(videoUrl);
   if (!shortcode) return { views: null, error: "Invalid Instagram URL" };
   try {
-    const apiUrl = `https://graph.facebook.com/v19.0/${igUserId}/media?fields=id,permalink,video_views,play_count&limit=50&access_token=${accessToken}`;
+    // view_count is the current Reels views field (Meta deprecated video_views in
+    // Jan 2025). Keep play_count/video_views as fallbacks for older media.
+    const apiUrl = `https://graph.facebook.com/v22.0/${igUserId}/media?fields=id,permalink,view_count,play_count,video_views&limit=100&access_token=${accessToken}`;
     const { status, body } = await httpsGet(apiUrl, { "Accept": "application/json" });
     if (status !== 200) {
-      const parsed = JSON.parse(body)?.error;
+      const parsed = (() => { try { return JSON.parse(body)?.error; } catch { return null; } })();
       return { views: null, error: parsed?.message || `Graph API HTTP ${status}` };
     }
     const data = JSON.parse(body);
     const items = data?.data || [];
     const match = items.find((item) => extractInstagramShortcode(item.permalink || "") === shortcode);
-    if (!match) return { views: null, error: "Video not found in account media list (may be older than 50 items)" };
-    const views = match.video_views ?? match.play_count;
+    if (!match) return { views: null, error: "Video not found in account media list (may be older than 100 items)" };
+    const views = match.view_count ?? match.play_count ?? match.video_views;
     if (views === undefined || views === null) return { views: null, error: "Views not available on this media" };
     console.log(`[viewFetcher] Graph API succeeded for ${shortcode}: ${views}`);
     return { views: parseInt(views), error: null };
   } catch (e) {
     console.error(`[viewFetcher] Graph API error for ${shortcode}:`, e.message);
     return { views: null, error: e.message };
+  }
+}
+
+// ─── Verify a Graph API token + IG account ID work ───────────────────────────
+// Cheap call used by the "Test" button so admins get instant feedback that a
+// token is valid and has the right permissions, instead of silent failure.
+async function testGraphToken(accessToken, igUserId) {
+  if (!accessToken || !igUserId) return { ok: false, error: "Add both an access token and an IG Business Account ID first." };
+  try {
+    const url = `https://graph.facebook.com/v22.0/${igUserId}?fields=username,media_count&access_token=${accessToken}`;
+    const { status, body } = await httpsGet(url, { "Accept": "application/json" });
+    let data;
+    try { data = JSON.parse(body); } catch { return { ok: false, error: `Graph API HTTP ${status}` }; }
+    if (status !== 200 || data?.error) {
+      return { ok: false, error: data?.error?.message || `Graph API HTTP ${status}` };
+    }
+    return { ok: true, username: data.username, media_count: data.media_count };
+  } catch (e) {
+    return { ok: false, error: e.message };
   }
 }
 
@@ -246,4 +267,4 @@ async function fetchViews(videoUrl, socialAccount = null) {
   };
 }
 
-module.exports = { fetchViews, detectPlatform };
+module.exports = { fetchViews, detectPlatform, testGraphToken };

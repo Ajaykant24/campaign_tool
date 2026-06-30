@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const { db } = require("../db");
 const { authMiddleware } = require("../middleware/auth");
+const { testGraphToken } = require("../services/viewFetcher");
 
 // GET /social-accounts — current user's accounts; admin can pass ?user_id=
 router.get("/", authMiddleware, async (req, res) => {
@@ -52,6 +53,22 @@ router.patch("/:id", authMiddleware, async (req, res) => {
     args: [access_token, ig_user_id, req.params.id],
   });
   res.json({ message: "Updated" });
+});
+
+// POST /social-accounts/:id/test — verify the saved Graph API token works (owner or admin)
+router.post("/:id/test", authMiddleware, async (req, res) => {
+  const existing = await db.execute({
+    sql: "SELECT user_id, username, access_token, ig_user_id FROM social_accounts WHERE id = ?",
+    args: [req.params.id],
+  });
+  if (!existing.rows.length) return res.status(404).json({ error: "Not found" });
+  const acct = existing.rows[0];
+  if (req.user.role !== "admin" && Number(acct.user_id) !== req.user.id)
+    return res.status(403).json({ error: "Forbidden" });
+  if (!acct.access_token) return res.json({ ok: false, error: "No token saved for this account yet." });
+
+  const result = await testGraphToken(acct.access_token, acct.ig_user_id);
+  res.json(result);
 });
 
 // DELETE /social-accounts/:id (owner or admin)

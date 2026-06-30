@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import {
   X, CheckCircle, XCircle, Clock, Eye, Pencil, Plus, Check,
-  Trash2, AlertTriangle, ShieldCheck, ExternalLink, ChevronDown, ChevronUp,
+  Trash2, AlertTriangle, ShieldCheck, ExternalLink, ChevronDown, ChevronUp, Activity,
 } from "lucide-react";
 import api from "../utils/api";
 
@@ -22,6 +22,20 @@ export default function UserDetailPanel({ user, onClose }) {
   const [editAccountId, setEditAccountId] = useState(null);
   const [editTokenForm, setEditTokenForm] = useState({ access_token: "", ig_user_id: "" });
   const [accountSaving, setAccountSaving] = useState(false);
+  const [testingId, setTestingId] = useState(null);
+  const [accountTests, setAccountTests] = useState({});
+
+  const handleTestAccount = async (id) => {
+    setTestingId(id);
+    try {
+      const res = await api.post(`/social-accounts/${id}/test`);
+      setAccountTests((p) => ({ ...p, [id]: res.data }));
+    } catch (err) {
+      setAccountTests((p) => ({ ...p, [id]: { ok: false, error: err.response?.data?.error || "Test failed" } }));
+    } finally {
+      setTestingId(null);
+    }
+  };
 
   useEffect(() => {
     if (!user) return;
@@ -489,6 +503,12 @@ export default function UserDetailPanel({ user, onClose }) {
                               </div>
                             </div>
                             <div className="flex gap-1">
+                              {acct.has_token && (
+                                <button onClick={() => handleTestAccount(acct.id)} disabled={testingId === acct.id}
+                                  title="Test this token" className="p-1.5 text-[#484f58] hover:text-[#FF6B00] hover:bg-[#FF6B00]/10 rounded-lg transition-colors disabled:opacity-50">
+                                  <Activity size={12} className={testingId === acct.id ? "animate-pulse" : ""} />
+                                </button>
+                              )}
                               <button onClick={() => editAccountId === acct.id ? setEditAccountId(null) : (setEditAccountId(acct.id), setEditTokenForm({ access_token: "", ig_user_id: acct.ig_user_id || "" }))}
                                 className="p-1.5 text-[#484f58] hover:text-white hover:bg-[#21262d] rounded-lg transition-colors">
                                 <Pencil size={12} />
@@ -499,6 +519,15 @@ export default function UserDetailPanel({ user, onClose }) {
                               </button>
                             </div>
                           </div>
+
+                          {/* Token test result */}
+                          {accountTests[acct.id] && (
+                            <div className={`px-3 pb-2.5 -mt-1 text-xs flex items-center gap-1.5 ${accountTests[acct.id].ok ? "text-green-400" : "text-red-400"}`}>
+                              {accountTests[acct.id].ok
+                                ? <><CheckCircle size={11} /> Working — @{accountTests[acct.id].username} · {accountTests[acct.id].media_count} media</>
+                                : <><X size={11} /> {accountTests[acct.id].error}</>}
+                            </div>
+                          )}
 
                           {editAccountId === acct.id && (
                             <div className="border-t border-[#21262d] p-3 bg-[#0d1117] space-y-2">

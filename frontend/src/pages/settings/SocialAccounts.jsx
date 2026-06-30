@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus, Trash2, Pencil, CheckCircle, X, ExternalLink, Instagram } from "lucide-react";
+import { Plus, Trash2, Pencil, CheckCircle, X, ExternalLink, Instagram, Activity } from "lucide-react";
 import api from "../../utils/api";
 
 const IG_ICON = (
@@ -19,6 +19,20 @@ export default function SocialAccounts() {
   const [editId, setEditId] = useState(null);
   const [editForm, setEditForm] = useState({ access_token: "", ig_user_id: "" });
   const [error, setError] = useState("");
+  const [testing, setTesting] = useState(null);
+  const [testResults, setTestResults] = useState({});
+
+  const testAccount = async (id) => {
+    setTesting(id);
+    try {
+      const res = await api.post(`/social-accounts/${id}/test`);
+      setTestResults((p) => ({ ...p, [id]: res.data }));
+    } catch (err) {
+      setTestResults((p) => ({ ...p, [id]: { ok: false, error: err.response?.data?.error || "Test failed" } }));
+    } finally {
+      setTesting(null);
+    }
+  };
 
   const fetchAccounts = () => {
     api.get("/social-accounts").then((res) => setAccounts(res.data)).finally(() => setLoading(false));
@@ -107,6 +121,12 @@ export default function SocialAccounts() {
                   </div>
                 </div>
                 <div className="flex items-center gap-1">
+                  {acct.has_token && (
+                    <button onClick={() => testAccount(acct.id)} disabled={testing === acct.id}
+                      title="Test this token" className="p-2 text-[#484f58] hover:text-[#FF6B00] hover:bg-[#FF6B00]/10 rounded-lg transition-colors disabled:opacity-50">
+                      <Activity size={13} className={testing === acct.id ? "animate-pulse" : ""} />
+                    </button>
+                  )}
                   <button onClick={() => editId === acct.id ? setEditId(null) : openEdit(acct)}
                     className="p-2 text-[#484f58] hover:text-white hover:bg-[#21262d] rounded-lg transition-colors">
                     <Pencil size={13} />
@@ -117,6 +137,15 @@ export default function SocialAccounts() {
                   </button>
                 </div>
               </div>
+
+              {/* Token test result */}
+              {testResults[acct.id] && (
+                <div className={`px-4 pb-3 -mt-1 text-xs flex items-center gap-1.5 ${testResults[acct.id].ok ? "text-green-400" : "text-red-400"}`}>
+                  {testResults[acct.id].ok
+                    ? <><CheckCircle size={11} /> Working — @{testResults[acct.id].username} · {testResults[acct.id].media_count} media</>
+                    : <><X size={11} /> {testResults[acct.id].error}</>}
+                </div>
+              )}
 
               {/* Inline token editor */}
               {editId === acct.id && (
