@@ -4,6 +4,7 @@ import { Search, Eye, CheckCircle, XCircle, Clock, RefreshCw, Pencil, Upload,
 import { useSearchParams } from "react-router-dom";
 import api from "../utils/api";
 import { getCached, setCached } from "../utils/cache";
+import { formatDateTime } from "../utils/format";
 import VideoModal from "../components/VideoModal";
 
 const STATUS_TABS = ["all", "pending", "approved", "rejected", "queue"];
@@ -649,6 +650,12 @@ function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queue
           {sub.ig_account && <span className="text-[#E1306C]/70 font-mono">@{sub.ig_account}</span>}
           <span>·</span>
           <span className="text-[#666]">{sub.campaign_name}</span>
+          {sub.submitted_at && (
+            <>
+              <span>·</span>
+              <span className="text-[#666] inline-flex items-center gap-1"><Clock size={10} /> {formatDateTime(sub.submitted_at)}</span>
+            </>
+          )}
         </div>
       </div>
 

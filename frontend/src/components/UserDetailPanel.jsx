@@ -4,6 +4,7 @@ import {
   Trash2, AlertTriangle, ShieldCheck, ExternalLink, ChevronDown, ChevronUp, Activity,
 } from "lucide-react";
 import api from "../utils/api";
+import { formatDateTime } from "../utils/format";
 
 const emptyPayment = { campaign_name: "", views: "", cpm: "", earning: "", note: "" };
 const emptyAccount = { username: "", access_token: "", ig_user_id: "" };
@@ -776,6 +777,12 @@ function SubmissionCard({ sub, onViewsUpdated }) {
         <div className="text-xs text-[#484f58] flex items-center gap-1.5 flex-wrap">
           <span>{sub.campaign_name}</span>
           {sub.ig_account && <span className="text-[#E1306C]/70 font-mono">@{sub.ig_account}</span>}
+          {sub.submitted_at && (
+            <>
+              <span>·</span>
+              <span className="inline-flex items-center gap-1"><Clock size={9} /> {formatDateTime(sub.submitted_at)}</span>
+            </>
+          )}
         </div>
       </div>
 

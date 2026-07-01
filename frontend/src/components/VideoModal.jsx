@@ -1,6 +1,7 @@
 import { X, ExternalLink, CheckCircle, XCircle, Clock } from "lucide-react";
 import { useState } from "react";
 import api from "../utils/api";
+import { formatDateTime } from "../utils/format";
 
 const statusColors = {
   pending: "badge-pending",
@@ -41,6 +42,11 @@ export default function VideoModal({ submission, onClose, onReviewed }) {
           <div>
             <h2 className="font-bold text-white">{submission.title || "Untitled Video"}</h2>
             <p className="text-sm text-[#777]">by {submission.clipper_name} · {submission.campaign_name}</p>
+            {submission.submitted_at && (
+              <p className="text-xs text-[#555] mt-0.5 inline-flex items-center gap-1">
+                <Clock size={11} /> Submitted {formatDateTime(submission.submitted_at)}
+              </p>
+            )}
           </div>
           <button onClick={onClose} className="text-[#777] hover:text-white transition-colors">
             <X size={20} />
