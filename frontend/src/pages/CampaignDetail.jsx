@@ -6,6 +6,7 @@ import {
   Trophy, Film, Lock, Copy, Check as CheckIcon,
 } from "lucide-react";
 import api from "../utils/api";
+import { formatDateTime } from "../utils/format";
 
 const STATUS_TABS = ["All", "Pending", "Accepted", "Rejected"];
 
@@ -607,6 +608,7 @@ function ClipRow({ sub }) {
             <span className="w-1.5 h-1.5 rounded-full bg-green-500 inline-block animate-pulse" />
             tracking
           </span>
+          {sub.submitted_at && <span className="text-[10px] text-[#484f58]">· {formatDateTime(sub.submitted_at)}</span>}
           {lastUpdate && <span className="text-[10px] text-[#484f58]">· updated {lastUpdate}</span>}
           {sub.admin_note && <span className="text-[10px] text-[#484f58] italic">· {sub.admin_note}</span>}
         </div>

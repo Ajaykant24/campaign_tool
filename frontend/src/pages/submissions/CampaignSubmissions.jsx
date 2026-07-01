@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { ArrowLeft, CheckCircle, Clock, XCircle, ExternalLink, Eye, AlertTriangle, Trophy, Wallet } from "lucide-react";
 import api from "../../utils/api";
+import { formatDateTime } from "../../utils/format";
 
 const STATUS_TABS = ["All", "Pending", "Accepted", "Rejected"];
 
@@ -200,6 +201,11 @@ function ClipRow({ sub, minViews }) {
         {needsMore && (
           <div className="text-[10px] text-[#e3b341] flex items-center gap-0.5 mt-0.5">
             <AlertTriangle size={9} /> Need {(minViews - views).toLocaleString()} more views
+          </div>
+        )}
+        {sub.submitted_at && (
+          <div className="text-[10px] text-[#484f58] flex items-center gap-1 mt-0.5">
+            <Clock size={9} /> {formatDateTime(sub.submitted_at)}
           </div>
         )}
       </div>
