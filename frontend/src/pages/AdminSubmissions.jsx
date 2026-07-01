@@ -3,15 +3,16 @@ import { Search, Eye, CheckCircle, XCircle, Clock, RefreshCw, Pencil, Upload,
   SkipForward, RotateCcw, ExternalLink, AlertTriangle, CheckSquare, Square } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import api from "../utils/api";
+import { getCached, setCached } from "../utils/cache";
 import VideoModal from "../components/VideoModal";
 
 const STATUS_TABS = ["all", "pending", "approved", "rejected", "queue"];
 
 export default function AdminSubmissions() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [submissions, setSubmissions] = useState([]);
+  const [submissions, setSubmissions] = useState(() => getCached("admin_submissions") || []);
   const [filtered, setFiltered] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => getCached("admin_submissions") === undefined);
   const [activeTab, setActiveTab] = useState("all");
   const [sort, setSort] = useState("submitted_at");
   const [search, setSearch] = useState("");
@@ -30,9 +31,10 @@ export default function AdminSubmissions() {
   useEffect(() => { fetchSubmissions(); }, [sort]);
 
   const fetchSubmissions = () => {
-    setLoading(true);
+    // Only show the spinner if we have nothing cached to display meanwhile.
+    if (getCached("admin_submissions") === undefined) setLoading(true);
     api.get(`/submissions?sort=${sort === "views" ? "views_desc" : ""}`)
-      .then((res) => setSubmissions(res.data))
+      .then((res) => { setSubmissions(res.data); setCached("admin_submissions", res.data); })
       .finally(() => setLoading(false));
   };
 

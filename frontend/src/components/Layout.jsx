@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { Outlet, NavLink, useNavigate, Link } from "react-router-dom";
 import { LayoutDashboard, Video, Megaphone, Users, LogOut, Settings, User, Menu, X, CreditCard, AtSign, BarChart2 } from "lucide-react";
+import { clearCache } from "../utils/cache";
 
 const adminLinks = [
   { to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
@@ -15,6 +16,7 @@ export default function Layout({ role }) {
   const user = JSON.parse(localStorage.getItem("ct_user") || "{}");
 
   const logout = () => {
+    clearCache();
     localStorage.removeItem("ct_token");
     localStorage.removeItem("ct_user");
     navigate("/login");

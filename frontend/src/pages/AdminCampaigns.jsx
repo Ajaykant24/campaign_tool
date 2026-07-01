@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import { Plus, Pencil, Trash2, Megaphone, ImageIcon, Users, ChevronDown, ChevronUp, Check, X, HardDrive, Music, Link as LinkIcon, Settings2, Upload, Type, Radio, PauseCircle, Video, Hash, MessageSquare, ListChecks, Eye } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import api from "../utils/api";
+import { getCached, setCached } from "../utils/cache";
 
 // Same gradient palette the clipper Opportunities cards use, so admin campaign
 // cards match the clipper look when no cover image is set.
@@ -25,9 +26,9 @@ const EMPTY_FORM = {
 };
 
 export default function AdminCampaigns() {
-  const [campaigns, setCampaigns] = useState([]);
-  const [queueStats, setQueueStats] = useState({}); // { [campaign_id]: { submitted, pending_ext, skipped, approved } }
-  const [loading, setLoading] = useState(true);
+  const [campaigns, setCampaigns] = useState(() => getCached("admin_campaigns") || []);
+  const [queueStats, setQueueStats] = useState(() => getCached("admin_queue_stats") || {}); // { [campaign_id]: { submitted, pending_ext, skipped, approved } }
+  const [loading, setLoading] = useState(() => getCached("admin_campaigns") === undefined);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -38,11 +39,14 @@ export default function AdminCampaigns() {
   useEffect(() => { fetchCampaigns(); }, []);
 
   const fetchCampaigns = () => {
-    api.get("/campaigns").then((res) => setCampaigns(res.data)).finally(() => setLoading(false));
+    api.get("/campaigns")
+      .then((res) => { setCampaigns(res.data); setCached("admin_campaigns", res.data); })
+      .finally(() => setLoading(false));
     api.get("/submissions/queue-stats").then((res) => {
       const map = {};
       res.data.forEach((r) => { map[r.campaign_id] = r; });
       setQueueStats(map);
+      setCached("admin_queue_stats", map);
     }).catch(() => {});
   };
 

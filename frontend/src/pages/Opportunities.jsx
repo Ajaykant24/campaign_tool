@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Search, Eye } from "lucide-react";
 import api from "../utils/api";
+import { getCached, setCached } from "../utils/cache";
 
 const GRADIENTS = [
   "linear-gradient(160deg,#1a3a1a,#2d5a2d)",
@@ -15,14 +16,16 @@ const GRADIENTS = [
 ];
 
 export default function Opportunities() {
-  const [campaigns, setCampaigns] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [campaigns, setCampaigns] = useState(() => getCached("campaigns") || []);
+  const [loading, setLoading] = useState(() => getCached("campaigns") === undefined);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
   const navigate = useNavigate();
 
   useEffect(() => {
-    api.get("/campaigns").then((res) => setCampaigns(res.data)).finally(() => setLoading(false));
+    api.get("/campaigns")
+      .then((res) => { setCampaigns(res.data); setCached("campaigns", res.data); })
+      .finally(() => setLoading(false));
   }, []);
 
   const active = campaigns.filter((c) => c.status === "active");

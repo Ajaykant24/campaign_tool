@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Eye, Film, Info } from "lucide-react";
 import api from "../utils/api";
+import { getCached, setCached } from "../utils/cache";
 
 const GRADIENTS = [
   "linear-gradient(135deg,#1a3a1a,#2d5a2d)",
@@ -13,14 +14,16 @@ const GRADIENTS = [
 ];
 
 export default function MySubmissions() {
-  const [submissions, setSubmissions] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [submissions, setSubmissions] = useState(() => getCached("my_submissions") || []);
+  const [loading, setLoading] = useState(() => getCached("my_submissions") === undefined);
   const [sort, setSort] = useState("recent");
   const navigate = useNavigate();
   const user = JSON.parse(localStorage.getItem("ct_user") || "{}");
 
   useEffect(() => {
-    api.get("/submissions").then((res) => setSubmissions(res.data)).finally(() => setLoading(false));
+    api.get("/submissions")
+      .then((res) => { setSubmissions(res.data); setCached("my_submissions", res.data); })
+      .finally(() => setLoading(false));
   }, []);
 
   // Group submissions by campaign
