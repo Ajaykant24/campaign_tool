@@ -1,7 +1,20 @@
 import { useEffect, useState, useRef } from "react";
-import { Plus, Pencil, Trash2, Megaphone, ImageIcon, Users, ChevronDown, ChevronUp, Check, X, HardDrive, Music, Link as LinkIcon, Settings2, Upload, Type, Radio, PauseCircle, Video, Hash, MessageSquare, ListChecks } from "lucide-react";
+import { Plus, Pencil, Trash2, Megaphone, ImageIcon, Users, ChevronDown, ChevronUp, Check, X, HardDrive, Music, Link as LinkIcon, Settings2, Upload, Type, Radio, PauseCircle, Video, Hash, MessageSquare, ListChecks, Eye } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import api from "../utils/api";
+
+// Same gradient palette the clipper Opportunities cards use, so admin campaign
+// cards match the clipper look when no cover image is set.
+const GRADIENTS = [
+  "linear-gradient(160deg,#1a3a1a,#2d5a2d)",
+  "linear-gradient(160deg,#3a1a00,#5a2d00)",
+  "linear-gradient(160deg,#1a1a3a,#2d2d5a)",
+  "linear-gradient(160deg,#3a001a,#5a002d)",
+  "linear-gradient(160deg,#1a2a1a,#FF6B0022)",
+  "linear-gradient(160deg,#2a1a00,#FF6B0033)",
+  "linear-gradient(160deg,#001a2a,#0044aa22)",
+  "linear-gradient(160deg,#1a001a,#aa004422)",
+];
 
 const EMPTY_FORM = {
   name: "", description: "", payment_type: "cpm", cpm: "", flat_rate: "",
@@ -449,39 +462,82 @@ export default function AdminCampaigns() {
           <p className="text-[#555] text-sm">No campaigns yet. Create your first one!</p>
         </div>
       ) : (
-        <div className="space-y-3">
-          {campaigns.map((c) => (
-            <div key={c.id} className="card hover:border-[#333] transition-all">
-              <div className="flex items-start justify-between gap-3 mb-3">
-                <div className="flex items-start gap-3 min-w-0">
-                  {c.cover_image && (
-                    <img src={c.cover_image} alt="" className="w-12 h-12 rounded-lg object-cover flex-shrink-0" onError={(e) => (e.target.style.display = "none")} />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {campaigns.map((c, i) => {
+            const totalPaid = parseFloat(c.total_earned || 0);
+            const maxPayout = parseFloat(c.max_payout || 0);
+            const progress = maxPayout > 0 ? Math.min((totalPaid / maxPayout) * 100, 100) : 8;
+            const rateLabel = c.payment_type === "flat" ? `₹${c.flat_rate}/video` : `₹${c.cpm}/1K views`;
+            const trackingOff = Number(c.tracking_enabled) === 0;
+            return (
+            <div key={c.id} className="rounded-2xl overflow-hidden border border-[#21262d] bg-[#161b22] hover:border-[#333] transition-all flex flex-col">
+              {/* Clipper-style visual banner */}
+              <div className="relative" style={{ minHeight: 160 }}>
+                {c.cover_image ? (
+                  <>
+                    <img src={c.cover_image} alt="" className="absolute inset-0 w-full h-full object-cover" onError={(e) => { e.target.style.display = "none"; }} />
+                    <div className="absolute inset-0" style={{ background: "linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.35) 55%, rgba(0,0,0,0.1) 100%)" }} />
+                  </>
+                ) : (
+                  <div className="absolute inset-0" style={{ background: GRADIENTS[i % GRADIENTS.length] }} />
+                )}
+
+                {/* Platform dots */}
+                <div className="absolute top-3 right-3 flex gap-1">
+                  <span className="w-4 h-4 rounded-full" style={{ background: "#ff0050", opacity: 0.85 }} />
+                  <span className="w-4 h-4 rounded-full" style={{ background: "#E1306C", opacity: 0.85 }} />
+                  <span className="w-4 h-4 rounded-full" style={{ background: "#FF0000", opacity: 0.85 }} />
+                </div>
+
+                {/* Status / access badges */}
+                <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 max-w-[70%]">
+                  <span className={`text-[10px] px-2 py-0.5 rounded-full border ${
+                    c.status === "active"
+                      ? "bg-green-900/60 text-green-300 border-green-700/40"
+                      : "bg-[#21262d] text-[#8b949e] border-[#30363d]"
+                  }`}>{c.status}</span>
+                  {trackingOff && (
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-yellow-900/60 text-yellow-300 border border-yellow-700/40">Tracking off</span>
                   )}
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-sm font-bold text-white">{c.name}</h3>
-                      {c.join_type === "approval" && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-blue-900/30 border border-blue-700/40 text-blue-400">Application Required</span>
-                      )}
-                    </div>
-                    {c.description && <p className="text-xs text-[#555] mt-0.5 line-clamp-2">{c.description}</p>}
+                  {c.join_type === "approval" && (
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-900/60 text-blue-300 border border-blue-700/40">Apply to Join</span>
+                  )}
+                </div>
+
+                {/* Title + rate + progress */}
+                <div className="absolute bottom-0 left-0 right-0 p-3.5">
+                  <div className="text-white font-bold text-base leading-tight">{c.name}</div>
+                  <div className="text-[#FF9900] text-xs font-semibold mt-0.5 mb-2">{rateLabel}</div>
+                  <div className="h-1.5 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.15)" }}>
+                    <div className="h-full rounded-full" style={{ width: `${progress}%`, background: "linear-gradient(90deg,#FF6B00,#FF9900)" }} />
+                  </div>
+                  <div className="flex items-center justify-between text-[10px] text-white/70 mt-1.5">
+                    <span className="flex items-center gap-1"><Eye size={10} /> {(c.total_views || 0).toLocaleString()} views</span>
+                    <span>₹{totalPaid.toFixed(0)} paid{maxPayout > 0 ? ` / ₹${maxPayout.toLocaleString()}` : ""}</span>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 flex-shrink-0">
-                  <span className={`text-xs px-2 py-1 rounded-full ${
-                    c.status === "active" ? "badge-approved" : "badge-pending"
-                  }`}>{c.status}</span>
-                  {Number(c.tracking_enabled) === 0 && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-yellow-900/30 border border-yellow-700/40 text-yellow-400">Tracking off</span>
-                  )}
+              </div>
+
+              {/* Admin controls */}
+              <div className="p-3.5 flex flex-col flex-1">
+                {c.description && <p className="text-xs text-[#555] mb-3 line-clamp-2">{c.description}</p>}
+
+                <div className="grid grid-cols-3 gap-2 mb-3">
+                  <Stat label="Submissions" value={c.total_submissions || 0} />
+                  <Stat label="Approved" value={c.approved_count || 0} />
+                  <Stat label={c.min_views > 0 ? "Min Views" : "Total Views"} value={c.min_views > 0 ? c.min_views.toLocaleString() : (c.total_views || 0).toLocaleString()} />
+                </div>
+
+                {/* Admin action buttons — their own wrapping row so nothing overlaps */}
+                <div className="flex flex-wrap gap-2 mb-2">
                   <button onClick={() => toggleTracking(c)}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${
-                      Number(c.tracking_enabled) === 0
+                      trackingOff
                         ? "text-green-400 border-green-400/30 hover:bg-green-400/10"
                         : "text-[#8b949e] border-[#30363d] hover:text-yellow-400 hover:border-yellow-400/30 hover:bg-yellow-400/10"
                     }`}
-                    title={Number(c.tracking_enabled) === 0 ? "Resume view tracking" : "Stop view tracking (freezes payouts)"}>
-                    {Number(c.tracking_enabled) === 0 ? <><Radio size={13} /> Resume</> : <><PauseCircle size={13} /> Stop tracking</>}
+                    title={trackingOff ? "Resume view tracking" : "Stop view tracking (freezes payouts)"}>
+                    {trackingOff ? <><Radio size={13} /> Resume</> : <><PauseCircle size={13} /> Stop tracking</>}
                   </button>
                   <button onClick={() => startEdit(c)}
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-[#8b949e] hover:text-white hover:bg-[#21262d] border border-[#30363d] hover:border-[#555] transition-all">
@@ -492,20 +548,12 @@ export default function AdminCampaigns() {
                     <Trash2 size={13} /> Delete
                   </button>
                 </div>
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                <Stat
-                  label={c.payment_type === "flat" ? "Flat Rate" : "CPM Rate"}
-                  value={c.payment_type === "flat" ? `₹${c.flat_rate}/video` : `₹${c.cpm}/1K`}
-                />
-                <Stat label="Submissions" value={c.total_submissions || 0} />
-                <Stat label="Total Views" value={(c.total_views || 0).toLocaleString()} />
-              </div>
-              <button onClick={() => navigate(`/admin/submissions?campaign=${encodeURIComponent(c.name)}`)}
-                className="mt-3 w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-[#8b949e] hover:text-white bg-[#0d1117] hover:bg-[#21262d] border border-[#30363d] hover:border-[#555] transition-all">
-                <Video size={13} /> View submissions
-                {Number(c.total_submissions) > 0 && <span className="text-[#FF6B00] font-mono">({c.total_submissions})</span>}
-              </button>
+
+                <button onClick={() => navigate(`/admin/submissions?campaign=${encodeURIComponent(c.name)}`)}
+                  className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-[#8b949e] hover:text-white bg-[#0d1117] hover:bg-[#21262d] border border-[#30363d] hover:border-[#555] transition-all">
+                  <Video size={13} /> View submissions
+                  {Number(c.total_submissions) > 0 && <span className="text-[#FF6B00] font-mono">({c.total_submissions})</span>}
+                </button>
               {/* External submission queue progress */}
               {(() => {
                 const qs = queueStats[c.id];
@@ -592,8 +640,10 @@ export default function AdminCampaigns() {
                   )}
                 </div>
               )}
+              </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
