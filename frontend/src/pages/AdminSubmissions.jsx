@@ -660,7 +660,7 @@ function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queue
       </div>
 
       {/* Views — click to edit */}
-      <div className="text-right hidden sm:block" onClick={(e) => e.stopPropagation()}>
+      <div className="text-right flex-shrink-0" onClick={(e) => e.stopPropagation()}>
         {editing ? (
           <input
             ref={inputRef}

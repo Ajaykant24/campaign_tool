@@ -92,7 +92,7 @@ export default function ClipperDashboard() {
                   <div className="text-xs text-[#777] mt-1 italic">📝 {sub.admin_note}</div>
                 )}
               </div>
-              <div className="text-right hidden sm:block">
+              <div className="text-right flex-shrink-0">
                 <div className="flex items-center gap-1 text-sm font-mono font-bold text-white">
                   <Eye size={13} className="text-[#555]" />
                   {Number(sub.views).toLocaleString()}

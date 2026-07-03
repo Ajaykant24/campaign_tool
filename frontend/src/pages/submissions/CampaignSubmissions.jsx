@@ -211,7 +211,7 @@ function ClipRow({ sub, minViews }) {
       </div>
 
       <div className="flex items-center gap-3 flex-shrink-0">
-        <div className="text-right hidden sm:block">
+        <div className="text-right">
           <div className="text-xs text-[#8b949e] flex items-center gap-1 justify-end">
             <Eye size={11} /> {views.toLocaleString()}
           </div>

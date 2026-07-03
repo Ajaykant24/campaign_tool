@@ -614,7 +614,7 @@ function ClipRow({ sub }) {
         </div>
       </div>
 
-      <div className="text-right hidden sm:block min-w-[110px]">
+      <div className="text-right flex-shrink-0 min-w-[90px]">
         {needsMore ? (
           <div>
             <div className="text-xs font-medium text-[#e3b341]">{views.toLocaleString()} / {minViews.toLocaleString()}</div>
