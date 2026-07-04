@@ -126,7 +126,7 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
 });
 
 router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
-  const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text, tags, captions, video_guidelines } = req.body;
+  const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text, tags, captions, video_guidelines, daily_quota, low_cpm, monthly_quota, monthly_bonus } = req.body;
 
   const num = (v) => (v !== undefined && v !== "" && v !== null ? parseFloat(v) : null);
   const int = (v) => (v !== undefined && v !== "" && v !== null ? parseInt(v) : null);
