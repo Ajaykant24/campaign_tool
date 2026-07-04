@@ -165,6 +165,19 @@ router.post("/", authMiddleware, async (req, res) => {
   if (dupGlobal.rows.length)
     return res.status(400).json({ error: "You have already submitted this video in another campaign" });
 
+  // Must-verify-first: a clip can only be attributed to a verified account the
+  // clipper owns (proves they actually control the account it was posted from).
+  if (social_account_id) {
+    const sa = await db.execute({
+      sql: "SELECT user_id, verified, username FROM social_accounts WHERE id = ?",
+      args: [social_account_id],
+    });
+    if (!sa.rows.length || Number(sa.rows[0].user_id) !== req.user.id)
+      return res.status(400).json({ error: "Invalid account selected" });
+    if (Number(sa.rows[0].verified) !== 1)
+      return res.status(403).json({ error: `@${sa.rows[0].username} isn't verified yet. Verify it in Settings → Social Accounts before submitting from it.` });
+  }
+
   // Direct-approval campaigns skip the review queue
   const initialStatus = campRes.rows[0].approval_type === "direct" ? "approved" : "pending";
 

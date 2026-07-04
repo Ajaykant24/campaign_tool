@@ -245,6 +245,65 @@ async function fetchInstagramViews(url, socialAccount = null) {
   return { views: null, error: "Could not fetch Instagram views — all 5 attempts failed (check Vercel logs)" };
 }
 
+// ─── Instagram bio fetch (for account ownership verification) ─────────────────
+async function fetchInstagramBio(username) {
+  const clean = String(username || "").replace(/^@/, "").trim().toLowerCase();
+  if (!clean) return { bio: null, error: "Invalid username" };
+
+  const sessionId = process.env.INSTAGRAM_SESSION_ID;
+  const sessionHeaders = sessionId ? {
+    "Cookie": `sessionid=${sessionId}`,
+    "X-IG-App-ID": "936619743392459",
+    "X-IG-WWW-Claim": "0",
+  } : {};
+
+  // Attempt 1: web_profile_info JSON (returns user.biography)
+  try {
+    const { status, body } = await httpsGet(
+      `https://www.instagram.com/api/v1/users/web_profile_info/?username=${encodeURIComponent(clean)}`,
+      { ...BASE_HEADERS, ...sessionHeaders, "Accept": "application/json" }
+    );
+    if (status === 200 && body.trim().startsWith("{")) {
+      const bio = JSON.parse(body)?.data?.user?.biography;
+      if (typeof bio === "string") { console.log(`[bioFetch] web_profile_info ok for ${clean}`); return { bio, error: null }; }
+    }
+  } catch (e) { console.error(`[bioFetch] web_profile_info failed for ${clean}:`, e.message); }
+
+  // Attempt 2: /?__a=1 JSON
+  try {
+    const { status, body } = await httpsGet(
+      `https://www.instagram.com/${encodeURIComponent(clean)}/?__a=1&__d=dis`,
+      { ...BASE_HEADERS, ...sessionHeaders, "Accept": "application/json" }
+    );
+    if (status === 200 && body.trim().startsWith("{")) {
+      const data = JSON.parse(body);
+      const bio = data?.graphql?.user?.biography ?? data?.user?.biography;
+      if (typeof bio === "string") { console.log(`[bioFetch] __a=1 ok for ${clean}`); return { bio, error: null }; }
+    }
+  } catch (e) { console.error(`[bioFetch] __a=1 failed for ${clean}:`, e.message); }
+
+  // Attempt 3: full profile HTML — pull "biography" out of the embedded JSON
+  try {
+    const { status, body } = await httpsGet(
+      `https://www.instagram.com/${encodeURIComponent(clean)}/`,
+      { ...BASE_HEADERS, ...sessionHeaders }
+    );
+    if (status === 200) {
+      const m = body.match(/"biography":"((?:[^"\\]|\\.)*)"/);
+      if (m) {
+        try { const bio = JSON.parse('"' + m[1] + '"'); console.log(`[bioFetch] full page ok for ${clean}`); return { bio, error: null }; } catch (_) {}
+      }
+    }
+  } catch (e) { console.error(`[bioFetch] full page failed for ${clean}:`, e.message); }
+
+  return {
+    bio: null,
+    error: sessionId
+      ? "Couldn't read this account's bio — Instagram may be blocking the server, or the username is wrong/private."
+      : "Instagram isn't reachable from the server. Set INSTAGRAM_SESSION_ID to enable verification.",
+  };
+}
+
 // ─── Main entry ───────────────────────────────────────────────────────────────
 async function fetchViews(videoUrl, socialAccount = null) {
   const platform = detectPlatform(videoUrl);
@@ -267,4 +326,4 @@ async function fetchViews(videoUrl, socialAccount = null) {
   };
 }
 
-module.exports = { fetchViews, detectPlatform, testGraphToken };
+module.exports = { fetchViews, detectPlatform, testGraphToken, fetchInstagramBio };

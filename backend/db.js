@@ -85,9 +85,17 @@ const initDb = async () => {
     username TEXT NOT NULL,
     access_token TEXT DEFAULT '',
     ig_user_id TEXT DEFAULT '',
+    verified INTEGER NOT NULL DEFAULT 0,
+    verify_code TEXT DEFAULT '',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(user_id, platform, username)
   )`);
+  // Bio-code verification columns (safe for pre-existing DBs).
+  try { await db.execute("ALTER TABLE social_accounts ADD COLUMN verified INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
+  try { await db.execute("ALTER TABLE social_accounts ADD COLUMN verify_code TEXT DEFAULT ''"); } catch (_) {}
+  // Grandfather accounts added before verification existed (no code assigned yet)
+  // so current clippers aren't suddenly blocked from submitting.
+  try { await db.execute("UPDATE social_accounts SET verified = 1 WHERE verify_code IS NULL OR verify_code = ''"); } catch (_) {}
 
   await db.execute(`CREATE TABLE IF NOT EXISTS campaign_members (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -156,7 +164,7 @@ const seedAdmin = async () => {
 };
 
 // Bump this whenever initDb() gains a new migration so it re-runs once.
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 
 // Run schema init + admin seeding exactly once per process. On a warm DB the
 // fast path is just 2 cheap queries (ensure _meta + read version), so cold

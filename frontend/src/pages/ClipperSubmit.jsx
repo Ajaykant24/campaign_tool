@@ -107,10 +107,15 @@ export default function ClipperSubmit() {
               <Info size={12} />
               <span>No accounts linked. <Link to="/settings/social" className="text-[#FF6B00] hover:underline">Add in Social Accounts →</Link></span>
             </div>
+          ) : socialAccounts.filter((a) => a.verified).length === 0 ? (
+            <div className="text-xs text-yellow-400/90 flex items-center gap-1.5 p-3 rounded-xl bg-yellow-400/5 border border-yellow-400/20">
+              <Info size={12} />
+              <span>None of your accounts are verified yet. <Link to="/settings/social" className="text-[#FF6B00] hover:underline">Verify in Social Accounts →</Link></span>
+            </div>
           ) : (
             <select value={form.social_account_id} onChange={(e) => setForm({ ...form, social_account_id: e.target.value })}>
               <option value="">Not listed / Other</option>
-              {socialAccounts.map((a) => (
+              {socialAccounts.filter((a) => a.verified).map((a) => (
                 <option key={a.id} value={a.id}>@{a.username} (Instagram)</option>
               ))}
             </select>

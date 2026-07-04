@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus, Trash2, Pencil, CheckCircle, X, ExternalLink, Instagram, Activity } from "lucide-react";
+import { Plus, Trash2, Pencil, CheckCircle, X, ExternalLink, Instagram, Activity, ShieldCheck, ShieldAlert, Copy } from "lucide-react";
 import api from "../../utils/api";
 
 const IG_ICON = (
@@ -21,6 +21,29 @@ export default function SocialAccounts() {
   const [error, setError] = useState("");
   const [testing, setTesting] = useState(null);
   const [testResults, setTestResults] = useState({});
+  const [verifying, setVerifying] = useState(null);
+  const [verifyResults, setVerifyResults] = useState({});
+  const [copied, setCopied] = useState(null);
+
+  const verifyAccount = async (id) => {
+    setVerifying(id);
+    setVerifyResults((p) => ({ ...p, [id]: null }));
+    try {
+      const res = await api.post(`/social-accounts/${id}/verify`);
+      setVerifyResults((p) => ({ ...p, [id]: res.data }));
+      if (res.data.ok) fetchAccounts();
+    } catch (err) {
+      setVerifyResults((p) => ({ ...p, [id]: { ok: false, error: err.response?.data?.error || "Verification failed" } }));
+    } finally {
+      setVerifying(null);
+    }
+  };
+
+  const copyCode = (id, code) => {
+    navigator.clipboard?.writeText(code);
+    setCopied(id);
+    setTimeout(() => setCopied(null), 1500);
+  };
 
   const testAccount = async (id) => {
     setTesting(id);
@@ -109,7 +132,14 @@ export default function SocialAccounts() {
                   {IG_ICON}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="text-sm font-semibold text-white">@{acct.username}</div>
+                  <div className="text-sm font-semibold text-white flex items-center gap-1.5">
+                    @{acct.username}
+                    {acct.verified ? (
+                      <span className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full bg-green-400/10 text-green-400 border border-green-400/20"><ShieldCheck size={9} /> Verified</span>
+                    ) : (
+                      <span className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full bg-yellow-400/10 text-yellow-400 border border-yellow-400/20"><ShieldAlert size={9} /> Unverified</span>
+                    )}
+                  </div>
                   <div className="text-xs text-[#484f58] mt-0.5">
                     {acct.has_token ? (
                       <span className="flex items-center gap-1 text-green-400">
@@ -144,6 +174,35 @@ export default function SocialAccounts() {
                   {testResults[acct.id].ok
                     ? <><CheckCircle size={11} /> Working — @{testResults[acct.id].username} · {testResults[acct.id].media_count} media</>
                     : <><X size={11} /> {testResults[acct.id].error}</>}
+                </div>
+              )}
+
+              {/* Ownership verification — required before you can submit from this account */}
+              {!acct.verified && (
+                <div className="border-t border-[#21262d] p-4 bg-[#0d1117] space-y-2.5">
+                  <div className="text-xs text-[#8b949e] leading-relaxed">
+                    To prove you own <span className="text-white font-medium">@{acct.username}</span>, add this code anywhere in the account's Instagram <span className="text-white">bio</span>, then tap Verify:
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <code className="flex-1 text-sm font-mono text-[#FF6B00] bg-[#161b22] border border-[#30363d] rounded-lg px-3 py-2 select-all">{acct.verify_code || "—"}</code>
+                    <button onClick={() => copyCode(acct.id, acct.verify_code)}
+                      className="flex items-center gap-1 text-xs px-2.5 py-2 rounded-lg border border-[#30363d] text-[#8b949e] hover:text-white hover:border-[#555] transition-colors">
+                      {copied === acct.id ? <><CheckCircle size={12} className="text-green-400" /> Copied</> : <><Copy size={12} /> Copy</>}
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => verifyAccount(acct.id)} disabled={verifying === acct.id}
+                      className="btn-primary text-sm py-1.5 flex items-center gap-1.5 disabled:opacity-50">
+                      <ShieldCheck size={13} /> {verifying === acct.id ? "Checking bio..." : "Verify"}
+                    </button>
+                    <span className="text-[10px] text-[#484f58]">You can remove the code after it verifies.</span>
+                  </div>
+                  {verifyResults[acct.id] && (
+                    <div className={`text-xs flex items-start gap-1.5 ${verifyResults[acct.id].ok ? "text-green-400" : "text-red-400"}`}>
+                      {verifyResults[acct.id].ok ? <CheckCircle size={12} className="mt-0.5 flex-shrink-0" /> : <X size={12} className="mt-0.5 flex-shrink-0" />}
+                      <span>{verifyResults[acct.id].ok ? "Verified! You can submit from this account now." : verifyResults[acct.id].error}</span>
+                    </div>
+                  )}
                 </div>
               )}
 

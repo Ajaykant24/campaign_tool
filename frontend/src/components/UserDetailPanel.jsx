@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import {
   X, CheckCircle, XCircle, Clock, Eye, Pencil, Plus, Check,
-  Trash2, AlertTriangle, ShieldCheck, ExternalLink, ChevronDown, ChevronUp, Activity,
+  Trash2, AlertTriangle, ShieldCheck, ShieldAlert, ExternalLink, ChevronDown, ChevronUp, Activity, Copy,
 } from "lucide-react";
 import api from "../utils/api";
 import { formatDateTime } from "../utils/format";
@@ -25,6 +25,9 @@ export default function UserDetailPanel({ user, onClose }) {
   const [accountSaving, setAccountSaving] = useState(false);
   const [testingId, setTestingId] = useState(null);
   const [accountTests, setAccountTests] = useState({});
+  const [verifyingId, setVerifyingId] = useState(null);
+  const [accountVerifies, setAccountVerifies] = useState({});
+  const [copiedId, setCopiedId] = useState(null);
 
   const handleTestAccount = async (id) => {
     setTestingId(id);
@@ -36,6 +39,26 @@ export default function UserDetailPanel({ user, onClose }) {
     } finally {
       setTestingId(null);
     }
+  };
+
+  const handleVerifyAccount = async (id) => {
+    setVerifyingId(id);
+    setAccountVerifies((p) => ({ ...p, [id]: null }));
+    try {
+      const res = await api.post(`/social-accounts/${id}/verify`);
+      setAccountVerifies((p) => ({ ...p, [id]: res.data }));
+      if (res.data.ok) refreshAccounts();
+    } catch (err) {
+      setAccountVerifies((p) => ({ ...p, [id]: { ok: false, error: err.response?.data?.error || "Verification failed" } }));
+    } finally {
+      setVerifyingId(null);
+    }
+  };
+
+  const copyAccountCode = (id, code) => {
+    navigator.clipboard?.writeText(code);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 1500);
   };
 
   useEffect(() => {
@@ -492,7 +515,14 @@ export default function UserDetailPanel({ user, onClose }) {
                           <div className="flex items-center gap-3 p-3">
                             <div className="w-8 h-8 rounded-full flex items-center justify-center bg-[#E1306C]/15 text-[#E1306C] flex-shrink-0 text-xs font-bold">IG</div>
                             <div className="flex-1 min-w-0">
-                              <div className="text-sm font-semibold text-white">@{acct.username}</div>
+                              <div className="text-sm font-semibold text-white flex items-center gap-1.5">
+                                @{acct.username}
+                                {acct.verified ? (
+                                  <span className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full bg-green-400/10 text-green-400 border border-green-400/20"><ShieldCheck size={9} /> Verified</span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full bg-yellow-400/10 text-yellow-400 border border-yellow-400/20"><ShieldAlert size={9} /> Unverified</span>
+                                )}
+                              </div>
                               <div className="text-xs mt-0.5">
                                 {acct.has_token ? (
                                   <span className="flex items-center gap-1 text-green-400">
@@ -527,6 +557,32 @@ export default function UserDetailPanel({ user, onClose }) {
                               {accountTests[acct.id].ok
                                 ? <><CheckCircle size={11} /> Working — @{accountTests[acct.id].username} · {accountTests[acct.id].media_count} media</>
                                 : <><X size={11} /> {accountTests[acct.id].error}</>}
+                            </div>
+                          )}
+
+                          {/* Ownership verification (bio code) */}
+                          {!acct.verified && (
+                            <div className="border-t border-[#21262d] p-3 bg-[#0d1117] space-y-2">
+                              <div className="text-[11px] text-[#8b949e] leading-relaxed">
+                                Have the clipper paste this code into <span className="text-white">@{acct.username}</span>'s Instagram bio, then Verify:
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <code className="flex-1 text-xs font-mono text-[#FF6B00] bg-[#161b22] border border-[#30363d] rounded-lg px-2.5 py-1.5 select-all">{acct.verify_code || "—"}</code>
+                                <button onClick={() => copyAccountCode(acct.id, acct.verify_code)}
+                                  className="flex items-center gap-1 text-[11px] px-2 py-1.5 rounded-lg border border-[#30363d] text-[#8b949e] hover:text-white hover:border-[#555] transition-colors">
+                                  {copiedId === acct.id ? <><CheckCircle size={11} className="text-green-400" /> Copied</> : <><Copy size={11} /> Copy</>}
+                                </button>
+                                <button onClick={() => handleVerifyAccount(acct.id)} disabled={verifyingId === acct.id}
+                                  className="flex items-center gap-1 text-[11px] px-2.5 py-1.5 rounded-lg bg-[#FF6B00]/10 text-[#FF6B00] border border-[#FF6B00]/20 hover:bg-[#FF6B00]/20 transition-colors disabled:opacity-50">
+                                  <ShieldCheck size={11} /> {verifyingId === acct.id ? "..." : "Verify"}
+                                </button>
+                              </div>
+                              {accountVerifies[acct.id] && (
+                                <div className={`text-[11px] flex items-start gap-1.5 ${accountVerifies[acct.id].ok ? "text-green-400" : "text-red-400"}`}>
+                                  {accountVerifies[acct.id].ok ? <CheckCircle size={11} className="mt-0.5 flex-shrink-0" /> : <X size={11} className="mt-0.5 flex-shrink-0" />}
+                                  <span>{accountVerifies[acct.id].ok ? "Verified!" : accountVerifies[acct.id].error}</span>
+                                </div>
+                              )}
                             </div>
                           )}
 
