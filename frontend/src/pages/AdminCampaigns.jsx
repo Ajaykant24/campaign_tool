@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import { Plus, Pencil, Trash2, Megaphone, ImageIcon, Users, ChevronDown, ChevronUp, Check, X, HardDrive, Music, Link as LinkIcon, Settings2, Upload, Type, Radio, PauseCircle, Video, Hash, MessageSquare, ListChecks, Eye } from "lucide-react";
+import { Plus, Pencil, Trash2, Megaphone, ImageIcon, Users, ChevronDown, ChevronUp, Check, X, HardDrive, Music, Link as LinkIcon, Settings2, Upload, Type, Radio, PauseCircle, Video, Hash, MessageSquare, ListChecks, Eye, Wallet } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import api from "../utils/api";
 import { getCached, setCached } from "../utils/cache";
@@ -23,6 +23,7 @@ const EMPTY_FORM = {
   approval_type: "manual", join_type: "open",
   drive_link: "", audio_link: "", logo_image: "", content_notes: "", screen_text: "",
   tags: "", captions: "", video_guidelines: "",
+  daily_quota: "", low_cpm: "", monthly_quota: "", monthly_bonus: "",
 };
 
 export default function AdminCampaigns() {
@@ -34,6 +35,8 @@ export default function AdminCampaigns() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [membersPanel, setMembersPanel] = useState(null);
   const [membersMap, setMembersMap] = useState({});
+  const [earningsPanel, setEarningsPanel] = useState(null);
+  const [earningsMap, setEarningsMap] = useState({});
   const navigate = useNavigate();
 
   useEffect(() => { fetchCampaigns(); }, []);
@@ -115,6 +118,10 @@ export default function AdminCampaigns() {
       tags: c.tags || "",
       captions: c.captions || "",
       video_guidelines: c.video_guidelines || "",
+      daily_quota: c.daily_quota || "",
+      low_cpm: c.low_cpm || "",
+      monthly_quota: c.monthly_quota || "",
+      monthly_bonus: c.monthly_bonus || "",
     });
     setShowForm(true);
   };
@@ -188,6 +195,17 @@ export default function AdminCampaigns() {
     await api.patch(`/campaigns/${campaignId}/members/${userId}`, { status });
     const res = await api.get(`/campaigns/${campaignId}/members`);
     setMembersMap((p) => ({ ...p, [campaignId]: res.data }));
+  };
+
+  const toggleEarnings = async (campaignId) => {
+    if (earningsPanel === campaignId) { setEarningsPanel(null); return; }
+    setEarningsPanel(campaignId);
+    try {
+      const res = await api.get(`/campaigns/${campaignId}/earnings`);
+      setEarningsMap((p) => ({ ...p, [campaignId]: res.data }));
+    } catch {
+      setEarningsMap((p) => ({ ...p, [campaignId]: { tiered: false, rows: [] } }));
+    }
   };
 
   return (
@@ -340,6 +358,38 @@ export default function AdminCampaigns() {
               </div>
             </div>
           </div>
+
+          {/* Volume-based pricing (optional) — CPM campaigns only */}
+          {form.payment_type === "cpm" && (
+            <div className="border-t border-[#1E1E1E] pt-3 mb-3">
+              <p className="text-xs font-semibold text-white mb-1">Volume-based pricing <span className="text-[#444] font-normal">(optional — leave blank/0 to disable)</span></p>
+              <p className="text-[10px] text-[#555] mb-3 leading-relaxed">
+                Rewards clippers by volume. Counts only approved clips that meet Min Views, by submission date (IST).
+                These rates are applied when you close/settle the campaign.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs text-[#777] mb-1 block">Daily quota <span className="text-[#444]">(clips/day)</span></label>
+                  <input type="number" placeholder="e.g. 20 (0 = off)" value={form.daily_quota} onChange={(e) => f("daily_quota", e.target.value)} />
+                </div>
+                <div>
+                  <label className="text-xs text-[#777] mb-1 block">Low CPM <span className="text-[#444]">(₹ when under daily quota)</span></label>
+                  <input type="number" placeholder="e.g. 5" value={form.low_cpm} onChange={(e) => f("low_cpm", e.target.value)} />
+                </div>
+                <div>
+                  <label className="text-xs text-[#777] mb-1 block">Monthly quota <span className="text-[#444]">(clips/month)</span></label>
+                  <input type="number" placeholder="e.g. 600 (0 = off)" value={form.monthly_quota} onChange={(e) => f("monthly_quota", e.target.value)} />
+                </div>
+                <div>
+                  <label className="text-xs text-[#777] mb-1 block">Monthly bonus <span className="text-[#444]">(₹ flat, when quota reached)</span></label>
+                  <input type="number" placeholder="e.g. 2000" value={form.monthly_bonus} onChange={(e) => f("monthly_bonus", e.target.value)} />
+                </div>
+              </div>
+              <div className="text-[10px] text-[#555] mt-2 leading-relaxed">
+                On a day a clipper hits the daily quota, all that day's clips earn the default CPM (₹{form.cpm || "—"}); below it, all earn the Low CPM. Hitting the monthly quota adds the flat bonus once.
+              </div>
+            </div>
+          )}
 
           {/* Content Resources */}
           <div className="border-t border-[#1E1E1E] pt-3 mb-3">
@@ -558,6 +608,52 @@ export default function AdminCampaigns() {
                   <Video size={13} /> View submissions
                   {Number(c.total_submissions) > 0 && <span className="text-[#FF6B00] font-mono">({c.total_submissions})</span>}
                 </button>
+
+                {/* Payout preview (effective earnings incl. volume rules) */}
+                <button onClick={() => toggleEarnings(c.id)}
+                  className="mt-2 w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-[#8b949e] hover:text-[#FF6B00] bg-[#0d1117] hover:bg-[#FF6B00]/5 border border-[#30363d] hover:border-[#FF6B00]/40 transition-all">
+                  <Wallet size={13} /> Payout preview
+                  {earningsPanel === c.id ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                </button>
+                {earningsPanel === c.id && (
+                  <div className="mt-2 rounded-lg border border-[#21262d] bg-[#0d1117] p-3">
+                    {!earningsMap[c.id] ? (
+                      <div className="text-xs text-[#555] animate-pulse py-2 text-center">Calculating…</div>
+                    ) : earningsMap[c.id].rows.length === 0 ? (
+                      <div className="text-xs text-[#555] py-2 text-center">No payable clips yet.</div>
+                    ) : (
+                      <>
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-[10px] uppercase tracking-wider text-[#484f58]">Per clipper (effective)</span>
+                          {earningsMap[c.id].tiered
+                            ? <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[#FF6B00]/10 text-[#FF6B00] border border-[#FF6B00]/20">volume rules on</span>
+                            : <span className="text-[9px] text-[#555]">flat rate</span>}
+                        </div>
+                        <div className="space-y-1.5">
+                          {earningsMap[c.id].rows.map((r) => (
+                            <div key={r.clipper_id} className="flex items-center justify-between gap-2 text-xs">
+                              <div className="min-w-0">
+                                <div className="text-white truncate">{r.clipper_name}</div>
+                                <div className="text-[10px] text-[#555]">
+                                  {r.qualifying} clip{r.qualifying !== 1 ? "s" : ""} · {Number(r.views).toLocaleString()} views
+                                  {r.bonus > 0 && <span className="text-[#FF6B00]"> · +₹{r.bonus.toFixed(0)} bonus</span>}
+                                </div>
+                              </div>
+                              <div className="text-sm font-mono font-bold text-[#FF6B00] flex-shrink-0">₹{Number(r.total).toFixed(2)}</div>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="mt-2 pt-2 border-t border-[#21262d] flex items-center justify-between text-xs">
+                          <span className="text-[#555]">Total</span>
+                          <span className="font-mono font-bold text-white">
+                            ₹{earningsMap[c.id].rows.reduce((a, r) => a + Number(r.total), 0).toFixed(2)}
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-[#484f58] mt-2">These become the payouts when you close / stop tracking.</div>
+                      </>
+                    )}
+                  </div>
+                )}
               {/* External submission queue progress */}
               {(() => {
                 const qs = queueStats[c.id];

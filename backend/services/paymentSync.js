@@ -1,12 +1,5 @@
 const { db } = require("../db");
-
-// Earning expression shared with the submissions list query: respects the
-// min_views gate and flat-vs-cpm payment type. Kept in one place so the
-// settlement records always match what the admin sees on the Submissions page.
-const EARNING_SQL = `CASE
-  WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
-  WHEN c.payment_type='flat' THEN c.flat_rate
-  ELSE c.cpm * s.views / 1000.0 END`;
+const { computeCampaignEarnings } = require("./earnings");
 
 /**
  * Settle a campaign's payouts into payment_records — one pending record per
@@ -28,35 +21,37 @@ async function settleCampaignPayments(campaignId) {
   if (!campaignId) return { created: 0, updated: 0, removed: 0 };
 
   const campRes = await db.execute({
-    sql: "SELECT id, name, cpm FROM campaigns WHERE id = ?",
+    sql: `SELECT id, name, cpm, flat_rate, payment_type, min_views,
+            daily_quota, low_cpm, monthly_quota, monthly_bonus
+          FROM campaigns WHERE id = ?`,
     args: [campaignId],
   });
   if (!campRes.rows.length) return { created: 0, updated: 0, removed: 0 };
   const campaign = campRes.rows[0];
 
-  // Aggregate payable (approved, earning > 0) clips per clipper.
-  const agg = await db.execute({
-    sql: `SELECT s.clipper_id,
-            SUM(s.views) AS views,
-            COUNT(*) AS clips,
-            ROUND(SUM(${EARNING_SQL}), 2) AS earning
-          FROM submissions s
-          JOIN campaigns c ON s.campaign_id = c.id
-          WHERE s.campaign_id = ?
-            AND s.status = 'approved'
-            AND (${EARNING_SQL}) > 0
-          GROUP BY s.clipper_id`,
+  // Load this campaign's approved clips and compute effective earnings — which
+  // honor the optional volume tiers (daily quota / low cpm) and monthly bonus.
+  const clipsRes = await db.execute({
+    sql: `SELECT id, clipper_id, views, status, submitted_at
+          FROM submissions
+          WHERE campaign_id = ? AND status = 'approved'`,
     args: [campaignId],
   });
+  const { byClipper } = computeCampaignEarnings(campaign, clipsRes.rows);
 
   let created = 0;
   let updated = 0;
   let removed = 0;
   const payableClipperIds = [];
 
-  for (const row of agg.rows) {
-    const clipperId = Number(row.clipper_id);
+  for (const clipperIdStr of Object.keys(byClipper)) {
+    const rec = byClipper[clipperIdStr];
+    if (!(rec.total > 0)) continue; // nothing payable
+    const clipperId = Number(clipperIdStr);
     payableClipperIds.push(clipperId);
+
+    // Note in the record how much of the total is a volume bonus, if any.
+    const note = rec.bonus > 0 ? `Includes ₹${rec.bonus.toFixed(2)} volume bonus` : "";
 
     // Any existing auto record for this clipper+campaign (pending OR completed)?
     const existing = await db.execute({
@@ -70,14 +65,15 @@ async function settleCampaignPayments(campaignId) {
       if (existing.rows[0].status === "completed") continue; // already paid — leave frozen
       await db.execute({
         sql: `UPDATE payment_records
-              SET views = ?, clips = ?, earning = ?, cpm = ?, campaign_name = ?
+              SET views = ?, clips = ?, earning = ?, cpm = ?, campaign_name = ?, note = ?
               WHERE id = ?`,
         args: [
-          Number(row.views || 0),
-          Number(row.clips || 0),
-          Number(row.earning || 0),
+          Number(rec.views || 0),
+          Number(rec.qualifying || 0),
+          Number(rec.total || 0),
           Number(campaign.cpm || 0),
           campaign.name,
+          note,
           existing.rows[0].id,
         ],
       });
@@ -85,16 +81,17 @@ async function settleCampaignPayments(campaignId) {
     } else {
       await db.execute({
         sql: `INSERT INTO payment_records
-                (clipper_id, campaign_id, campaign_name, source, views, cpm, clips, earning, status)
-              VALUES (?, ?, ?, 'auto', ?, ?, ?, ?, 'pending')`,
+                (clipper_id, campaign_id, campaign_name, source, views, cpm, clips, earning, status, note)
+              VALUES (?, ?, ?, 'auto', ?, ?, ?, ?, 'pending', ?)`,
         args: [
           clipperId,
           campaignId,
           campaign.name,
-          Number(row.views || 0),
+          Number(rec.views || 0),
           Number(campaign.cpm || 0),
-          Number(row.clips || 0),
-          Number(row.earning || 0),
+          Number(rec.qualifying || 0),
+          Number(rec.total || 0),
+          note,
         ],
       });
       created++;

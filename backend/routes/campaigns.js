@@ -3,6 +3,7 @@ const router = express.Router();
 const { db } = require("../db");
 const { authMiddleware, adminOnly } = require("../middleware/auth");
 const { settleCampaignPayments } = require("../services/paymentSync");
+const { computeCampaignEarnings } = require("../services/earnings");
 
 router.get("/", authMiddleware, async (req, res) => {
   const isAdmin = req.user.role === "admin";
@@ -13,6 +14,7 @@ router.get("/", authMiddleware, async (req, res) => {
         c.approval_type, c.join_type, c.tracking_enabled,
         c.drive_link, c.audio_link, c.logo_image, c.content_notes, c.screen_text,
         c.tags, c.captions, c.video_guidelines,
+        c.daily_quota, c.low_cpm, c.monthly_quota, c.monthly_bonus,
         COUNT(s.id) as total_submissions,
         SUM(CASE WHEN s.status='approved' THEN 1 ELSE 0 END) as approved_count,
         SUM(CASE WHEN s.status='approved' THEN s.views ELSE 0 END) as total_views,
@@ -85,14 +87,14 @@ router.get("/:id/submissions", authMiddleware, async (req, res) => {
 });
 
 router.post("/", authMiddleware, adminOnly, async (req, res) => {
-  const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text, tags, captions, video_guidelines } = req.body;
+  const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text, tags, captions, video_guidelines, daily_quota, low_cpm, monthly_quota, monthly_bonus } = req.body;
   if (!name) return res.status(400).json({ error: "Campaign name required" });
   if (payment_type === "flat" && !flat_rate) return res.status(400).json({ error: "Flat rate required" });
   if (payment_type !== "flat" && !cpm) return res.status(400).json({ error: "CPM rate required" });
 
   const result = await db.execute({
-    sql: `INSERT INTO campaigns (name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text, tags, captions, video_guidelines, created_by)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT INTO campaigns (name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text, tags, captions, video_guidelines, daily_quota, low_cpm, monthly_quota, monthly_bonus, created_by)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       name,
       description || "",
@@ -113,6 +115,10 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
       tags || "",
       captions || "",
       video_guidelines || "",
+      parseInt(daily_quota || 0),
+      parseFloat(low_cpm || 0),
+      parseInt(monthly_quota || 0),
+      parseFloat(monthly_bonus || 0),
       req.user.id,
     ],
   });
@@ -139,7 +145,9 @@ router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
         logo_image=COALESCE(?,logo_image), content_notes=COALESCE(?,content_notes),
         screen_text=COALESCE(?,screen_text),
         tags=COALESCE(?,tags), captions=COALESCE(?,captions),
-        video_guidelines=COALESCE(?,video_guidelines)
+        video_guidelines=COALESCE(?,video_guidelines),
+        daily_quota=COALESCE(?,daily_quota), low_cpm=COALESCE(?,low_cpm),
+        monthly_quota=COALESCE(?,monthly_quota), monthly_bonus=COALESCE(?,monthly_bonus)
         WHERE id=?`,
       args: [
         name || null, description || null,
@@ -158,6 +166,7 @@ router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
         tags !== undefined ? tags : null,
         captions !== undefined ? captions : null,
         video_guidelines !== undefined ? video_guidelines : null,
+        int(daily_quota), num(low_cpm), int(monthly_quota), num(monthly_bonus),
         req.params.id,
       ],
     });
@@ -250,6 +259,47 @@ router.get("/:id/leaderboard", authMiddleware, async (req, res) => {
     args: [req.params.id],
   });
   res.json(result.rows);
+});
+
+// Admin: payout preview honoring volume rules (tiered CPM + monthly bonus).
+// Shows each clipper's effective total before you close/settle the campaign.
+router.get("/:id/earnings", authMiddleware, adminOnly, async (req, res) => {
+  const campRes = await db.execute({
+    sql: `SELECT id, name, cpm, flat_rate, payment_type, min_views,
+            daily_quota, low_cpm, monthly_quota, monthly_bonus
+          FROM campaigns WHERE id = ?`,
+    args: [req.params.id],
+  });
+  if (!campRes.rows.length) return res.status(404).json({ error: "Campaign not found" });
+  const campaign = campRes.rows[0];
+
+  const clipsRes = await db.execute({
+    sql: `SELECT s.id, s.clipper_id, s.views, s.status, s.submitted_at, u.name as clipper_name
+          FROM submissions s JOIN users u ON s.clipper_id = u.id
+          WHERE s.campaign_id = ? AND s.status = 'approved'`,
+    args: [req.params.id],
+  });
+
+  const nameById = {};
+  clipsRes.rows.forEach((r) => { nameById[r.clipper_id] = r.clipper_name; });
+
+  const { byClipper } = computeCampaignEarnings(campaign, clipsRes.rows);
+
+  const rows = Object.keys(byClipper).map((cid) => ({
+    clipper_id: Number(cid),
+    clipper_name: nameById[cid] || "Unknown",
+    qualifying: byClipper[cid].qualifying,
+    views: byClipper[cid].views,
+    base: byClipper[cid].base,
+    bonus: byClipper[cid].bonus,
+    total: byClipper[cid].total,
+    monthsReached: byClipper[cid].monthsReached,
+  })).filter((r) => r.total > 0).sort((a, b) => b.total - a.total);
+
+  const tiered = Number(campaign.daily_quota || 0) > 0 ||
+    (Number(campaign.monthly_quota || 0) > 0 && Number(campaign.monthly_bonus || 0) > 0);
+
+  res.json({ tiered, rows });
 });
 
 // Admin: approve or reject an applicant

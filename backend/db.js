@@ -61,6 +61,11 @@ const initDb = async () => {
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN captions TEXT DEFAULT ''"); } catch (_) {}
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN video_guidelines TEXT DEFAULT ''"); } catch (_) {}
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN tracking_enabled INTEGER NOT NULL DEFAULT 1"); } catch (_) {}
+  // Optional volume-based pricing (all default 0 = feature off)
+  try { await db.execute("ALTER TABLE campaigns ADD COLUMN daily_quota INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
+  try { await db.execute("ALTER TABLE campaigns ADD COLUMN low_cpm REAL NOT NULL DEFAULT 0"); } catch (_) {}
+  try { await db.execute("ALTER TABLE campaigns ADD COLUMN monthly_quota INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
+  try { await db.execute("ALTER TABLE campaigns ADD COLUMN monthly_bonus REAL NOT NULL DEFAULT 0"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN last_view_update DATETIME"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN ext_status TEXT NOT NULL DEFAULT 'not_submitted'"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN social_account_id INTEGER"); } catch (_) {}
@@ -151,7 +156,7 @@ const seedAdmin = async () => {
 };
 
 // Bump this whenever initDb() gains a new migration so it re-runs once.
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 
 // Run schema init + admin seeding exactly once per process. On a warm DB the
 // fast path is just 2 cheap queries (ensure _meta + read version), so cold
