@@ -77,7 +77,14 @@ function computeCampaignEarnings(campaign, clips) {
 
     let earn;
     if (isFlat) {
-      earn = flatRate; // flat campaigns ignore CPM tiering
+      // Flat = ₹ per video. With a daily quota, low_cpm is the low per-video
+      // rate paid on days the clipper falls short of the quota.
+      if (dailyQuota > 0) {
+        const reached = (dayCount[`${clipperId}|${day}`] || 0) >= dailyQuota;
+        earn = reached ? flatRate : lowCpm;
+      } else {
+        earn = flatRate;
+      }
     } else if (dailyQuota > 0) {
       const reached = (dayCount[`${clipperId}|${day}`] || 0) >= dailyQuota;
       const rate = reached ? cpm : lowCpm;

@@ -359,37 +359,38 @@ export default function AdminCampaigns() {
             </div>
           </div>
 
-          {/* Volume-based pricing (optional) — CPM campaigns only */}
-          {form.payment_type === "cpm" && (
-            <div className="border-t border-[#1E1E1E] pt-3 mb-3">
-              <p className="text-xs font-semibold text-white mb-1">Volume-based pricing <span className="text-[#444] font-normal">(optional — leave blank/0 to disable)</span></p>
-              <p className="text-[10px] text-[#555] mb-3 leading-relaxed">
-                Rewards clippers by volume. Counts only approved clips that meet Min Views, by submission date (IST).
-                These rates are applied when you close/settle the campaign.
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs text-[#777] mb-1 block">Daily quota <span className="text-[#444]">(clips/day)</span></label>
-                  <input type="number" placeholder="e.g. 20 (0 = off)" value={form.daily_quota} onChange={(e) => f("daily_quota", e.target.value)} />
-                </div>
-                <div>
-                  <label className="text-xs text-[#777] mb-1 block">Low CPM <span className="text-[#444]">(₹ when under daily quota)</span></label>
-                  <input type="number" placeholder="e.g. 5" value={form.low_cpm} onChange={(e) => f("low_cpm", e.target.value)} />
-                </div>
-                <div>
-                  <label className="text-xs text-[#777] mb-1 block">Monthly quota <span className="text-[#444]">(clips/month)</span></label>
-                  <input type="number" placeholder="e.g. 600 (0 = off)" value={form.monthly_quota} onChange={(e) => f("monthly_quota", e.target.value)} />
-                </div>
-                <div>
-                  <label className="text-xs text-[#777] mb-1 block">Monthly bonus <span className="text-[#444]">(₹ flat, when quota reached)</span></label>
-                  <input type="number" placeholder="e.g. 2000" value={form.monthly_bonus} onChange={(e) => f("monthly_bonus", e.target.value)} />
-                </div>
+          {/* Volume-based pricing (optional) — works for CPM and Flat Rate */}
+          <div className="border-t border-[#1E1E1E] pt-3 mb-3">
+            <p className="text-xs font-semibold text-white mb-1">Volume-based pricing <span className="text-[#444] font-normal">(optional — leave blank/0 to disable)</span></p>
+            <p className="text-[10px] text-[#555] mb-3 leading-relaxed">
+              Rewards clippers by volume. Counts only approved clips that meet Min Views, by submission date (IST).
+              These rates are applied when you close/settle the campaign.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs text-[#777] mb-1 block">Daily quota <span className="text-[#444]">(clips/day)</span></label>
+                <input type="number" placeholder="e.g. 20 (0 = off)" value={form.daily_quota} onChange={(e) => f("daily_quota", e.target.value)} />
               </div>
-              <div className="text-[10px] text-[#555] mt-2 leading-relaxed">
-                On a day a clipper hits the daily quota, all that day's clips earn the default CPM (₹{form.cpm || "—"}); below it, all earn the Low CPM. Hitting the monthly quota adds the flat bonus once.
+              <div>
+                <label className="text-xs text-[#777] mb-1 block">
+                  {form.payment_type === "flat" ? "Low rate" : "Low CPM"}{" "}
+                  <span className="text-[#444]">({form.payment_type === "flat" ? "₹ per video" : "₹ per 1K views"}, under daily quota)</span>
+                </label>
+                <input type="number" placeholder="e.g. 5" value={form.low_cpm} onChange={(e) => f("low_cpm", e.target.value)} />
+              </div>
+              <div>
+                <label className="text-xs text-[#777] mb-1 block">Monthly quota <span className="text-[#444]">(clips/month)</span></label>
+                <input type="number" placeholder="e.g. 600 (0 = off)" value={form.monthly_quota} onChange={(e) => f("monthly_quota", e.target.value)} />
+              </div>
+              <div>
+                <label className="text-xs text-[#777] mb-1 block">Monthly bonus <span className="text-[#444]">(₹ flat, when quota reached)</span></label>
+                <input type="number" placeholder="e.g. 2000" value={form.monthly_bonus} onChange={(e) => f("monthly_bonus", e.target.value)} />
               </div>
             </div>
-          )}
+            <div className="text-[10px] text-[#555] mt-2 leading-relaxed">
+              On a day a clipper hits the daily quota, all that day's clips earn the {form.payment_type === "flat" ? `full rate (₹${form.flat_rate || "—"}/video)` : `default CPM (₹${form.cpm || "—"})`}; below it, all earn the low {form.payment_type === "flat" ? "rate" : "CPM"}. Hitting the monthly quota adds the flat bonus once.
+            </div>
+          </div>
 
           {/* Content Resources */}
           <div className="border-t border-[#1E1E1E] pt-3 mb-3">
