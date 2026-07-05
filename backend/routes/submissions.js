@@ -178,6 +178,24 @@ router.post("/", authMiddleware, async (req, res) => {
       return res.status(403).json({ error: `@${sa.rows[0].username} isn't verified yet. Verify it in Settings → Social Accounts before submitting from it.` });
   }
 
+  // Hard per-account daily cap: block more than max_per_day non-rejected clips
+  // from the same account in this campaign today (IST calendar day).
+  const maxPerDay = Number(campRes.rows[0].max_per_day || 0);
+  if (maxPerDay > 0) {
+    const countRes = await db.execute({
+      sql: `SELECT COUNT(*) AS n FROM submissions
+            WHERE clipper_id = ? AND campaign_id = ? AND status != 'rejected'
+              AND ${social_account_id ? "social_account_id = ?" : "social_account_id IS NULL"}
+              AND date(submitted_at, '+5 hours', '+30 minutes') = date('now', '+5 hours', '+30 minutes')`,
+      args: social_account_id
+        ? [req.user.id, campaign_id, social_account_id]
+        : [req.user.id, campaign_id],
+    });
+    if (Number(countRes.rows[0]?.n || 0) >= maxPerDay) {
+      return res.status(400).json({ error: `Daily limit reached — max ${maxPerDay} video${maxPerDay !== 1 ? "s" : ""}/day per account for this campaign. Try again tomorrow.` });
+    }
+  }
+
   // Direct-approval campaigns skip the review queue
   const initialStatus = campRes.rows[0].approval_type === "direct" ? "approved" : "pending";
 

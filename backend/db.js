@@ -66,6 +66,9 @@ const initDb = async () => {
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN low_cpm REAL NOT NULL DEFAULT 0"); } catch (_) {}
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN monthly_quota INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN monthly_bonus REAL NOT NULL DEFAULT 0"); } catch (_) {}
+  // Auto-close deadline (days from creation) + hard per-account daily submission cap
+  try { await db.execute("ALTER TABLE campaigns ADD COLUMN duration_days INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
+  try { await db.execute("ALTER TABLE campaigns ADD COLUMN max_per_day INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN last_view_update DATETIME"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN ext_status TEXT NOT NULL DEFAULT 'not_submitted'"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN social_account_id INTEGER"); } catch (_) {}
@@ -164,7 +167,7 @@ const seedAdmin = async () => {
 };
 
 // Bump this whenever initDb() gains a new migration so it re-runs once.
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 8;
 
 // Run schema init + admin seeding exactly once per process. On a warm DB the
 // fast path is just 2 cheap queries (ensure _meta + read version), so cold

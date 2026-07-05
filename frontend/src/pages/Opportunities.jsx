@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Search, Eye } from "lucide-react";
 import api from "../utils/api";
 import { getCached, setCached } from "../utils/cache";
+import { daysLeft, deadlineLabel } from "../utils/format";
 
 const GRADIENTS = [
   "linear-gradient(160deg,#1a3a1a,#2d5a2d)",
@@ -107,6 +108,7 @@ function CampaignCard({ campaign: c, gradient, onClick, dim }) {
   const rateLabel = c.payment_type === "flat"
     ? `₹${c.flat_rate}/video`
     : `₹${c.cpm}/1K views`;
+  const dleft = daysLeft(c.created_at, c.duration_days);
 
   return (
     <div
@@ -155,6 +157,11 @@ function CampaignCard({ campaign: c, gradient, onClick, dim }) {
         {c.join_type === "approval" && (
           <div className="text-[10px] bg-blue-900/60 text-blue-300 px-2 py-0.5 rounded-full border border-blue-700/40">
             Apply to Join
+          </div>
+        )}
+        {dleft !== null && (
+          <div className={`text-[10px] px-2 py-0.5 rounded-full border ${dleft <= 3 ? "bg-red-900/70 text-red-200 border-red-700/50" : "bg-black/50 text-[#FFD9B0] border-[#FF6B00]/40"}`}>
+            ⏳ {deadlineLabel(dleft)}
           </div>
         )}
       </div>

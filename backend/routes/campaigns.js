@@ -5,7 +5,28 @@ const { authMiddleware, adminOnly } = require("../middleware/auth");
 const { settleCampaignPayments } = require("../services/paymentSync");
 const { computeCampaignEarnings } = require("../services/earnings");
 
+// Auto-close any active campaign whose deadline (created_at + duration_days) has
+// passed, and settle its payouts — so a forgotten campaign can't keep paying out.
+async function closeExpiredCampaigns() {
+  try {
+    const expired = await db.execute(`
+      SELECT id FROM campaigns
+      WHERE status = 'active' AND duration_days > 0
+        AND datetime(created_at, '+' || duration_days || ' days') <= datetime('now')
+    `);
+    for (const row of expired.rows) {
+      await db.execute({ sql: "UPDATE campaigns SET status = 'closed' WHERE id = ?", args: [row.id] });
+      try { await settleCampaignPayments(row.id); }
+      catch (e) { console.error("auto-close settle error:", e.message); }
+      console.log(`⏰ [campaigns] Auto-closed expired campaign #${row.id}`);
+    }
+  } catch (e) {
+    console.error("closeExpiredCampaigns error:", e.message);
+  }
+}
+
 router.get("/", authMiddleware, async (req, res) => {
+  await closeExpiredCampaigns();
   const isAdmin = req.user.role === "admin";
   const result = await db.execute({
     sql: `
@@ -15,6 +36,7 @@ router.get("/", authMiddleware, async (req, res) => {
         c.drive_link, c.audio_link, c.logo_image, c.content_notes, c.screen_text,
         c.tags, c.captions, c.video_guidelines,
         c.daily_quota, c.low_cpm, c.monthly_quota, c.monthly_bonus,
+        c.duration_days, c.max_per_day,
         COUNT(s.id) as total_submissions,
         SUM(CASE WHEN s.status='approved' THEN 1 ELSE 0 END) as approved_count,
         SUM(CASE WHEN s.status='approved' THEN s.views ELSE 0 END) as total_views,
@@ -87,14 +109,14 @@ router.get("/:id/submissions", authMiddleware, async (req, res) => {
 });
 
 router.post("/", authMiddleware, adminOnly, async (req, res) => {
-  const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text, tags, captions, video_guidelines, daily_quota, low_cpm, monthly_quota, monthly_bonus } = req.body;
+  const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text, tags, captions, video_guidelines, daily_quota, low_cpm, monthly_quota, monthly_bonus, duration_days, max_per_day } = req.body;
   if (!name) return res.status(400).json({ error: "Campaign name required" });
   if (payment_type === "flat" && !flat_rate) return res.status(400).json({ error: "Flat rate required" });
   if (payment_type !== "flat" && !cpm) return res.status(400).json({ error: "CPM rate required" });
 
   const result = await db.execute({
-    sql: `INSERT INTO campaigns (name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text, tags, captions, video_guidelines, daily_quota, low_cpm, monthly_quota, monthly_bonus, created_by)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT INTO campaigns (name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text, tags, captions, video_guidelines, daily_quota, low_cpm, monthly_quota, monthly_bonus, duration_days, max_per_day, created_by)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       name,
       description || "",
@@ -119,6 +141,8 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
       parseFloat(low_cpm || 0),
       parseInt(monthly_quota || 0),
       parseFloat(monthly_bonus || 0),
+      parseInt(duration_days || 0),
+      parseInt(max_per_day || 0),
       req.user.id,
     ],
   });
@@ -126,7 +150,7 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
 });
 
 router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
-  const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text, tags, captions, video_guidelines, daily_quota, low_cpm, monthly_quota, monthly_bonus } = req.body;
+  const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text, tags, captions, video_guidelines, daily_quota, low_cpm, monthly_quota, monthly_bonus, duration_days, max_per_day } = req.body;
 
   const num = (v) => (v !== undefined && v !== "" && v !== null ? parseFloat(v) : null);
   const int = (v) => (v !== undefined && v !== "" && v !== null ? parseInt(v) : null);
@@ -147,7 +171,8 @@ router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
         tags=COALESCE(?,tags), captions=COALESCE(?,captions),
         video_guidelines=COALESCE(?,video_guidelines),
         daily_quota=COALESCE(?,daily_quota), low_cpm=COALESCE(?,low_cpm),
-        monthly_quota=COALESCE(?,monthly_quota), monthly_bonus=COALESCE(?,monthly_bonus)
+        monthly_quota=COALESCE(?,monthly_quota), monthly_bonus=COALESCE(?,monthly_bonus),
+        duration_days=COALESCE(?,duration_days), max_per_day=COALESCE(?,max_per_day)
         WHERE id=?`,
       args: [
         name || null, description || null,
@@ -167,6 +192,7 @@ router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
         captions !== undefined ? captions : null,
         video_guidelines !== undefined ? video_guidelines : null,
         int(daily_quota), num(low_cpm), int(monthly_quota), num(monthly_bonus),
+        int(duration_days), int(max_per_day),
         req.params.id,
       ],
     });

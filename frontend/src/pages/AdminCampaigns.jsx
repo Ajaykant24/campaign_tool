@@ -3,6 +3,7 @@ import { Plus, Pencil, Trash2, Megaphone, ImageIcon, Users, ChevronDown, Chevron
 import { useNavigate } from "react-router-dom";
 import api from "../utils/api";
 import { getCached, setCached } from "../utils/cache";
+import { daysLeft, deadlineLabel } from "../utils/format";
 
 // Same gradient palette the clipper Opportunities cards use, so admin campaign
 // cards match the clipper look when no cover image is set.
@@ -24,6 +25,7 @@ const EMPTY_FORM = {
   drive_link: "", audio_link: "", logo_image: "", content_notes: "", screen_text: "",
   tags: "", captions: "", video_guidelines: "",
   daily_quota: "", low_cpm: "", monthly_quota: "", monthly_bonus: "",
+  duration_days: "", max_per_day: "",
 };
 
 export default function AdminCampaigns() {
@@ -122,6 +124,8 @@ export default function AdminCampaigns() {
       low_cpm: c.low_cpm || "",
       monthly_quota: c.monthly_quota || "",
       monthly_bonus: c.monthly_bonus || "",
+      duration_days: c.duration_days || "",
+      max_per_day: c.max_per_day || "",
     });
     setShowForm(true);
   };
@@ -327,6 +331,20 @@ export default function AdminCampaigns() {
               <input type="number" placeholder="e.g. 5000 (0 = no cap)" value={form.max_payout} onChange={(e) => f("max_payout", e.target.value)} />
             </div>
 
+            {/* Auto-close deadline */}
+            <div>
+              <label className="text-xs text-[#777] mb-1 block">Auto-close after <span className="text-[#444]">(days, 0 = never)</span></label>
+              <input type="number" placeholder="e.g. 30" value={form.duration_days} onChange={(e) => f("duration_days", e.target.value)} />
+              <p className="text-[10px] text-[#555] mt-1">Closes this many days after the campaign was created. Clippers see a countdown.</p>
+            </div>
+
+            {/* Max videos/day per account */}
+            <div>
+              <label className="text-xs text-[#777] mb-1 block">Max videos/day per account <span className="text-[#444]">(0 = unlimited)</span></label>
+              <input type="number" placeholder="e.g. 20" value={form.max_per_day} onChange={(e) => f("max_per_day", e.target.value)} />
+              <p className="text-[10px] text-[#555] mt-1">Hard cap — blocks a clipper from submitting more than this per day from one account.</p>
+            </div>
+
             {/* Status */}
             <div>
               <label className="text-xs text-[#777] mb-1 block">Status</label>
@@ -524,6 +542,7 @@ export default function AdminCampaigns() {
             const progress = maxPayout > 0 ? Math.min((totalPaid / maxPayout) * 100, 100) : 8;
             const rateLabel = c.payment_type === "flat" ? `₹${c.flat_rate}/video` : `₹${c.cpm}/1K views`;
             const trackingOff = Number(c.tracking_enabled) === 0;
+            const dleft = daysLeft(c.created_at, c.duration_days);
             return (
             <div key={c.id} className="rounded-2xl overflow-hidden border border-[#21262d] bg-[#161b22] hover:border-[#333] transition-all flex flex-col">
               {/* Clipper-style visual banner */}
@@ -556,6 +575,11 @@ export default function AdminCampaigns() {
                   )}
                   {c.join_type === "approval" && (
                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-900/60 text-blue-300 border border-blue-700/40">Apply to Join</span>
+                  )}
+                  {dleft !== null && (
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full border ${dleft <= 3 ? "bg-red-900/60 text-red-300 border-red-700/40" : "bg-[#FF6B00]/20 text-[#FF9900] border-[#FF6B00]/40"}`}>
+                      ⏳ {deadlineLabel(dleft)}
+                    </span>
                   )}
                 </div>
 

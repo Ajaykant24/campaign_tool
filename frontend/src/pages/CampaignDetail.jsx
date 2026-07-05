@@ -6,7 +6,7 @@ import {
   Trophy, Film, Lock, Copy, Check as CheckIcon,
 } from "lucide-react";
 import api from "../utils/api";
-import { formatDateTime } from "../utils/format";
+import { formatDateTime, daysLeft, deadlineLabel } from "../utils/format";
 
 const STATUS_TABS = ["All", "Pending", "Accepted", "Rejected"];
 
@@ -183,9 +183,20 @@ export default function CampaignDetail() {
 
           {/* Title + rate */}
           <h1 className="text-2xl font-bold text-white leading-tight mb-1">{campaign.name}</h1>
-          <p className="text-[#FF6B00] font-semibold text-sm mb-4">
-            {campaign.payment_type === "flat" ? `₹${campaign.flat_rate} / video` : `₹${campaign.cpm} / 1K views`}
-          </p>
+          <div className="flex items-center gap-2 mb-4 flex-wrap">
+            <p className="text-[#FF6B00] font-semibold text-sm">
+              {campaign.payment_type === "flat" ? `₹${campaign.flat_rate} / video` : `₹${campaign.cpm} / 1K views`}
+            </p>
+            {(() => {
+              const dleft = daysLeft(campaign.created_at, campaign.duration_days);
+              if (dleft === null) return null;
+              return (
+                <span className={`text-[11px] px-2 py-0.5 rounded-full border ${dleft <= 3 ? "bg-red-900/60 text-red-200 border-red-700/50" : "bg-white/10 text-[#FFD9B0] border-[#FF6B00]/40"}`}>
+                  ⏳ {deadlineLabel(dleft)}
+                </span>
+              );
+            })()}
+          </div>
 
           {/* Stats grid */}
           <div className="grid grid-cols-3 gap-2 mb-4">
