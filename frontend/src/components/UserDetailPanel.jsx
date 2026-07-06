@@ -9,6 +9,8 @@ import { formatDateTime } from "../utils/format";
 const emptyPayment = { campaign_name: "", views: "", cpm: "", earning: "", note: "" };
 const emptyAccount = { username: "", access_token: "", ig_user_id: "" };
 
+const daysUntil = (iso) => (iso ? Math.max(0, Math.round((new Date(iso).getTime() - Date.now()) / 86400000)) : null);
+
 export default function UserDetailPanel({ user, onClose }) {
   const [tab, setTab] = useState("overview");
   const [data, setData] = useState(null);
@@ -524,12 +526,20 @@ export default function UserDetailPanel({ user, onClose }) {
                                 )}
                               </div>
                               <div className="text-xs mt-0.5">
-                                {acct.has_token ? (
-                                  <span className="flex items-center gap-1 text-green-400">
-                                    <CheckCircle size={10} /> Token saved — auto tracking on
+                                {!acct.has_token ? (
+                                  <span className="text-[#484f58]">No token — manual views only</span>
+                                ) : acct.token_expired ? (
+                                  <span className="flex items-center gap-1 text-red-400">
+                                    <AlertTriangle size={10} /> Token expired — reconnect
+                                  </span>
+                                ) : acct.token_expiring_soon ? (
+                                  <span className="flex items-center gap-1 text-yellow-400">
+                                    <Clock size={10} /> Token expires in {daysUntil(acct.token_expires_at)}d
                                   </span>
                                 ) : (
-                                  <span className="text-[#484f58]">No token — manual views only</span>
+                                  <span className="flex items-center gap-1 text-green-400">
+                                    <CheckCircle size={10} /> Auto tracking on{acct.token_expires_at ? ` · ${daysUntil(acct.token_expires_at)}d left` : ""}
+                                  </span>
                                 )}
                               </div>
                             </div>

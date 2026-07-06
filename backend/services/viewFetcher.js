@@ -44,6 +44,37 @@ const BASE_HEADERS = {
   "Referer": "https://www.instagram.com/",
 };
 
+// Facebook error code 190 = OAuthException (token expired / invalid / revoked).
+function isTokenError(err) {
+  return err && (err.code === 190 || err.type === "OAuthException");
+}
+
+// ─── Exchange a short-lived token for a long-lived (~60-day) one ───────────────
+// Graph API Explorer tokens last ~1-2h; this trades them for a ~60-day token so
+// tracking doesn't die shortly after setup. No-op (returns the input token) when
+// FB_APP_ID/FB_APP_SECRET aren't configured or the exchange fails — never break
+// the save flow.
+async function exchangeForLongLivedToken(shortToken) {
+  const appId = process.env.FB_APP_ID;
+  const appSecret = process.env.FB_APP_SECRET;
+  if (!shortToken) return { token: shortToken || "", expiresInSec: null, error: null };
+  if (!appId || !appSecret) {
+    return { token: shortToken, expiresInSec: null, error: "FB_APP_ID/FB_APP_SECRET not set — stored token as-is (may expire soon)" };
+  }
+  try {
+    const url = `https://graph.facebook.com/v22.0/oauth/access_token?grant_type=fb_exchange_token&client_id=${encodeURIComponent(appId)}&client_secret=${encodeURIComponent(appSecret)}&fb_exchange_token=${encodeURIComponent(shortToken)}`;
+    const { status, body } = await httpsGet(url, { "Accept": "application/json" });
+    let data; try { data = JSON.parse(body); } catch { data = null; }
+    if (status !== 200 || !data?.access_token) {
+      return { token: shortToken, expiresInSec: null, error: data?.error?.message || `Exchange failed (HTTP ${status})` };
+    }
+    console.log(`[viewFetcher] Exchanged token for long-lived (expires_in=${data.expires_in})`);
+    return { token: data.access_token, expiresInSec: data.expires_in ?? null, error: null };
+  } catch (e) {
+    return { token: shortToken, expiresInSec: null, error: e.message };
+  }
+}
+
 // ─── Instagram Graph API view fetch ──────────────────────────────────────────
 async function fetchInstagramViewsViaGraph(accessToken, igUserId, videoUrl) {
   const shortcode = extractInstagramShortcode(videoUrl);
@@ -51,20 +82,26 @@ async function fetchInstagramViewsViaGraph(accessToken, igUserId, videoUrl) {
   try {
     // view_count is the current Reels views field (Meta deprecated video_views in
     // Jan 2025). Keep play_count/video_views as fallbacks for older media.
-    const apiUrl = `https://graph.facebook.com/v22.0/${igUserId}/media?fields=id,permalink,view_count,play_count,video_views&limit=100&access_token=${accessToken}`;
-    const { status, body } = await httpsGet(apiUrl, { "Accept": "application/json" });
-    if (status !== 200) {
-      const parsed = (() => { try { return JSON.parse(body)?.error; } catch { return null; } })();
-      return { views: null, error: parsed?.message || `Graph API HTTP ${status}` };
+    // Walk up to 3 pages (~300 items) so recent-but-not-top-100 reels are found.
+    let apiUrl = `https://graph.facebook.com/v22.0/${igUserId}/media?fields=id,permalink,view_count,play_count,video_views&limit=100&access_token=${accessToken}`;
+    for (let page = 0; page < 3 && apiUrl; page++) {
+      const { status, body } = await httpsGet(apiUrl, { "Accept": "application/json" });
+      if (status !== 200) {
+        const parsed = (() => { try { return JSON.parse(body)?.error; } catch { return null; } })();
+        return { views: null, error: parsed?.message || `Graph API HTTP ${status}`, tokenInvalid: isTokenError(parsed) };
+      }
+      const data = JSON.parse(body);
+      const items = data?.data || [];
+      const match = items.find((item) => extractInstagramShortcode(item.permalink || "") === shortcode);
+      if (match) {
+        const views = match.view_count ?? match.play_count ?? match.video_views;
+        if (views === undefined || views === null) return { views: null, error: "Views not available on this media" };
+        console.log(`[viewFetcher] Graph API succeeded for ${shortcode}: ${views}`);
+        return { views: parseInt(views), error: null };
+      }
+      apiUrl = data?.paging?.next || null;
     }
-    const data = JSON.parse(body);
-    const items = data?.data || [];
-    const match = items.find((item) => extractInstagramShortcode(item.permalink || "") === shortcode);
-    if (!match) return { views: null, error: "Video not found in account media list (may be older than 100 items)" };
-    const views = match.view_count ?? match.play_count ?? match.video_views;
-    if (views === undefined || views === null) return { views: null, error: "Views not available on this media" };
-    console.log(`[viewFetcher] Graph API succeeded for ${shortcode}: ${views}`);
-    return { views: parseInt(views), error: null };
+    return { views: null, error: "Video not found in this account's recent media (checked ~300 items)" };
   } catch (e) {
     console.error(`[viewFetcher] Graph API error for ${shortcode}:`, e.message);
     return { views: null, error: e.message };
@@ -96,6 +133,9 @@ async function fetchInstagramViews(url, socialAccount = null) {
   if (socialAccount?.access_token && socialAccount?.ig_user_id) {
     const graphResult = await fetchInstagramViewsViaGraph(socialAccount.access_token, socialAccount.ig_user_id, url);
     if (graphResult.views !== null) return graphResult;
+    // A dead/invalid token won't be fixed by scraping (and scraping is blocked
+    // from datacenter IPs) — surface it so the tracker can flag "reconnect".
+    if (graphResult.tokenInvalid) return graphResult;
     console.error(`[viewFetcher] Graph API failed, falling back to scraping: ${graphResult.error}`);
   }
 
@@ -315,6 +355,7 @@ async function fetchViews(videoUrl, socialAccount = null) {
       views: result.views,
       canAutoFetch: result.views !== null,
       error: result.error,
+      tokenInvalid: !!result.tokenInvalid,
     };
   }
 
@@ -326,4 +367,4 @@ async function fetchViews(videoUrl, socialAccount = null) {
   };
 }
 
-module.exports = { fetchViews, detectPlatform, testGraphToken, fetchInstagramBio };
+module.exports = { fetchViews, detectPlatform, testGraphToken, fetchInstagramBio, exchangeForLongLivedToken };

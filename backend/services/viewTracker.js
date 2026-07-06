@@ -8,20 +8,21 @@ let isRunning = false;
 async function updateViewsForSubmission(sub, socialAccount = null) {
   try {
     const result = await fetchViews(sub.video_url, socialAccount);
-    if (!result.canAutoFetch || result.views === null) return false; // can't auto-fetch (Instagram/TikTok)
+    if (result.tokenInvalid) return { changed: false, tokenInvalid: true };
+    if (!result.canAutoFetch || result.views === null) return { changed: false }; // can't auto-fetch
 
     const newViews = result.views;
-    if (newViews === sub.views) return false; // no change, skip DB write
+    if (newViews === sub.views) return { changed: false }; // no change, skip DB write
 
     await db.execute({
       sql: "UPDATE submissions SET views = ?, last_view_update = CURRENT_TIMESTAMP WHERE id = ?",
       args: [newViews, sub.id],
     });
     console.log(`📊 [ViewTracker] Sub #${sub.id} (${sub.video_url.slice(0, 50)}): ${sub.views} → ${newViews} views`);
-    return true;
+    return { changed: true };
   } catch (err) {
     console.error(`[ViewTracker] Error updating sub #${sub.id}:`, err.message);
-    return false;
+    return { changed: false };
   }
 }
 
@@ -32,6 +33,7 @@ async function runTracker() {
 
   let checked = 0;
   let updated = 0;
+  let note = null;
   try {
     // Only get submissions for ACTIVE, tracking-enabled campaigns
     // (paused/completed campaigns, or ones with tracking turned off, are skipped
@@ -53,6 +55,9 @@ async function runTracker() {
     // Load all social accounts with tokens for Graph API use
     const accountsRes = await db.execute("SELECT id, access_token, ig_user_id FROM social_accounts WHERE access_token != ''");
     const accountsById = Object.fromEntries(accountsRes.rows.map((a) => [a.id, a]));
+    // When exactly one account holds a token, use it for clips the clipper didn't
+    // tag to an account (common in the admin-controlled single-account setup).
+    const soleAccount = accountsRes.rows.length === 1 ? accountsRes.rows[0] : null;
 
     // If there's no Graph API token AND no session cookie, every Instagram
     // fetch will be blocked — so skip the network work entirely instead of
@@ -73,6 +78,9 @@ async function runTracker() {
     // serverless function limit (which showed up as the Sync Views crash).
     const deadline = Date.now() + 45000;
 
+    const invalidTokenAccts = new Set(); // account ids whose token is expired/invalid
+    let graphAttempts = 0;               // submissions we actually had a token for
+
     // Process in batches of 5 to avoid rate limits
     for (let i = 0; i < subs.length; i += 5) {
       if (Date.now() > deadline) {
@@ -80,15 +88,37 @@ async function runTracker() {
         break;
       }
       const batch = subs.slice(i, i + 5);
-      const results = await Promise.all(batch.map((sub) => {
-        const acct = sub.social_account_id ? accountsById[sub.social_account_id] : null;
-        return updateViewsForSubmission(sub, acct);
+      const results = await Promise.all(batch.map(async (sub) => {
+        let acct = sub.social_account_id ? accountsById[sub.social_account_id] : null;
+        if (!acct && soleAccount) acct = soleAccount; // fallback for untagged clips
+        if (acct) graphAttempts++;
+        const r = await updateViewsForSubmission(sub, acct);
+        if (r.tokenInvalid && acct) invalidTokenAccts.add(acct.id);
+        return r;
       }));
-      updated += results.filter(Boolean).length;
+      updated += results.filter((r) => r.changed).length;
       if (i + 5 < subs.length) await sleep(1000); // 1s between batches
     }
 
     console.log(`✅ [ViewTracker] Refresh complete — checked ${checked}, updated ${updated}`);
+
+    // Surface why nothing updated instead of a silent "0 updated".
+    if (invalidTokenAccts.size > 0) {
+      note = `${invalidTokenAccts.size} account(s) have an expired or invalid Graph API token — reconnect them in Social Accounts.`;
+      try {
+        const { notifyRole } = require("./notify");
+        await notifyRole("admin", {
+          type: "tracking",
+          title: "View tracking needs attention",
+          body: note,
+          link: "/settings/social",
+        });
+      } catch (_) {}
+    } else if (graphAttempts === 0 && hasToken) {
+      note = "No submissions are tagged to an account that has a Graph API token — pick the posting account when submitting a clip.";
+    } else if (updated === 0 && checked > 0 && !hasToken) {
+      note = "No Graph API token set on any account — add one in Social Accounts to enable auto-tracking.";
+    }
 
     // Auto-approve pending submissions that have hit the min_views threshold
     const autoApproveRes = await db.execute(`
@@ -114,7 +144,7 @@ async function runTracker() {
   } finally {
     isRunning = false;
   }
-  return { skipped: false, checked, updated };
+  return { skipped: false, checked, updated, note };
 }
 
 function sleep(ms) {

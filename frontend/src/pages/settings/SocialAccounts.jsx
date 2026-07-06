@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus, Trash2, Pencil, CheckCircle, X, ExternalLink, Instagram, Activity, ShieldCheck, ShieldAlert, Copy } from "lucide-react";
+import { Plus, Trash2, Pencil, CheckCircle, X, ExternalLink, Instagram, Activity, ShieldCheck, ShieldAlert, Copy, AlertTriangle, Clock } from "lucide-react";
 import api from "../../utils/api";
 
 const IG_ICON = (
@@ -103,6 +103,11 @@ export default function SocialAccounts() {
     setEditForm({ access_token: "", ig_user_id: acct.ig_user_id || "" });
   };
 
+  const daysUntil = (iso) => {
+    if (!iso) return null;
+    return Math.max(0, Math.round((new Date(iso).getTime() - Date.now()) / 86400000));
+  };
+
   return (
     <div>
       <h1 className="text-2xl font-bold text-white mb-1">Social Accounts</h1>
@@ -141,12 +146,20 @@ export default function SocialAccounts() {
                     )}
                   </div>
                   <div className="text-xs text-[#484f58] mt-0.5">
-                    {acct.has_token ? (
-                      <span className="flex items-center gap-1 text-green-400">
-                        <CheckCircle size={10} /> Token added — auto view tracking enabled
+                    {!acct.has_token ? (
+                      "No token — views tracked manually only"
+                    ) : acct.token_expired ? (
+                      <span className="flex items-center gap-1 text-red-400">
+                        <AlertTriangle size={10} /> Token expired — reconnect to resume tracking
+                      </span>
+                    ) : acct.token_expiring_soon ? (
+                      <span className="flex items-center gap-1 text-yellow-400">
+                        <Clock size={10} /> Token expires in {daysUntil(acct.token_expires_at)}d — regenerate soon
                       </span>
                     ) : (
-                      "No token — views tracked manually only"
+                      <span className="flex items-center gap-1 text-green-400">
+                        <CheckCircle size={10} /> Auto view tracking on{acct.token_expires_at ? ` · expires in ${daysUntil(acct.token_expires_at)}d` : ""}
+                      </span>
                     )}
                   </div>
                 </div>
@@ -297,16 +310,20 @@ export default function SocialAccounts() {
         </div>
       )}
 
-      {/* Info box */}
+      {/* Info box — Graph API setup */}
       <div className="mt-6 rounded-xl p-4 border border-blue-900/40 bg-[#0d1b2a]">
-        <div className="text-blue-400 text-xs font-semibold mb-2">How view tracking works</div>
-        <ul className="space-y-1 text-xs text-[#8b949e]">
-          <li>• Add your Instagram page username so you can pick it when submitting clips</li>
-          <li>• Admin sees which page each clip came from in the submissions panel</li>
-          <li>• Add a Page Access Token to enable automatic view count updates</li>
-          <li>• Without a token, views must be entered manually by the admin</li>
-          <li>• Get your token at developers.facebook.com → Graph API Explorer → select your page</li>
-        </ul>
+        <div className="text-blue-400 text-xs font-semibold mb-2">Enable automatic view tracking (Meta Graph API)</div>
+        <ol className="space-y-1 text-xs text-[#8b949e] list-decimal list-inside">
+          <li>The Instagram account must be a <span className="text-white">Professional</span> (Business/Creator) account you control, linked to a Facebook Page.</li>
+          <li>Create a Meta app at developers.facebook.com and add the <span className="text-white">Instagram Graph API</span> product.</li>
+          <li>Copy the account's <span className="text-white">Instagram Business Account ID</span> (a numeric ID).</li>
+          <li>In the Graph API Explorer, generate a <span className="text-white">User token</span> with these permissions:
+            <span className="text-[#8b949e]"> instagram_basic, instagram_manage_insights, pages_show_list, pages_read_engagement, business_management</span>.</li>
+          <li>Paste the token + ID above and Save — we automatically upgrade it to a ~60-day long-lived token and warn you before it expires.</li>
+        </ol>
+        <div className="text-[10px] text-[#484f58] mt-2">
+          Only Professional accounts you control can be auto-tracked — the Graph API can't read views on arbitrary public reels. Without a token, the admin enters views manually.
+        </div>
       </div>
     </div>
   );
