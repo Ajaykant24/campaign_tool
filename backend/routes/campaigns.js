@@ -115,10 +115,10 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
   if (payment_type === "flat" && !flat_rate) return res.status(400).json({ error: "Flat rate required" });
   if (payment_type !== "flat" && !cpm) return res.status(400).json({ error: "CPM rate required" });
 
-  const insertNotify = (id) => {
+  const insertNotify = async (id) => {
     // Notify every clipper about a newly created ACTIVE campaign.
     if ((status || "active") === "active") {
-      notifyRole("clipper", {
+      await notifyRole("clipper", {
         type: "campaign",
         title: "New campaign posted",
         body: name,
@@ -160,7 +160,7 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
     ],
   });
   const newCampaignId = Number(result.lastInsertRowid);
-  insertNotify(newCampaignId);
+  await insertNotify(newCampaignId);
   res.json({ id: newCampaignId, message: "Campaign created" });
 });
 
@@ -259,7 +259,7 @@ router.post("/:id/apply", authMiddleware, async (req, res) => {
       sql: "INSERT INTO campaign_members (campaign_id, clipper_id, status) VALUES (?, ?, 'pending')",
       args: [req.params.id, req.user.id],
     });
-    notifyRole("admin", {
+    await notifyRole("admin", {
       type: "application",
       title: "New application",
       body: `${req.user.name || "A clipper"} applied to join a campaign`,
@@ -357,18 +357,18 @@ router.patch("/:id/members/:userId", authMiddleware, adminOnly, async (req, res)
     sql: "UPDATE campaign_members SET status = ?, reviewed_at = CURRENT_TIMESTAMP WHERE campaign_id = ? AND clipper_id = ?",
     args: [status, req.params.id, req.params.userId],
   });
-  // Notify the applicant of the decision.
-  db.execute({ sql: "SELECT name FROM campaigns WHERE id = ?", args: [req.params.id] })
-    .then((c) => {
-      const cname = c.rows[0]?.name || "a campaign";
-      createNotification(req.params.userId, {
-        type: "application",
-        title: status === "approved" ? "Application approved 🎉" : "Application not approved",
-        body: status === "approved" ? `You can now submit clips to ${cname}` : `Your application to ${cname} was declined`,
-        link: `/dashboard/campaign/${req.params.id}`,
-      });
-    })
-    .catch(() => {});
+  // Notify the applicant of the decision (awaited so the push goes out before
+  // this serverless invocation freezes).
+  try {
+    const c = await db.execute({ sql: "SELECT name FROM campaigns WHERE id = ?", args: [req.params.id] });
+    const cname = c.rows[0]?.name || "a campaign";
+    await createNotification(req.params.userId, {
+      type: "application",
+      title: status === "approved" ? "Application approved 🎉" : "Application not approved",
+      body: status === "approved" ? `You can now submit clips to ${cname}` : `Your application to ${cname} was declined`,
+      link: `/dashboard/campaign/${req.params.id}`,
+    });
+  } catch (_) {}
   res.json({ message: `Member ${status}` });
 });
 

@@ -52,7 +52,7 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
       note || "",
     ],
   });
-  createNotification(parseInt(clipper_id), {
+  await createNotification(parseInt(clipper_id), {
     type: "payment",
     title: "Payment added 💰",
     body: `₹${parseFloat(earning).toFixed(2)} for ${campaign_name}`,

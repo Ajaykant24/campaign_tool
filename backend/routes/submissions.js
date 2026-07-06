@@ -210,8 +210,9 @@ router.post("/", authMiddleware, async (req, res) => {
   // Fire-and-forget background view fetch.
   trackSubmission(newId).catch(() => {});
 
-  // Notify admins there's a new clip to review.
-  notifyRole("admin", {
+  // Notify admins there's a new clip to review (awaited so the push goes out
+  // before this serverless invocation freezes).
+  await notifyRole("admin", {
     type: "submission",
     title: "New submission",
     body: `${req.user.name || "A clipper"} submitted a clip to ${campRes.rows[0].name}`,
@@ -273,23 +274,26 @@ router.patch("/:id/review", authMiddleware, adminOnly, async (req, res) => {
   resyncSubmissionCampaign(req.params.id);
 
   // Notify the clipper of the review outcome (approved / rejected only).
+  // Awaited so the push goes out before this serverless invocation freezes.
   if (status === "approved" || status === "rejected") {
-    db.execute({
-      sql: `SELECT s.clipper_id, c.name AS campaign_name FROM submissions s
-            JOIN campaigns c ON s.campaign_id = c.id WHERE s.id = ?`,
-      args: [req.params.id],
-    }).then((r) => {
-      if (!r.rows.length) return;
-      const row = r.rows[0];
-      createNotification(row.clipper_id, {
-        type: "review",
-        title: status === "approved" ? "Clip approved ✅" : "Clip rejected",
-        body: (admin_note && String(admin_note).trim())
-          ? `${row.campaign_name}: ${admin_note}`
-          : `Your clip for ${row.campaign_name} was ${status}`,
-        link: "/dashboard/submissions",
+    try {
+      const r = await db.execute({
+        sql: `SELECT s.clipper_id, c.name AS campaign_name FROM submissions s
+              JOIN campaigns c ON s.campaign_id = c.id WHERE s.id = ?`,
+        args: [req.params.id],
       });
-    }).catch(() => {});
+      if (r.rows.length) {
+        const row = r.rows[0];
+        await createNotification(row.clipper_id, {
+          type: "review",
+          title: status === "approved" ? "Clip approved ✅" : "Clip rejected",
+          body: (admin_note && String(admin_note).trim())
+            ? `${row.campaign_name}: ${admin_note}`
+            : `Your clip for ${row.campaign_name} was ${status}`,
+          link: "/dashboard/submissions",
+        });
+      }
+    } catch (_) {}
   }
 
   res.json({ message: `Submission ${status}` });

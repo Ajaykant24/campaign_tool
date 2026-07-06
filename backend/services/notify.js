@@ -33,11 +33,18 @@ async function sendPush(userId, payload) {
     link: payload.link || "/",
   });
 
+  // Bound each send so a slow/unreachable push service can't hang the response.
+  const withTimeout = (p, ms) =>
+    Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("push timeout")), ms))]);
+
   await Promise.all(subs.rows.map(async (s) => {
     try {
-      await webpush.sendNotification(
-        { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-        data
+      await withTimeout(
+        webpush.sendNotification(
+          { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+          data
+        ),
+        8000
       );
     } catch (err) {
       // 404/410 → subscription is gone; clean it up.
@@ -60,7 +67,12 @@ async function createNotification(userId, { type = "info", title, body = "", lin
     console.error("createNotification error:", err.message);
     return;
   }
-  sendPush(userId, { title, body, link }).catch(() => {});
+  // Await the push so it completes within this serverless invocation — an
+  // un-awaited send gets frozen when the function returns and only goes out
+  // (late) on the next thaw. Errors are swallowed; in-app already succeeded.
+  try {
+    await sendPush(userId, { title, body, link });
+  } catch (_) {}
 }
 
 async function notifyMany(userIds, payload) {
