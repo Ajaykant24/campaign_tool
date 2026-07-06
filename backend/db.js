@@ -110,6 +110,26 @@ const initDb = async () => {
     UNIQUE(campaign_id, clipper_id)
   )`);
 
+  await db.execute(`CREATE TABLE IF NOT EXISTS notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    type TEXT NOT NULL DEFAULT 'info',
+    title TEXT NOT NULL,
+    body TEXT DEFAULT '',
+    link TEXT DEFAULT '',
+    read INTEGER NOT NULL DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  )`);
+
+  await db.execute(`CREATE TABLE IF NOT EXISTS push_subscriptions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    endpoint TEXT NOT NULL UNIQUE,
+    p256dh TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  )`);
+
   await db.execute(`CREATE TABLE IF NOT EXISTS payment_records (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     clipper_id INTEGER NOT NULL,
@@ -137,6 +157,8 @@ const initDb = async () => {
     CREATE INDEX IF NOT EXISTS idx_social_accounts_user_id ON social_accounts(user_id);
     CREATE INDEX IF NOT EXISTS idx_payment_records_clipper_id ON payment_records(clipper_id);
     CREATE INDEX IF NOT EXISTS idx_payment_records_campaign_id ON payment_records(campaign_id);
+    CREATE INDEX IF NOT EXISTS idx_notifications_user_id ON notifications(user_id);
+    CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user_id ON push_subscriptions(user_id);
   `);
 
   // Seed admin user if not exists
@@ -167,7 +189,7 @@ const seedAdmin = async () => {
 };
 
 // Bump this whenever initDb() gains a new migration so it re-runs once.
-const SCHEMA_VERSION = 8;
+const SCHEMA_VERSION = 9;
 
 // Run schema init + admin seeding exactly once per process. On a warm DB the
 // fast path is just 2 cheap queries (ensure _meta + read version), so cold

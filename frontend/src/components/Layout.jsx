@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { Outlet, NavLink, useNavigate, Link } from "react-router-dom";
 import { LayoutDashboard, Video, Megaphone, Users, LogOut, Settings, User, Menu, X, CreditCard, AtSign, BarChart2 } from "lucide-react";
 import { clearCache } from "../utils/cache";
+import NotificationBell from "./NotificationBell";
 
 const adminLinks = [
   { to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
@@ -108,6 +109,7 @@ function ClipperLayout({ user, logout }) {
           <div className="w-7 h-7 rounded-lg bg-[#FF6B00] flex items-center justify-center text-xs font-bold text-white">C</div>
           <span className="font-bold text-sm text-white tracking-wide">Campaign</span>
         </div>
+        <div className="ml-auto"><NotificationBell /></div>
       </header>
 
       {/* Backdrop — mobile only */}
@@ -201,7 +203,8 @@ function ClipperLayout({ user, logout }) {
       <main className="md:ml-56 min-h-screen">
         {/* Persistent quick-access pill nav */}
         <div className="sticky top-0 z-30 px-4 py-2.5 border-b border-[#21262d]" style={{ background: "#0d1117" }}>
-          <div className="flex gap-2 overflow-x-auto scrollbar-hide max-w-5xl mx-auto">
+          <div className="flex items-center gap-2 max-w-5xl mx-auto">
+            <div className="flex gap-2 overflow-x-auto scrollbar-hide flex-1">
             {quickLinks.map(({ to, end, icon: Icon, label }) => (
               <NavLink key={to} to={to} end={end}
                 className={({ isActive }) =>
@@ -215,6 +218,8 @@ function ClipperLayout({ user, logout }) {
                 {label}
               </NavLink>
             ))}
+            </div>
+            <div className="hidden md:block flex-shrink-0"><NotificationBell /></div>
           </div>
         </div>
 
@@ -251,6 +256,7 @@ function AdminLayout({ user, logout }) {
           <div className="w-7 h-7 rounded-lg bg-[#FF6B00] flex items-center justify-center text-xs font-bold text-white">C</div>
           <span className="font-bold text-sm text-white tracking-wide">Campaign</span>
         </div>
+        <div className="ml-auto"><NotificationBell /></div>
       </header>
 
       {/* Backdrop (mobile only, when drawer open) */}
@@ -302,6 +308,11 @@ function AdminLayout({ user, logout }) {
           </button>
         </div>
       </aside>
+
+      {/* Desktop: floating bell (admin main has no header row) */}
+      <div className="hidden md:block fixed top-3 right-4 z-40">
+        <NotificationBell />
+      </div>
 
       <main className="md:ml-56 p-4 sm:p-6 min-h-screen">
         <Outlet />

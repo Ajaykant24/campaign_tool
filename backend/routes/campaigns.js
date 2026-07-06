@@ -4,6 +4,7 @@ const { db } = require("../db");
 const { authMiddleware, adminOnly } = require("../middleware/auth");
 const { settleCampaignPayments } = require("../services/paymentSync");
 const { computeCampaignEarnings } = require("../services/earnings");
+const { createNotification, notifyRole } = require("../services/notify");
 
 // Auto-close any active campaign whose deadline (created_at + duration_days) has
 // passed, and settle its payouts — so a forgotten campaign can't keep paying out.
@@ -114,6 +115,18 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
   if (payment_type === "flat" && !flat_rate) return res.status(400).json({ error: "Flat rate required" });
   if (payment_type !== "flat" && !cpm) return res.status(400).json({ error: "CPM rate required" });
 
+  const insertNotify = (id) => {
+    // Notify every clipper about a newly created ACTIVE campaign.
+    if ((status || "active") === "active") {
+      notifyRole("clipper", {
+        type: "campaign",
+        title: "New campaign posted",
+        body: name,
+        link: `/dashboard/campaign/${id}`,
+      }).catch(() => {});
+    }
+  };
+
   const result = await db.execute({
     sql: `INSERT INTO campaigns (name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text, tags, captions, video_guidelines, daily_quota, low_cpm, monthly_quota, monthly_bonus, duration_days, max_per_day, created_by)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -146,7 +159,9 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
       req.user.id,
     ],
   });
-  res.json({ id: Number(result.lastInsertRowid), message: "Campaign created" });
+  const newCampaignId = Number(result.lastInsertRowid);
+  insertNotify(newCampaignId);
+  res.json({ id: newCampaignId, message: "Campaign created" });
 });
 
 router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
@@ -244,6 +259,12 @@ router.post("/:id/apply", authMiddleware, async (req, res) => {
       sql: "INSERT INTO campaign_members (campaign_id, clipper_id, status) VALUES (?, ?, 'pending')",
       args: [req.params.id, req.user.id],
     });
+    notifyRole("admin", {
+      type: "application",
+      title: "New application",
+      body: `${req.user.name || "A clipper"} applied to join a campaign`,
+      link: "/admin/campaigns",
+    }).catch(() => {});
     res.json({ message: "Application submitted" });
   } catch (err) {
     if (err.message?.includes("UNIQUE")) return res.status(400).json({ error: "You have already applied to this campaign" });
@@ -336,6 +357,18 @@ router.patch("/:id/members/:userId", authMiddleware, adminOnly, async (req, res)
     sql: "UPDATE campaign_members SET status = ?, reviewed_at = CURRENT_TIMESTAMP WHERE campaign_id = ? AND clipper_id = ?",
     args: [status, req.params.id, req.params.userId],
   });
+  // Notify the applicant of the decision.
+  db.execute({ sql: "SELECT name FROM campaigns WHERE id = ?", args: [req.params.id] })
+    .then((c) => {
+      const cname = c.rows[0]?.name || "a campaign";
+      createNotification(req.params.userId, {
+        type: "application",
+        title: status === "approved" ? "Application approved 🎉" : "Application not approved",
+        body: status === "approved" ? `You can now submit clips to ${cname}` : `Your application to ${cname} was declined`,
+        link: `/dashboard/campaign/${req.params.id}`,
+      });
+    })
+    .catch(() => {});
   res.json({ message: `Member ${status}` });
 });
 

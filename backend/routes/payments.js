@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const { db } = require("../db");
 const { authMiddleware, adminOnly } = require("../middleware/auth");
+const { createNotification } = require("../services/notify");
 
 // GET /payments — clippers see own records; admins see all (filter by ?clipper_id=)
 router.get("/", authMiddleware, async (req, res) => {
@@ -51,6 +52,12 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
       note || "",
     ],
   });
+  createNotification(parseInt(clipper_id), {
+    type: "payment",
+    title: "Payment added 💰",
+    body: `₹${parseFloat(earning).toFixed(2)} for ${campaign_name}`,
+    link: "/settings/payments",
+  }).catch(() => {});
   res.json({ id: Number(result.lastInsertRowid), message: "Payment record created" });
 });
 
