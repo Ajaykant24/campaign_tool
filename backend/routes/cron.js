@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const { runTracker } = require("../services/viewTracker");
-const { runBackup, buildEncryptedBlob } = require("../services/backup");
+const { runBackup, buildEncryptedBlob, getBackupStatus, runRestoreLatest } = require("../services/backup");
 const { authMiddleware, adminOnly } = require("../middleware/auth");
 
 // Protected endpoint to refresh views (and run the daily backup).
@@ -26,10 +26,29 @@ router.get("/track", async (req, res) => {
   res.json({ ok: true, ...result, backup });
 });
 
+// Admin: backup status (configured? last run + counts) for the admin panel.
+router.get("/backup/status", authMiddleware, adminOnly, async (req, res) => {
+  res.json(await getBackupStatus());
+});
+
 // Admin: run a backup on demand.
 router.post("/backup", authMiddleware, adminOnly, async (req, res) => {
   const result = await runBackup();
   res.status(result.ok ? 200 : 500).json(result);
+});
+
+// Admin: restore the whole database from the latest backup. Guarded — the caller
+// must send { confirm: "RESTORE" } so a stray click can never wipe live data.
+router.post("/backup/restore-latest", authMiddleware, adminOnly, async (req, res) => {
+  if (req.body?.confirm !== "RESTORE") {
+    return res.status(400).json({ error: 'Confirmation required — send { "confirm": "RESTORE" }.' });
+  }
+  try {
+    const result = await runRestoreLatest();
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // Admin: download a fresh encrypted backup blob (decrypt later with BACKUP_SECRET).

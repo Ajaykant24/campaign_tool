@@ -12,8 +12,8 @@
  */
 const fs = require("fs");
 const path = require("path");
-const { db, ensureReady } = require("../db");
-const { decrypt, TABLES } = require("../services/backup");
+const { ensureReady } = require("../db");
+const { decrypt, applyBackup, TABLES } = require("../services/backup");
 
 async function main() {
   const args = process.argv.slice(2);
@@ -41,24 +41,8 @@ async function main() {
 
   console.log(`\nRestoring into DB: ${process.env.DB_URL || "(local file)"} …`);
   await ensureReady(); // guarantee every table (incl. _meta) exists before we wipe+insert
-  for (const t of TABLES) {
-    const rows = tables[t] || [];
-    try {
-      await db.execute(`DELETE FROM ${t}`);
-      for (const row of rows) {
-        const cols = Object.keys(row);
-        if (!cols.length) continue;
-        const placeholders = cols.map(() => "?").join(", ");
-        await db.execute({
-          sql: `INSERT INTO ${t} (${cols.join(", ")}) VALUES (${placeholders})`,
-          args: cols.map((c) => row[c]),
-        });
-      }
-      console.log(`  restored ${t}: ${rows.length} rows`);
-    } catch (e) {
-      console.error(`  ⚠️  ${t}: ${e.message} (skipped)`);
-    }
-  }
+  const restored = await applyBackup(backup);
+  for (const t of TABLES) console.log(`  restored ${t}: ${restored[t]}`);
   console.log("\n✅ Restore complete.");
   process.exit(0);
 }

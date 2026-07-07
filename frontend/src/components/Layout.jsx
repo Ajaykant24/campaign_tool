@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { Outlet, NavLink, useNavigate, Link } from "react-router-dom";
-import { LayoutDashboard, Video, Megaphone, Users, LogOut, Settings, User, Menu, X, CreditCard, AtSign, BarChart2 } from "lucide-react";
+import { LayoutDashboard, Video, Megaphone, Users, LogOut, Settings, User, Menu, X, CreditCard, AtSign, BarChart2, Database } from "lucide-react";
 import { clearCache } from "../utils/cache";
 import NotificationBell from "./NotificationBell";
 
@@ -10,6 +10,7 @@ const adminLinks = [
   { to: "/admin/campaigns", label: "Campaigns", icon: Megaphone },
   { to: "/admin/users", label: "Users", icon: Users },
   { to: "/admin/payments", label: "Payments", icon: CreditCard },
+  { to: "/admin/backup", label: "Backup", icon: Database },
 ];
 
 export default function Layout({ role }) {

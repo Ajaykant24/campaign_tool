@@ -130,6 +130,16 @@ async function pushBackupToGitHub(envelope) {
   return { branch: BRANCH, files: ["backups/latest.enc", `backups/backup-${date}.enc`] };
 }
 
+// Persist the outcome of the last backup so the admin panel can show it.
+async function recordLastBackup(meta) {
+  try {
+    await db.execute({
+      sql: "INSERT OR REPLACE INTO _meta (key, value) VALUES ('last_backup', ?)",
+      args: [JSON.stringify(meta)],
+    });
+  } catch (_) {}
+}
+
 // ─── Orchestration ────────────────────────────────────────────────────────────
 async function runBackup() {
   const secret = process.env.BACKUP_SECRET;
@@ -143,11 +153,28 @@ async function runBackup() {
     const envelope = encrypt(JSON.stringify(backup, bigintReplacer), secret);
     const pushed = await pushBackupToGitHub(envelope);
     console.log(`💾 [backup] pushed ${envelope.length} bytes to ${pushed.branch}`, counts);
+    await recordLastBackup({ at: new Date().toISOString(), ok: true, counts, files: pushed.files });
     return { ok: true, counts, ...pushed };
   } catch (err) {
     console.error("[backup] failed:", err.message);
+    await recordLastBackup({ at: new Date().toISOString(), ok: false, error: err.message });
     return { ok: false, error: err.message };
   }
+}
+
+// Status for the admin panel — last-backup metadata + whether backups are wired up.
+async function getBackupStatus() {
+  let last = null;
+  try {
+    const r = await db.execute("SELECT value FROM _meta WHERE key = 'last_backup'");
+    if (r.rows.length) last = JSON.parse(r.rows[0].value);
+  } catch (_) {}
+  return {
+    configured: !!(process.env.BACKUP_SECRET && process.env.BACKUP_GITHUB_TOKEN),
+    branch: BRANCH,
+    repo: REPO,
+    last,
+  };
 }
 
 // For the admin download endpoint: return the encrypted blob without pushing.
@@ -158,4 +185,55 @@ async function buildEncryptedBlob() {
   return encrypt(JSON.stringify(backup, bigintReplacer), secret);
 }
 
-module.exports = { buildBackup, runBackup, buildEncryptedBlob, encrypt, decrypt, TABLES };
+// ─── Restore ──────────────────────────────────────────────────────────────────
+// Wipe + re-insert every table from a decoded backup object. Shared by the CLI
+// script and the admin restore-latest endpoint. Returns per-table counts.
+async function applyBackup(backup) {
+  const tables = (backup && backup.tables) || {};
+  const restored = {};
+  for (const t of TABLES) {
+    const rows = tables[t] || [];
+    try {
+      await db.execute(`DELETE FROM ${t}`);
+      for (const row of rows) {
+        const cols = Object.keys(row);
+        if (!cols.length) continue;
+        const placeholders = cols.map(() => "?").join(", ");
+        await db.execute({
+          sql: `INSERT INTO ${t} (${cols.join(", ")}) VALUES (${placeholders})`,
+          args: cols.map((c) => row[c]),
+        });
+      }
+      restored[t] = rows.length;
+    } catch (e) {
+      restored[t] = `error: ${e.message}`;
+    }
+  }
+  return restored;
+}
+
+// Fetch backups/latest.enc from the GitHub backups branch → envelope string.
+async function fetchLatestEnvelope() {
+  const token = process.env.BACKUP_GITHUB_TOKEN;
+  if (!token) throw new Error("BACKUP_GITHUB_TOKEN not set");
+  const res = await gh("GET", `/repos/${REPO}/contents/backups/latest.enc?ref=${BRANCH}`, token);
+  if (res.status !== 200 || !res.body?.content) {
+    throw new Error(`No latest backup found on ${BRANCH} (HTTP ${res.status})`);
+  }
+  return Buffer.from(res.body.content, "base64").toString("utf8");
+}
+
+async function runRestoreLatest() {
+  const secret = process.env.BACKUP_SECRET;
+  if (!secret) throw new Error("BACKUP_SECRET not set");
+  const envelope = await fetchLatestEnvelope();
+  const backup = JSON.parse(decrypt(envelope, secret));
+  const restored = await applyBackup(backup);
+  return { ok: true, from: backup.created_at, restored };
+}
+
+module.exports = {
+  buildBackup, runBackup, buildEncryptedBlob, getBackupStatus,
+  applyBackup, fetchLatestEnvelope, runRestoreLatest,
+  encrypt, decrypt, TABLES,
+};
