@@ -1,4 +1,4 @@
-const CACHE = 'companion-v4';
+const CACHE = 'companion-v5';
 
 // ── Web push ────────────────────────────────────────────────────────────────
 self.addEventListener('push', (e) => {
@@ -43,10 +43,18 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   // Never intercept API calls — always go to network
   if (e.request.url.includes('/api/')) return;
-  // For navigation requests (HTML), network-first so the app always gets latest
+  // For navigation requests (HTML), network-first so the app always gets latest.
+  // Refresh the cached '/' shell on every successful load so the offline
+  // fallback is never a stale build that points at deleted JS chunks (which is
+  // what left the installed app showing a blank screen).
   if (e.request.mode === 'navigate') {
     e.respondWith(
-      fetch(e.request).catch(() => caches.match('/'))
+      fetch(e.request)
+        .then(res => {
+          if (res.ok) { const clone = res.clone(); caches.open(CACHE).then(c => c.put('/', clone)); }
+          return res;
+        })
+        .catch(() => caches.match('/'))
     );
     return;
   }

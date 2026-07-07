@@ -14,7 +14,22 @@ app.use("/api/cron", require("./routes/cron"));
 app.use("/api/payments", require("./routes/payments"));
 app.use("/api/social-accounts", require("./routes/socialAccounts"));
 app.use("/api/notifications", require("./routes/notifications"));
-app.get("/api/health", (req, res) => res.json({ status: "ok" }));
+
+// Health check that actually probes the DB and reports row counts, so "is my
+// data really there / am I on the right database?" is answerable in one click.
+app.get("/api/health", async (req, res) => {
+  const { db } = require("./db");
+  const host = (() => { try { return new URL(process.env.DB_URL || "file:local").host || "local-file"; } catch { return "unknown"; } })();
+  try {
+    const q = async (t) => Number((await db.execute(`SELECT COUNT(*) n FROM ${t}`)).rows[0]?.n || 0);
+    const [users, campaigns, submissions, payment_records] = await Promise.all([
+      q("users"), q("campaigns"), q("submissions"), q("payment_records"),
+    ]);
+    res.json({ ok: true, db: host, counts: { users, campaigns, submissions, payment_records } });
+  } catch (err) {
+    res.status(503).json({ ok: false, db: host, error: err.message });
+  }
+});
 
 // Global error handler — catches unhandled async route errors and returns JSON
 app.use((err, req, res, next) => {

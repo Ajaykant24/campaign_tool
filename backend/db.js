@@ -2,8 +2,27 @@ const { createClient } = require("@libsql/client");
 const bcrypt = require("bcryptjs");
 const path = require("path");
 
+// Refuse to run on a throwaway database in the cloud. On Vercel, an unset DB_URL
+// used to silently fall back to an ephemeral local file — the app would boot on
+// an EMPTY database and accept writes that vanish on the next cold start (this is
+// exactly what made the app look "wiped"). Fail loudly instead so a missing
+// config can never masquerade as data loss.
+const isServerless = !!(process.env.VERCEL || process.env.VERCEL_ENV);
+const dbUrl = process.env.DB_URL;
+if (isServerless) {
+  if (!dbUrl || dbUrl.startsWith("file:")) {
+    throw new Error(
+      "DB_URL is not set to a remote database — refusing to start on an ephemeral store. " +
+      "Set DB_URL (libsql://…) and DB_AUTH_TOKEN in the Vercel project environment."
+    );
+  }
+  if (/^(libsql|https?|wss?):/.test(dbUrl) && !process.env.DB_AUTH_TOKEN) {
+    throw new Error("DB_AUTH_TOKEN is required when DB_URL points at a remote database.");
+  }
+}
+
 const db = createClient({
-  url: process.env.DB_URL || `file:${path.join(__dirname, "companion.db")}`,
+  url: dbUrl || `file:${path.join(__dirname, "companion.db")}`,
   authToken: process.env.DB_AUTH_TOKEN,
 });
 
@@ -78,8 +97,9 @@ const initDb = async () => {
   try { await db.execute("ALTER TABLE payment_records ADD COLUMN campaign_id INTEGER"); } catch (_) {}
   try { await db.execute("ALTER TABLE payment_records ADD COLUMN source TEXT NOT NULL DEFAULT 'manual'"); } catch (_) {}
   try { await db.execute("ALTER TABLE payment_records ADD COLUMN clips INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
-  // Remove auto-generated payment records — payments are manual-only from now on.
-  try { await db.execute("DELETE FROM payment_records WHERE source = 'auto'"); } catch (_) {}
+  // NOTE: do NOT delete auto payment_records here — settle-on-close now creates
+  // them (source='auto'), and initDb() re-runs on every SCHEMA_VERSION bump, so a
+  // DELETE here would wipe real settled payouts each migration.
 
   await db.execute(`CREATE TABLE IF NOT EXISTS social_accounts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
