@@ -18,6 +18,9 @@ const GRADIENTS = [
   "linear-gradient(160deg,#1a001a,#aa004422)",
 ];
 
+// Ordering for the admin grid: active on top, closed at the bottom.
+const STATUS_RANK = { active: 0, paused: 1, closed: 2 };
+
 const EMPTY_FORM = {
   name: "", description: "", payment_type: "cpm", cpm: "", flat_rate: "",
   max_payout: "", min_views: "", cover_image: "", status: "active",
@@ -536,7 +539,7 @@ export default function AdminCampaigns() {
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {campaigns.map((c, i) => {
+          {[...campaigns].sort((a, b) => (STATUS_RANK[a.status] ?? 1) - (STATUS_RANK[b.status] ?? 1)).map((c, i) => {
             const totalPaid = parseFloat(c.total_earned || 0);
             const maxPayout = parseFloat(c.max_payout || 0);
             const progress = maxPayout > 0 ? Math.min((totalPaid / maxPayout) * 100, 100) : 8;
