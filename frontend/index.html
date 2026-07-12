@@ -19,6 +19,12 @@
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
     <script>
+      // Keep the installed app upright. The manifest ("orientation":"portrait")
+      // is the primary lock on Android; this is a best-effort fallback for
+      // standalone/fullscreen and never throws where unsupported.
+      try { screen.orientation && screen.orientation.lock && screen.orientation.lock('portrait').catch(() => {}); } catch (e) {}
+    </script>
+    <script>
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
           navigator.serviceWorker.register('/sw.js').then((reg) => {
