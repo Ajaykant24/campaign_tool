@@ -33,37 +33,64 @@ router.get("/", authMiddleware, async (req, res) => {
   res.json(result.rows);
 });
 
-// POST /payments — admin creates a record
+// POST /payments — admin creates a record (or updates the existing one for this
+// campaign+clipper, so we never create a duplicate).
 router.post("/", authMiddleware, adminOnly, async (req, res) => {
   const { clipper_id, campaign_name, views, cpm, earning, note } = req.body;
   if (!clipper_id) return res.status(400).json({ error: "clipper_id required" });
   if (!campaign_name) return res.status(400).json({ error: "campaign_name required" });
   if (earning === undefined || earning === null || earning === "") return res.status(400).json({ error: "earning required" });
 
-  const result = await db.execute({
-    sql: `INSERT INTO payment_records (clipper_id, campaign_name, views, cpm, earning, status, note)
-          VALUES (?, ?, ?, ?, ?, 'pending', ?)`,
-    args: [
-      parseInt(clipper_id),
-      campaign_name,
-      parseInt(views || 0),
-      parseFloat(cpm || 0),
-      parseFloat(earning),
-      note || "",
-    ],
-  });
-  await createNotification(parseInt(clipper_id), {
+  const cid = parseInt(clipper_id);
+  const campId = req.body.campaign_id ? parseInt(req.body.campaign_id) : null;
+  const v = parseInt(views || 0);
+  const c = parseFloat(cpm || 0);
+  const e = parseFloat(earning);
+  const n = note || "";
+
+  // One payment per campaign+clipper: match by campaign_id when we have one,
+  // otherwise by campaign_name (also catches legacy manual records with no id).
+  const existing = await db.execute(
+    campId != null
+      ? { sql: `SELECT id FROM payment_records WHERE clipper_id = ?
+                  AND (campaign_id = ? OR (campaign_id IS NULL AND campaign_name = ?))
+                ORDER BY id DESC LIMIT 1`, args: [cid, campId, campaign_name] }
+      : { sql: `SELECT id FROM payment_records WHERE clipper_id = ? AND campaign_name = ?
+                ORDER BY id DESC LIMIT 1`, args: [cid, campaign_name] }
+  );
+
+  let recordId;
+  let updated = false;
+  if (existing.rows.length) {
+    recordId = existing.rows[0].id;
+    updated = true;
+    await db.execute({
+      sql: `UPDATE payment_records
+            SET campaign_id = COALESCE(?, campaign_id), campaign_name = ?, views = ?, cpm = ?, earning = ?, note = ?
+            WHERE id = ?`,
+      args: [campId, campaign_name, v, c, e, n, recordId],
+    });
+  } else {
+    const result = await db.execute({
+      sql: `INSERT INTO payment_records (clipper_id, campaign_id, campaign_name, source, views, cpm, earning, status, note)
+            VALUES (?, ?, ?, 'manual', ?, ?, ?, 'pending', ?)`,
+      args: [cid, campId, campaign_name, v, c, e, n],
+    });
+    recordId = Number(result.lastInsertRowid);
+  }
+
+  await createNotification(cid, {
     type: "payment",
-    title: "Payment added 💰",
-    body: `₹${parseFloat(earning).toFixed(2)} for ${campaign_name}`,
+    title: updated ? "Payment updated 💰" : "Payment added 💰",
+    body: `₹${e.toFixed(2)} for ${campaign_name}`,
     link: "/settings/payments",
   }).catch(() => {});
-  res.json({ id: Number(result.lastInsertRowid), message: "Payment record created" });
+  res.json({ id: recordId, updated, message: updated ? "Existing payment updated" : "Payment record created" });
 });
 
 // PATCH /payments/:id — admin updates a record
 router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
-  const { status, campaign_name, views, cpm, earning, note } = req.body;
+  const { status, campaign_id, campaign_name, views, cpm, earning, note } = req.body;
 
   try {
     // Load the record first so we can settle its clips on auto records.
@@ -73,6 +100,7 @@ router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
 
     await db.execute({
       sql: `UPDATE payment_records SET
+              campaign_id = COALESCE(?, campaign_id),
               campaign_name = COALESCE(?, campaign_name),
               views = COALESCE(?, views),
               cpm = COALESCE(?, cpm),
@@ -82,6 +110,7 @@ router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
               completed_at = CASE WHEN ? = 'completed' THEN CURRENT_TIMESTAMP ELSE completed_at END
             WHERE id = ?`,
       args: [
+        campaign_id !== undefined && campaign_id !== "" ? parseInt(campaign_id) : null,
         campaign_name || null,
         views !== undefined && views !== "" ? parseInt(views) : null,
         cpm !== undefined && cpm !== "" ? parseFloat(cpm) : null,

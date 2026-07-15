@@ -53,16 +53,39 @@ async function settleCampaignPayments(campaignId) {
     // Note in the record how much of the total is a volume bonus, if any.
     const note = rec.bonus > 0 ? `Includes ₹${rec.bonus.toFixed(2)} volume bonus` : "";
 
-    // Any existing auto record for this clipper+campaign (pending OR completed)?
-    const existing = await db.execute({
-      sql: `SELECT id, status FROM payment_records
-            WHERE campaign_id = ? AND clipper_id = ? AND source = 'auto'
-            ORDER BY id DESC LIMIT 1`,
-      args: [campaignId, clipperId],
+    // Any existing record for this clipper+campaign — from EITHER source. Match on
+    // campaign_id, or on campaign_name for legacy manual records that were saved
+    // without a campaign_id. This is what prevents a manual payment and an auto
+    // payment coexisting as duplicates.
+    const existingAll = await db.execute({
+      sql: `SELECT id, status, source, campaign_id FROM payment_records
+            WHERE clipper_id = ?
+              AND (campaign_id = ? OR (campaign_id IS NULL AND campaign_name = ?))
+            ORDER BY id DESC`,
+      args: [clipperId, campaignId, campaign.name],
     });
+    const manual = existingAll.rows.find((r) => r.source !== "auto");
+    const auto = existingAll.rows.find((r) => r.source === "auto");
 
-    if (existing.rows.length) {
-      if (existing.rows[0].status === "completed") continue; // already paid — leave frozen
+    // A manually-added payment already covers this campaign+clipper: never create
+    // or overwrite it. Backfill its campaign_id (harmless, keeps future dedup
+    // precise) and clear any stale PENDING auto duplicate so the books stay clean.
+    // A completed auto record is money already paid — leave it frozen.
+    if (manual) {
+      if (manual.campaign_id == null) {
+        await db.execute({ sql: "UPDATE payment_records SET campaign_id = ? WHERE id = ?", args: [campaignId, manual.id] });
+      }
+      // Clear every stale PENDING auto duplicate for this pair (a completed one is
+      // money already paid — leave it frozen).
+      for (const a of existingAll.rows.filter((r) => r.source === "auto" && r.status !== "completed")) {
+        await db.execute({ sql: "DELETE FROM payment_records WHERE id = ?", args: [a.id] });
+        removed++;
+      }
+      continue;
+    }
+
+    if (auto) {
+      if (auto.status === "completed") continue; // already paid — leave frozen
       await db.execute({
         sql: `UPDATE payment_records
               SET views = ?, clips = ?, earning = ?, cpm = ?, campaign_name = ?, note = ?
@@ -74,7 +97,7 @@ async function settleCampaignPayments(campaignId) {
           Number(campaign.cpm || 0),
           campaign.name,
           note,
-          existing.rows[0].id,
+          auto.id,
         ],
       });
       updated++;

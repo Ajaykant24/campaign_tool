@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import { Plus, Trash2, Check, Clock, Pencil, X, AlertTriangle, Zap, Hand } from "lucide-react";
 import api from "../utils/api";
 
-const empty = { clipper_id: "", campaign_name: "", views: "", cpm: "", earning: "", note: "" };
+const empty = { clipper_id: "", campaign_id: "", campaign_name: "", views: "", cpm: "", earning: "", note: "" };
 
 export default function AdminPayments() {
   const [records, setRecords] = useState([]);
   const [users, setUsers] = useState([]);
+  const [campaigns, setCampaigns] = useState([]);
   const [filterClipperId, setFilterClipperId] = useState("");
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -19,13 +20,23 @@ export default function AdminPayments() {
   const fetchAll = async (clipperId = filterClipperId) => {
     setLoading(true);
     const params = clipperId ? `?clipper_id=${clipperId}` : "";
-    const [paymentsRes, usersRes] = await Promise.all([
+    const [paymentsRes, usersRes, campaignsRes] = await Promise.all([
       api.get(`/payments${params}`),
       api.get("/users"),
+      api.get("/campaigns"),
     ]);
     setRecords(paymentsRes.data);
     setUsers(usersRes.data.filter((u) => u.role !== "admin"));
+    setCampaigns(campaignsRes.data || []);
     setLoading(false);
+  };
+
+  // Pick a campaign from the dropdown → set both id + name (or clear to custom).
+  const handleCampaignChange = (e) => {
+    const id = e.target.value;
+    if (!id) { setForm((f) => ({ ...f, campaign_id: "", campaign_name: "" })); return; }
+    const camp = campaigns.find((c) => String(c.id) === String(id));
+    setForm((f) => ({ ...f, campaign_id: id, campaign_name: camp ? camp.name : f.campaign_name }));
   };
 
   const fetchRecords = async (clipperId = filterClipperId) => {
@@ -60,6 +71,7 @@ export default function AdminPayments() {
   const openEdit = (r) => {
     setForm({
       clipper_id: r.clipper_id,
+      campaign_id: r.campaign_id || "",
       campaign_name: r.campaign_name,
       views: r.views,
       cpm: r.cpm,
@@ -216,9 +228,18 @@ export default function AdminPayments() {
               </div>
             )}
             <div>
-              <label className="block text-xs text-[#8b949e] mb-1">Campaign Name</label>
-              <input name="campaign_name" value={form.campaign_name} onChange={handleFormChange}
-                placeholder="e.g. Summer Promo" className="w-full" />
+              <label className="block text-xs text-[#8b949e] mb-1">Campaign</label>
+              <select value={form.campaign_id || ""} onChange={handleCampaignChange}
+                className="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white">
+                <option value="">Custom / other…</option>
+                {campaigns.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+              {!form.campaign_id && (
+                <input name="campaign_name" value={form.campaign_name} onChange={handleFormChange}
+                  placeholder="Campaign name" className="w-full mt-2" />
+              )}
             </div>
             <div>
               <label className="block text-xs text-[#8b949e] mb-1">Views</label>
