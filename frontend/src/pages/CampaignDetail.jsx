@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import {
   ArrowLeft, Upload, CheckCircle, Clock, XCircle, ExternalLink,
   Loader, AlertTriangle, UserCheck, Send, HardDrive, Music,
-  Trophy, Film, Lock, Copy, Check as CheckIcon,
+  Trophy, Film, Lock, Copy, Check as CheckIcon, X, Plus,
 } from "lucide-react";
 import api from "../utils/api";
 import { formatDateTime, daysLeft, deadlineLabel } from "../utils/format";
@@ -28,10 +28,15 @@ export default function CampaignDetail() {
 
   const [copied, setCopied] = useState(false);
   const [showSubmit, setShowSubmit] = useState(false);
-  const [form, setForm] = useState({ video_url: "", title: "" });
+  const [urls, setUrls] = useState([""]);
   const [submitting, setSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState("");
   const [submitError, setSubmitError] = useState("");
+  const [skippedList, setSkippedList] = useState([]);
+
+  const setUrlAt = (i, v) => setUrls((u) => u.map((x, idx) => (idx === i ? v : x)));
+  const addUrl = () => setUrls((u) => [...u, ""]);
+  const removeUrl = (i) => setUrls((u) => (u.length > 1 ? u.filter((_, idx) => idx !== i) : u));
 
   const loadData = () =>
     Promise.all([
@@ -62,20 +67,22 @@ export default function CampaignDetail() {
   };
 
   const handleSubmit = async () => {
-    setSubmitError("");
-    if (!form.video_url.trim()) return setSubmitError("Video URL is required");
+    setSubmitError(""); setSubmitSuccess(""); setSkippedList([]);
+    const list = urls.map((u) => u.trim()).filter(Boolean);
+    if (!list.length) return setSubmitError("Add at least one video URL");
     setSubmitting(true);
     try {
-      await api.post("/submissions", {
-        campaign_id: parseInt(id),
-        video_url: form.video_url.trim(),
-        title: form.title,
-      });
-      setSubmitSuccess("Clip submitted! Views will be tracked automatically.");
-      setForm({ video_url: "", title: "" });
-      setShowSubmit(false);
-      const subRes = await api.get(`/campaigns/${id}/submissions`);
-      setSubmissions(subRes.data);
+      const res = await api.post("/submissions/bulk", { campaign_id: parseInt(id), video_urls: list });
+      const { submitted, skipped } = res.data;
+      setSkippedList(skipped || []);
+      if (submitted > 0) {
+        setSubmitSuccess(`${submitted} clip${submitted !== 1 ? "s" : ""} submitted! Views are tracked automatically.${skipped?.length ? ` ${skipped.length} skipped.` : ""}`);
+        setUrls([""]);
+        const subRes = await api.get(`/campaigns/${id}/submissions`);
+        setSubmissions(subRes.data);
+      } else {
+        setSubmitError(skipped?.length ? "Nothing submitted — see the skipped list below." : "Nothing submitted.");
+      }
     } catch (err) {
       setSubmitError(err.response?.data?.error || "Submission failed");
     } finally {
@@ -98,6 +105,16 @@ export default function CampaignDetail() {
   const isApprovalCampaign = campaign.join_type === "approval";
   const canSubmit = !isApprovalCampaign || membership === "approved";
   const resourcesVisible = !isApprovalCampaign || membership === "approved";
+
+  // Daily submission cap (per campaign per clipper, IST day). Default 20.
+  const istDayStr = (dt) => {
+    const base = dt ? new Date(String(dt).replace(" ", "T") + "Z").getTime() : Date.now();
+    return new Date(base + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+  };
+  const dailyCap = Number(campaign.max_per_day) > 0 ? Number(campaign.max_per_day) : 20;
+  const usedToday = submissions.filter((s) => s.status !== "rejected" && istDayStr(s.submitted_at) === istDayStr(null)).length;
+  const remainingToday = Math.max(0, dailyCap - usedToday);
+  const readyCount = urls.filter((u) => u.trim()).length;
 
   const handleCopy = () => {
     navigator.clipboard.writeText(campaign.screen_text || "");
@@ -262,25 +279,56 @@ export default function CampaignDetail() {
           </div>
 
           <div className="space-y-3">
-            <div>
-              <label className="text-xs text-[#8b949e] mb-1.5 block">Clip Title <span className="text-[#484f58]">(optional)</span></label>
-              <input
-                placeholder="Give your clip a title..."
-                value={form.title}
-                onChange={(e) => setForm({ ...form, title: e.target.value })}
-              />
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-[#8b949e]">
+                Up to {dailyCap} clips/day · <span className={remainingToday > 0 ? "text-white" : "text-red-400"}>{remainingToday} left today</span>
+              </span>
+              <span className="text-[#484f58]">{readyCount} ready</span>
             </div>
-            <div>
-              <label className="text-xs text-[#8b949e] mb-1.5 block">Video URL *</label>
-              <input
-                placeholder="https://www.instagram.com/reel/..."
-                value={form.video_url}
-                onChange={(e) => setForm({ ...form, video_url: e.target.value })}
-              />
-              <p className="text-[10px] text-[#484f58] mt-1">Views are tracked automatically after submission</p>
-            </div>
-            <button onClick={handleSubmit} disabled={submitting} className="btn-primary w-full justify-center">
-              {submitting ? <><Loader size={14} className="animate-spin" /> Submitting...</> : <><Upload size={15} /> Submit Clip</>}
+
+            {urls.map((u, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <input
+                  placeholder="https://www.instagram.com/reel/..."
+                  value={u}
+                  onChange={(e) => setUrlAt(i, e.target.value)}
+                  className="flex-1"
+                />
+                {urls.length > 1 && (
+                  <button onClick={() => removeUrl(i)} title="Remove"
+                    className="p-2 text-[#484f58] hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors flex-shrink-0">
+                    <X size={15} />
+                  </button>
+                )}
+              </div>
+            ))}
+
+            <button
+              onClick={addUrl}
+              disabled={urls.length >= Math.max(1, remainingToday)}
+              className="flex items-center gap-2 w-full py-2.5 rounded-xl border border-dashed border-[#30363d] text-[#484f58] hover:border-[#FF6B00]/40 hover:text-[#FF6B00] transition-colors text-sm justify-center disabled:opacity-40 disabled:cursor-not-allowed">
+              <Plus size={14} /> Add another clip
+            </button>
+
+            <p className="text-[10px] text-[#484f58]">Paste your clip links — no title needed. Views are tracked automatically.</p>
+
+            {skippedList.length > 0 && (
+              <div className="p-3 rounded-lg bg-[#161b22] border border-[#21262d] text-xs space-y-1.5">
+                <div className="text-[#8b949e]">Skipped ({skippedList.length}):</div>
+                {skippedList.map((s, i) => (
+                  <div key={i} className="flex items-center gap-2 text-[#484f58]">
+                    <X size={11} className="text-red-400 flex-shrink-0" />
+                    <span className="truncate flex-1 font-mono">{s.url}</span>
+                    <span className="text-[#8b949e] flex-shrink-0">{s.reason}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <button onClick={handleSubmit} disabled={submitting || readyCount === 0} className="btn-primary w-full justify-center">
+              {submitting
+                ? <><Loader size={14} className="animate-spin" /> Submitting...</>
+                : <><Upload size={15} /> Submit {readyCount || ""} clip{readyCount !== 1 ? "s" : ""}</>}
             </button>
           </div>
         </div>

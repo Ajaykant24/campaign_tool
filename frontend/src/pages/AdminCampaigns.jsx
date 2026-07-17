@@ -341,11 +341,11 @@ export default function AdminCampaigns() {
               <p className="text-[10px] text-[#555] mt-1">Closes this many days after the campaign was created. Clippers see a countdown.</p>
             </div>
 
-            {/* Max videos/day per account */}
+            {/* Max clips per clipper per day */}
             <div>
-              <label className="text-xs text-[#777] mb-1 block">Max videos/day per account <span className="text-[#444]">(0 = unlimited)</span></label>
+              <label className="text-xs text-[#777] mb-1 block">Max clips per clipper/day <span className="text-[#444]">(0 = default 20)</span></label>
               <input type="number" placeholder="e.g. 20" value={form.max_per_day} onChange={(e) => f("max_per_day", e.target.value)} />
-              <p className="text-[10px] text-[#555] mt-1">Hard cap — blocks a clipper from submitting more than this per day from one account.</p>
+              <p className="text-[10px] text-[#555] mt-1">Hard cap — a clipper can't submit more than this to this campaign per day.</p>
             </div>
 
             {/* Status */}

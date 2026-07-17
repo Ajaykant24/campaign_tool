@@ -124,6 +124,20 @@ router.get("/:id", authMiddleware, async (req, res) => {
   res.json(sub);
 });
 
+// Per-campaign, per-clipper daily submission cap (IST calendar day). Defaults to
+// 20 when the campaign's max_per_day is unset (0). Excludes rejected clips.
+async function dailyCap(clipperId, campaignId, campaign) {
+  const cap = Number(campaign.max_per_day) > 0 ? Number(campaign.max_per_day) : 20;
+  const r = await db.execute({
+    sql: `SELECT COUNT(*) AS n FROM submissions
+          WHERE clipper_id = ? AND campaign_id = ? AND status != 'rejected'
+            AND date(submitted_at, '+5 hours', '+30 minutes') = date('now', '+5 hours', '+30 minutes')`,
+    args: [clipperId, campaignId],
+  });
+  const used = Number(r.rows[0]?.n || 0);
+  return { cap, used, remaining: Math.max(0, cap - used) };
+}
+
 // Submit a clip
 router.post("/", authMiddleware, async (req, res) => {
   const { campaign_id, video_url, title, social_account_id } = req.body;
@@ -180,22 +194,10 @@ router.post("/", authMiddleware, async (req, res) => {
       return res.status(403).json({ error: `@${sa.rows[0].username} isn't verified yet. Verify it in Settings → Social Accounts before submitting from it.` });
   }
 
-  // Hard per-account daily cap: block more than max_per_day non-rejected clips
-  // from the same account in this campaign today (IST calendar day).
-  const maxPerDay = Number(campRes.rows[0].max_per_day || 0);
-  if (maxPerDay > 0) {
-    const countRes = await db.execute({
-      sql: `SELECT COUNT(*) AS n FROM submissions
-            WHERE clipper_id = ? AND campaign_id = ? AND status != 'rejected'
-              AND ${social_account_id ? "social_account_id = ?" : "social_account_id IS NULL"}
-              AND date(submitted_at, '+5 hours', '+30 minutes') = date('now', '+5 hours', '+30 minutes')`,
-      args: social_account_id
-        ? [req.user.id, campaign_id, social_account_id]
-        : [req.user.id, campaign_id],
-    });
-    if (Number(countRes.rows[0]?.n || 0) >= maxPerDay) {
-      return res.status(400).json({ error: `Daily limit reached — max ${maxPerDay} video${maxPerDay !== 1 ? "s" : ""}/day per account for this campaign. Try again tomorrow.` });
-    }
+  // Per-campaign, per-clipper daily cap (default 20).
+  const { cap, remaining } = await dailyCap(req.user.id, campaign_id, campRes.rows[0]);
+  if (remaining <= 0) {
+    return res.status(400).json({ error: `Daily limit reached — max ${cap} clip${cap !== 1 ? "s" : ""}/day for this campaign. Try again tomorrow.` });
   }
 
   // Direct-approval campaigns skip the review queue
@@ -221,6 +223,68 @@ router.post("/", authMiddleware, async (req, res) => {
   }).catch(() => {});
 
   res.json({ id: newId, message: "Clip submitted! Views will be tracked automatically." });
+});
+
+// Bulk submit — accept many clip URLs at once. Submits every valid URL and
+// reports which were skipped (duplicate / over the daily cap). No title.
+router.post("/bulk", authMiddleware, async (req, res) => {
+  const { campaign_id, video_urls } = req.body;
+  if (!campaign_id || !Array.isArray(video_urls) || !video_urls.length)
+    return res.status(400).json({ error: "Campaign and at least one video URL are required" });
+
+  const campRes = await db.execute({ sql: "SELECT * FROM campaigns WHERE id = ? AND status = 'active'", args: [campaign_id] });
+  if (!campRes.rows.length) return res.status(404).json({ error: "Campaign not found or inactive" });
+  const campaign = campRes.rows[0];
+
+  // Membership-approval gate (once).
+  if (campaign.join_type === "approval") {
+    const memberRes = await db.execute({ sql: "SELECT status FROM campaign_members WHERE campaign_id = ? AND clipper_id = ?", args: [campaign_id, req.user.id] });
+    if (!memberRes.rows.length || memberRes.rows[0].status !== "approved")
+      return res.status(403).json({ error: "You must be an approved member of this campaign to submit clips" });
+  }
+
+  const { cap, remaining } = await dailyCap(req.user.id, campaign_id, campaign);
+  const initialStatus = campaign.approval_type === "direct" ? "approved" : "pending";
+
+  const seen = new Set();
+  const skipped = [];
+  const insertedIds = [];
+  let accepted = 0;
+
+  for (const raw of video_urls) {
+    const url = String(raw || "").trim();
+    if (!url) continue;
+    if (seen.has(url)) { skipped.push({ url, reason: "Duplicate in your list" }); continue; }
+    seen.add(url);
+
+    const dupCampaign = await db.execute({ sql: "SELECT id FROM submissions WHERE campaign_id = ? AND video_url = ?", args: [campaign_id, url] });
+    if (dupCampaign.rows.length) { skipped.push({ url, reason: "Already submitted to this campaign" }); continue; }
+    const dupGlobal = await db.execute({ sql: "SELECT id FROM submissions WHERE clipper_id = ? AND video_url = ?", args: [req.user.id, url] });
+    if (dupGlobal.rows.length) { skipped.push({ url, reason: "Already submitted (another campaign)" }); continue; }
+
+    // Only genuinely-new URLs count against the daily budget.
+    if (accepted >= remaining) { skipped.push({ url, reason: "Daily limit reached" }); continue; }
+
+    const ins = await db.execute({
+      sql: "INSERT INTO submissions (clipper_id, campaign_id, video_url, title, views, status, social_account_id) VALUES (?, ?, ?, '', 0, ?, NULL)",
+      args: [req.user.id, campaign_id, url, initialStatus],
+    });
+    const id = Number(ins.lastInsertRowid);
+    insertedIds.push(id);
+    trackSubmission(id).catch(() => {});
+    accepted++;
+  }
+
+  if (insertedIds.length) {
+    await notifyRole("admin", {
+      type: "submission",
+      title: "New submissions",
+      body: `${req.user.name || "A clipper"} submitted ${insertedIds.length} clip${insertedIds.length !== 1 ? "s" : ""} to ${campaign.name}`,
+      link: "/admin/submissions",
+    }).catch(() => {});
+  }
+
+  res.json({ submitted: insertedIds.length, skipped, cap, remaining_after: Math.max(0, remaining - accepted) });
 });
 
 // Admin: manually set views for a submission
