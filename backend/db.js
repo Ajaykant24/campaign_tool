@@ -97,6 +97,8 @@ const initDb = async () => {
   try { await db.execute("ALTER TABLE payment_records ADD COLUMN campaign_id INTEGER"); } catch (_) {}
   try { await db.execute("ALTER TABLE payment_records ADD COLUMN source TEXT NOT NULL DEFAULT 'manual'"); } catch (_) {}
   try { await db.execute("ALTER TABLE payment_records ADD COLUMN clips INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
+  // Moderator role: per-user granular permissions (JSON blob, e.g. {"payments":true}).
+  try { await db.execute("ALTER TABLE users ADD COLUMN permissions TEXT DEFAULT '{}'"); } catch (_) {}
   // NOTE: do NOT delete auto payment_records here — settle-on-close now creates
   // them (source='auto'), and initDb() re-runs on every SCHEMA_VERSION bump, so a
   // DELETE here would wipe real settled payouts each migration.
@@ -211,7 +213,7 @@ const seedAdmin = async () => {
 };
 
 // Bump this whenever initDb() gains a new migration so it re-runs once.
-const SCHEMA_VERSION = 10;
+const SCHEMA_VERSION = 11;
 
 // Run schema init + admin seeding exactly once per process. On a warm DB the
 // fast path is just 2 cheap queries (ensure _meta + read version), so cold

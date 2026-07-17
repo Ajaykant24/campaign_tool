@@ -1,7 +1,8 @@
 const express = require("express");
 const router = express.Router();
 const { db } = require("../db");
-const { authMiddleware, adminOnly } = require("../middleware/auth");
+const { authMiddleware, adminOnly, requireStaff, requirePermission } = require("../middleware/auth");
+const isStaff = (req) => req.user.role === "admin" || req.user.role === "moderator";
 const { settleCampaignPayments } = require("../services/paymentSync");
 const { computeCampaignEarnings } = require("../services/earnings");
 const { createNotification, notifyRole } = require("../services/notify");
@@ -28,7 +29,7 @@ async function closeExpiredCampaigns() {
 
 router.get("/", authMiddleware, async (req, res) => {
   await closeExpiredCampaigns();
-  const isAdmin = req.user.role === "admin";
+  const isAdmin = isStaff(req);
   const result = await db.execute({
     sql: `
       SELECT c.id, c.name, c.description, c.cpm, c.flat_rate, c.payment_type,
@@ -103,13 +104,13 @@ router.get("/:id/submissions", authMiddleware, async (req, res) => {
     LEFT JOIN social_accounts sa ON sa.id = s.social_account_id
     WHERE s.campaign_id = ?`;
   const args = [req.params.id];
-  if (req.user.role !== "admin") { sql += " AND s.clipper_id = ?"; args.push(req.user.id); }
+  if (!isStaff(req)) { sql += " AND s.clipper_id = ?"; args.push(req.user.id); }
   sql += " ORDER BY s.submitted_at DESC";
   const result = await db.execute({ sql, args });
   res.json(result.rows);
 });
 
-router.post("/", authMiddleware, adminOnly, async (req, res) => {
+router.post("/", authMiddleware, requirePermission("campaigns"), async (req, res) => {
   const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text, tags, captions, video_guidelines, daily_quota, low_cpm, monthly_quota, monthly_bonus, duration_days, max_per_day } = req.body;
   if (!name) return res.status(400).json({ error: "Campaign name required" });
   if (payment_type === "flat" && !flat_rate) return res.status(400).json({ error: "Flat rate required" });
@@ -164,7 +165,7 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
   res.json({ id: newCampaignId, message: "Campaign created" });
 });
 
-router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
+router.patch("/:id", authMiddleware, requirePermission("campaigns"), async (req, res) => {
   const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text, tags, captions, video_guidelines, daily_quota, low_cpm, monthly_quota, monthly_bonus, duration_days, max_per_day } = req.body;
 
   const num = (v) => (v !== undefined && v !== "" && v !== null ? parseFloat(v) : null);
@@ -228,7 +229,7 @@ router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
 
 // Admin: turn view tracking on/off for a campaign. While off, the view tracker
 // skips this campaign's clips so every clipper's payout for it freezes.
-router.patch("/:id/tracking", authMiddleware, adminOnly, async (req, res) => {
+router.patch("/:id/tracking", authMiddleware, requirePermission("campaigns"), async (req, res) => {
   const enabled = req.body.enabled ? 1 : 0;
   await db.execute({ sql: "UPDATE campaigns SET tracking_enabled = ? WHERE id = ?", args: [enabled, req.params.id] });
 
@@ -242,14 +243,14 @@ router.patch("/:id/tracking", authMiddleware, adminOnly, async (req, res) => {
   res.json({ message: enabled ? "Tracking resumed" : "Tracking stopped", tracking_enabled: enabled, settlement });
 });
 
-router.delete("/:id", authMiddleware, adminOnly, async (req, res) => {
+router.delete("/:id", authMiddleware, requirePermission("campaigns"), async (req, res) => {
   await db.execute({ sql: "DELETE FROM campaigns WHERE id = ?", args: [req.params.id] });
   res.json({ message: "Campaign deleted" });
 });
 
 // Clipper: apply to join an approval-required campaign
 router.post("/:id/apply", authMiddleware, async (req, res) => {
-  if (req.user.role === "admin") return res.status(400).json({ error: "Admins cannot apply to campaigns" });
+  if (isStaff(req)) return res.status(400).json({ error: "Staff cannot apply to campaigns" });
   const campRes = await db.execute({ sql: "SELECT join_type, status FROM campaigns WHERE id = ?", args: [req.params.id] });
   if (!campRes.rows.length) return res.status(404).json({ error: "Campaign not found" });
   if (campRes.rows[0].status !== "active") return res.status(400).json({ error: "Campaign is not active" });
@@ -273,7 +274,7 @@ router.post("/:id/apply", authMiddleware, async (req, res) => {
 });
 
 // Admin: list members/applicants for a campaign
-router.get("/:id/members", authMiddleware, adminOnly, async (req, res) => {
+router.get("/:id/members", authMiddleware, requireStaff, async (req, res) => {
   const result = await db.execute({
     sql: `SELECT cm.id, cm.status, cm.applied_at, cm.reviewed_at,
             u.id as user_id, u.name, u.email
@@ -310,7 +311,7 @@ router.get("/:id/leaderboard", authMiddleware, async (req, res) => {
 
 // Admin: payout preview honoring volume rules (tiered CPM + monthly bonus).
 // Shows each clipper's effective total before you close/settle the campaign.
-router.get("/:id/earnings", authMiddleware, adminOnly, async (req, res) => {
+router.get("/:id/earnings", authMiddleware, requireStaff, async (req, res) => {
   const campRes = await db.execute({
     sql: `SELECT id, name, cpm, flat_rate, payment_type, min_views,
             daily_quota, low_cpm, monthly_quota, monthly_bonus
@@ -350,7 +351,7 @@ router.get("/:id/earnings", authMiddleware, adminOnly, async (req, res) => {
 });
 
 // Admin: approve or reject an applicant
-router.patch("/:id/members/:userId", authMiddleware, adminOnly, async (req, res) => {
+router.patch("/:id/members/:userId", authMiddleware, requirePermission("campaigns"), async (req, res) => {
   const { status } = req.body;
   if (!["approved", "rejected"].includes(status)) return res.status(400).json({ error: "Invalid status" });
   await db.execute({

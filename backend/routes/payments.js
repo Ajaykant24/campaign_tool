@@ -1,12 +1,13 @@
 const express = require("express");
 const router = express.Router();
 const { db } = require("../db");
-const { authMiddleware, adminOnly } = require("../middleware/auth");
+const { authMiddleware, requirePermission } = require("../middleware/auth");
+const isStaff = (req) => req.user.role === "admin" || req.user.role === "moderator";
 const { createNotification } = require("../services/notify");
 
 // GET /payments — clippers see own records; admins see all (filter by ?clipper_id=)
 router.get("/", authMiddleware, async (req, res) => {
-  const isAdmin = req.user.role === "admin";
+  const isAdmin = isStaff(req);
   let sql, args;
 
   if (isAdmin) {
@@ -35,7 +36,7 @@ router.get("/", authMiddleware, async (req, res) => {
 
 // POST /payments — admin creates a record (or updates the existing one for this
 // campaign+clipper, so we never create a duplicate).
-router.post("/", authMiddleware, adminOnly, async (req, res) => {
+router.post("/", authMiddleware, requirePermission("payments"), async (req, res) => {
   const { clipper_id, campaign_name, views, cpm, earning, note } = req.body;
   if (!clipper_id) return res.status(400).json({ error: "clipper_id required" });
   if (!campaign_name) return res.status(400).json({ error: "campaign_name required" });
@@ -89,7 +90,7 @@ router.post("/", authMiddleware, adminOnly, async (req, res) => {
 });
 
 // PATCH /payments/:id — admin updates a record
-router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
+router.patch("/:id", authMiddleware, requirePermission("payments"), async (req, res) => {
   const { status, campaign_id, campaign_name, views, cpm, earning, note } = req.body;
 
   try {
@@ -130,7 +131,7 @@ router.patch("/:id", authMiddleware, adminOnly, async (req, res) => {
 });
 
 // DELETE /payments/:id — admin deletes a record
-router.delete("/:id", authMiddleware, adminOnly, async (req, res) => {
+router.delete("/:id", authMiddleware, requirePermission("payments"), async (req, res) => {
   await db.execute({ sql: "DELETE FROM payment_records WHERE id = ?", args: [req.params.id] });
   res.json({ message: "Payment record deleted" });
 });

@@ -132,6 +132,7 @@ export default function AdminUsers() {
         <UserDetailPanel
           user={selectedUser}
           onClose={() => setSelectedUser(null)}
+          onUpdated={fetchUsers}
         />
       )}
     </div>
@@ -165,6 +166,11 @@ function UserCard({ user, onClick, onToggle, onDelete, onResetPassword }) {
             {isAdmin && (
               <span className="flex items-center gap-0.5 text-[10px] bg-[#FF6B00]/20 text-[#FF6B00] px-1.5 py-0.5 rounded font-mono">
                 <ShieldCheck size={9} /> ADMIN
+              </span>
+            )}
+            {user.role === "moderator" && (
+              <span className="flex items-center gap-0.5 text-[10px] bg-blue-400/15 text-blue-300 px-1.5 py-0.5 rounded font-mono">
+                <ShieldCheck size={9} /> MOD
               </span>
             )}
           </div>

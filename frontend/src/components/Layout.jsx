@@ -2,16 +2,20 @@ import { useState, useRef, useEffect } from "react";
 import { Outlet, NavLink, useNavigate, Link } from "react-router-dom";
 import { LayoutDashboard, Video, Megaphone, Users, LogOut, Settings, User, Menu, X, CreditCard, AtSign, BarChart2, Database } from "lucide-react";
 import { clearCache } from "../utils/cache";
+import { hasPerm } from "../utils/perms";
 import NotificationBell from "./NotificationBell";
 
+// `perm` gates the item for moderators (admins see all). Dashboard is always
+// shown; Backup uses "backup" which has no grantable key, so only admins get it.
 const adminLinks = [
   { to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
-  { to: "/admin/submissions", label: "Submissions", icon: Video },
-  { to: "/admin/campaigns", label: "Campaigns", icon: Megaphone },
-  { to: "/admin/users", label: "Users", icon: Users },
-  { to: "/admin/payments", label: "Payments", icon: CreditCard },
-  { to: "/admin/backup", label: "Backup", icon: Database },
+  { to: "/admin/submissions", label: "Submissions", icon: Video, perm: "submissions" },
+  { to: "/admin/campaigns", label: "Campaigns", icon: Megaphone, perm: "campaigns" },
+  { to: "/admin/users", label: "Users", icon: Users, perm: "users" },
+  { to: "/admin/payments", label: "Payments", icon: CreditCard, perm: "payments" },
+  { to: "/admin/backup", label: "Backup", icon: Database, perm: "backup" },
 ];
+const visibleAdminLinks = (user) => adminLinks.filter((l) => !l.perm || hasPerm(user, l.perm));
 
 export default function Layout({ role }) {
   const navigate = useNavigate();
@@ -287,7 +291,7 @@ function AdminLayout({ user, logout }) {
         </div>
 
         <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
-          {adminLinks.map(({ to, label, icon: Icon, end }) => (
+          {visibleAdminLinks(user).map(({ to, label, icon: Icon, end }) => (
             <NavLink key={to} to={to} end={end} onClick={() => setOpen(false)}
               className={({ isActive }) =>
                 `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all ${

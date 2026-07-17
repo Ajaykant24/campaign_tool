@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router-dom";
 import api from "./utils/api";
+import { getStoredUser, isStaff, hasPerm } from "./utils/perms";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import AdminDashboard from "./pages/AdminDashboard";
@@ -20,16 +21,20 @@ import SocialAccounts from "./pages/settings/SocialAccounts";
 import Payments from "./pages/settings/Payments";
 import Layout from "./components/Layout";
 
-const getUser = () => {
-  try { return JSON.parse(localStorage.getItem("ct_user")); } catch { return null; }
-};
+const getUser = getStoredUser;
 
 const ProtectedRoute = ({ children, adminOnly = false }) => {
   const user = getUser();
   if (!user) return <Navigate to="/login" replace />;
-  if (adminOnly && user.role !== "admin") return <Navigate to="/dashboard" replace />;
+  if (adminOnly && !isStaff(user)) return <Navigate to="/dashboard" replace />;
   return children;
 };
+
+// Gate an admin child route behind a specific permission (admins always pass;
+// "backup" has no permission key, so only admins reach it). Moderators lacking
+// the permission are bounced to the admin dashboard (always allowed to staff).
+const RequirePerm = ({ perm, children }) =>
+  hasPerm(getUser(), perm) ? children : <Navigate to="/admin" replace />;
 
 function AppRoutes() {
   const user = getUser();
@@ -63,11 +68,11 @@ function AppRoutes() {
         </ProtectedRoute>
       }>
         <Route index element={<AdminDashboard />} />
-        <Route path="submissions" element={<AdminSubmissions />} />
-        <Route path="campaigns" element={<AdminCampaigns />} />
-        <Route path="users" element={<AdminUsers />} />
-        <Route path="payments" element={<AdminPayments />} />
-        <Route path="backup" element={<AdminBackup />} />
+        <Route path="submissions" element={<RequirePerm perm="submissions"><AdminSubmissions /></RequirePerm>} />
+        <Route path="campaigns" element={<RequirePerm perm="campaigns"><AdminCampaigns /></RequirePerm>} />
+        <Route path="users" element={<RequirePerm perm="users"><AdminUsers /></RequirePerm>} />
+        <Route path="payments" element={<RequirePerm perm="payments"><AdminPayments /></RequirePerm>} />
+        <Route path="backup" element={<RequirePerm perm="backup"><AdminBackup /></RequirePerm>} />
       </Route>
 
       {/* Clipper Routes */}
@@ -93,7 +98,7 @@ function AppRoutes() {
       {/* Root redirect */}
       <Route path="/" element={
         user
-          ? <Navigate to={user.role === "admin" ? "/admin" : "/dashboard"} replace />
+          ? <Navigate to={isStaff(user) ? "/admin" : "/dashboard"} replace />
           : <Navigate to="/login" replace />
       } />
       <Route path="*" element={<Navigate to="/" replace />} />

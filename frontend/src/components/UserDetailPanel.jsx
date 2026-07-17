@@ -5,13 +5,47 @@ import {
 } from "lucide-react";
 import api from "../utils/api";
 import { formatDateTime } from "../utils/format";
+import { getStoredUser, hasPerm } from "../utils/perms";
 
 const emptyPayment = { campaign_name: "", views: "", cpm: "", earning: "", note: "" };
 const emptyAccount = { username: "", access_token: "", ig_user_id: "" };
+const PERM_LIST = [
+  { key: "campaigns", label: "Manage campaigns" },
+  { key: "submissions", label: "Approve & manage clips" },
+  { key: "payments", label: "Manage payments" },
+  { key: "users", label: "Manage user accounts" },
+];
 
 const daysUntil = (iso) => (iso ? Math.max(0, Math.round((new Date(iso).getTime() - Date.now()) / 86400000)) : null);
 
-export default function UserDetailPanel({ user, onClose }) {
+export default function UserDetailPanel({ user, onClose, onUpdated }) {
+  const viewer = getStoredUser();
+  const viewerIsAdmin = viewer?.role === "admin";
+  const canPay = hasPerm(viewer, "payments");
+  const [roleVal, setRoleVal] = useState(user.role || "clipper");
+  const [permsVal, setPermsVal] = useState(() => { try { return JSON.parse(user.permissions || "{}"); } catch { return {}; } });
+  const [accessSaving, setAccessSaving] = useState(false);
+
+  const saveRole = async (newRole) => {
+    setRoleVal(newRole);
+    setAccessSaving(true);
+    try {
+      await api.patch(`/users/${user.id}/role`, { role: newRole });
+      if (newRole !== "moderator") setPermsVal({});
+      onUpdated && onUpdated();
+    } catch (err) { alert(err.response?.data?.error || "Failed to update role"); }
+    finally { setAccessSaving(false); }
+  };
+  const togglePerm = async (key) => {
+    const next = { ...permsVal, [key]: !permsVal[key] };
+    setPermsVal(next);
+    setAccessSaving(true);
+    try {
+      await api.patch(`/users/${user.id}/permissions`, { permissions: next });
+      onUpdated && onUpdated();
+    } catch (err) { alert(err.response?.data?.error || "Failed to update permissions"); }
+    finally { setAccessSaving(false); }
+  };
   const [tab, setTab] = useState("overview");
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -211,6 +245,11 @@ export default function UserDetailPanel({ user, onClose }) {
                     <ShieldCheck size={9} /> ADMIN
                   </span>
                 )}
+                {user.role === "moderator" && (
+                  <span className="flex items-center gap-0.5 text-[10px] bg-blue-400/15 text-blue-300 px-1.5 py-0.5 rounded font-mono">
+                    <ShieldCheck size={9} /> MODERATOR
+                  </span>
+                )}
               </div>
               <div className="text-xs text-[#484f58] truncate mt-0.5">{user.email}</div>
             </div>
@@ -229,7 +268,7 @@ export default function UserDetailPanel({ user, onClose }) {
 
           {/* Tabs */}
           <div className="flex flex-wrap gap-1 mt-4 p-1 bg-[#111] border border-[#1E1E1E] rounded-xl w-fit">
-            {["overview", "submissions", "payments", "accounts"].map((t) => (
+            {["overview", "submissions", "payments", "accounts", ...(viewerIsAdmin ? ["access"] : [])].map((t) => (
               <button key={t} onClick={() => setTab(t)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-all ${
                   tab === t ? "bg-[#FF6B00] text-white" : "text-[#777] hover:text-white"
@@ -328,7 +367,7 @@ export default function UserDetailPanel({ user, onClose }) {
                               >
                                 <Check size={11} /> Added
                               </button>
-                            ) : (
+                            ) : canPay ? (
                               <button
                                 onClick={() => prefillPaymentFromCampaign(c)}
                                 disabled={c.approved === 0}
@@ -337,7 +376,7 @@ export default function UserDetailPanel({ user, onClose }) {
                               >
                                 <Plus size={11} /> Add to Payments
                               </button>
-                            )}
+                            ) : null}
                           </div>
                         </div>
                       ))}
@@ -395,7 +434,7 @@ export default function UserDetailPanel({ user, onClose }) {
                     />
                   )}
 
-                  {!paymentForm && (
+                  {!paymentForm && canPay && (
                     <button onClick={() => setPaymentForm({ ...emptyPayment })}
                       className="flex items-center gap-2 w-full py-3 rounded-xl border border-dashed border-[#30363d] text-[#484f58] hover:border-[#FF6B00]/40 hover:text-[#FF6B00] transition-colors text-sm mb-4 justify-center">
                       <Plus size={14} /> Add Payment Record Manually
@@ -664,6 +703,47 @@ export default function UserDetailPanel({ user, onClose }) {
                         </button>
                         <button onClick={() => setAccountForm(null)} className="btn-ghost text-sm">Cancel</button>
                       </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* ── ACCESS (admin only) ── */}
+              {tab === "access" && viewerIsAdmin && (
+                <div className="space-y-4 max-w-md">
+                  <div>
+                    <label className="block text-xs text-[#8b949e] mb-1">Role</label>
+                    <select value={roleVal} onChange={(e) => saveRole(e.target.value)} disabled={accessSaving}
+                      className="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white">
+                      <option value="clipper">Clipper</option>
+                      <option value="moderator">Moderator</option>
+                      <option value="admin">Admin</option>
+                    </select>
+                    <p className="text-[11px] text-[#484f58] mt-1.5 leading-relaxed">
+                      Admins have full access. Moderators get only the permissions you tick below. Clippers use the normal app.
+                    </p>
+                  </div>
+
+                  {roleVal === "moderator" && (
+                    <div>
+                      <div className="text-xs text-[#8b949e] mb-2">Permissions</div>
+                      <div className="space-y-2">
+                        {PERM_LIST.map((p) => (
+                          <label key={p.key}
+                            className="flex items-center gap-2.5 p-2.5 rounded-lg bg-[#161b22] border border-[#21262d] cursor-pointer hover:border-[#30363d] transition-colors">
+                            <input type="checkbox" checked={!!permsVal[p.key]} onChange={() => togglePerm(p.key)} disabled={accessSaving}
+                              className="w-4 h-4 accent-[#FF6B00]" />
+                            <span className="text-sm text-[#c9d1d9]">{p.label}</span>
+                          </label>
+                        ))}
+                      </div>
+                      <p className="text-[11px] text-[#484f58] mt-2">Changes apply immediately. Backups stay admin-only.</p>
+                    </div>
+                  )}
+
+                  {roleVal === "admin" && (
+                    <div className="text-xs text-yellow-400/90 bg-yellow-400/10 border border-yellow-400/20 rounded-lg p-3">
+                      Admins have unrestricted access to everything, including backups and assigning roles.
                     </div>
                   )}
                 </div>

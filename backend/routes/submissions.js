@@ -1,7 +1,8 @@
 const express = require("express");
 const router = express.Router();
 const { db } = require("../db");
-const { authMiddleware, adminOnly } = require("../middleware/auth");
+const { authMiddleware, adminOnly, requireStaff, requirePermission } = require("../middleware/auth");
+const isStaff = (req) => req.user.role === "admin" || req.user.role === "moderator";
 const { fetchViews } = require("../services/viewFetcher");
 const { trackSubmission } = require("../services/viewTracker");
 const { resyncIfSettled } = require("../services/paymentSync");
@@ -17,7 +18,7 @@ function resyncSubmissionCampaign(submissionId) {
 }
 
 // Per-campaign external submission queue stats
-router.get("/queue-stats", authMiddleware, adminOnly, async (req, res) => {
+router.get("/queue-stats", authMiddleware, requireStaff, async (req, res) => {
   const result = await db.execute(`
     SELECT s.campaign_id,
       COUNT(CASE WHEN s.status = 'approved' THEN 1 END) as approved,
@@ -30,7 +31,7 @@ router.get("/queue-stats", authMiddleware, adminOnly, async (req, res) => {
 });
 
 // Admin stats
-router.get("/admin/stats", authMiddleware, adminOnly, async (req, res) => {
+router.get("/admin/stats", authMiddleware, requireStaff, async (req, res) => {
   // Run all four aggregates in parallel — each is a separate Turso round-trip,
   // so Promise.all turns ~4x sequential latency into ~1x.
   const [viewsRes, earningsRes, statusRes, topRes] = await Promise.all([
@@ -94,7 +95,7 @@ router.get("/", authMiddleware, async (req, res) => {
     LEFT JOIN social_accounts sa ON sa.id = s.social_account_id
     WHERE 1=1`;
   const args = [];
-  if (req.user.role !== "admin") { sql += " AND s.clipper_id = ?"; args.push(req.user.id); }
+  if (!isStaff(req)) { sql += " AND s.clipper_id = ?"; args.push(req.user.id); }
   if (status) { sql += " AND s.status = ?"; args.push(status); }
   if (campaign_id) { sql += " AND s.campaign_id = ?"; args.push(campaign_id); }
   if (sort === "views_desc") sql += " ORDER BY s.views DESC";
@@ -118,7 +119,7 @@ router.get("/:id", authMiddleware, async (req, res) => {
   });
   if (!result.rows.length) return res.status(404).json({ error: "Not found" });
   const sub = result.rows[0];
-  if (req.user.role !== "admin" && Number(sub.clipper_id) !== req.user.id)
+  if (!isStaff(req) && Number(sub.clipper_id) !== req.user.id)
     return res.status(403).json({ error: "Forbidden" });
   res.json(sub);
 });
@@ -223,7 +224,7 @@ router.post("/", authMiddleware, async (req, res) => {
 });
 
 // Admin: manually set views for a submission
-router.patch("/:id/views", authMiddleware, adminOnly, async (req, res) => {
+router.patch("/:id/views", authMiddleware, requirePermission("submissions"), async (req, res) => {
   const views = parseInt(req.body.views);
   if (isNaN(views) || views < 0) return res.status(400).json({ error: "Invalid views value" });
 
@@ -251,7 +252,7 @@ router.patch("/:id/views", authMiddleware, adminOnly, async (req, res) => {
 });
 
 // Admin: review (approve/reject)
-router.patch("/:id/review", authMiddleware, adminOnly, async (req, res) => {
+router.patch("/:id/review", authMiddleware, requirePermission("submissions"), async (req, res) => {
   const { status, admin_note, views } = req.body;
   if (!["approved", "rejected", "pending"].includes(status))
     return res.status(400).json({ error: "Invalid status" });
@@ -300,14 +301,14 @@ router.patch("/:id/review", authMiddleware, adminOnly, async (req, res) => {
 });
 
 // Admin: manually trigger view refresh for all active submissions
-router.post("/refresh-views", authMiddleware, adminOnly, async (req, res) => {
+router.post("/refresh-views", authMiddleware, requirePermission("submissions"), async (req, res) => {
   const { runTracker } = require("../services/viewTracker");
   const result = await runTracker();
   res.json({ ok: true, checked: result.checked ?? 0, updated: result.updated ?? 0, note: result.note });
 });
 
 // Admin: check tracking config status
-router.get("/tracking-status", authMiddleware, adminOnly, async (req, res) => {
+router.get("/tracking-status", authMiddleware, requireStaff, async (req, res) => {
   const igSession = !!process.env.INSTAGRAM_SESSION_ID;
 
   // Quick test if Instagram session actually works
@@ -328,7 +329,7 @@ router.get("/tracking-status", authMiddleware, adminOnly, async (req, res) => {
 });
 
 // Admin: update external submission status
-router.patch("/:id/ext-status", authMiddleware, adminOnly, async (req, res) => {
+router.patch("/:id/ext-status", authMiddleware, requirePermission("submissions"), async (req, res) => {
   const { ext_status } = req.body;
   if (!["not_submitted", "submitted", "skipped"].includes(ext_status))
     return res.status(400).json({ error: "Invalid ext_status" });
@@ -337,7 +338,7 @@ router.patch("/:id/ext-status", authMiddleware, adminOnly, async (req, res) => {
 });
 
 // Admin: mark a submission as paid / unpaid
-router.patch("/:id/payment-status", authMiddleware, adminOnly, async (req, res) => {
+router.patch("/:id/payment-status", authMiddleware, requirePermission("submissions"), async (req, res) => {
   const { payment_status } = req.body;
   if (!["unpaid", "paid"].includes(payment_status))
     return res.status(400).json({ error: "Invalid payment_status" });
@@ -348,7 +349,7 @@ router.patch("/:id/payment-status", authMiddleware, adminOnly, async (req, res) 
   res.json({ message: "Updated" });
 });
 
-router.delete("/:id", authMiddleware, adminOnly, async (req, res) => {
+router.delete("/:id", authMiddleware, requirePermission("submissions"), async (req, res) => {
   // Capture the campaign before deleting so we can rebuild its payment records
   // (only if it was already settled).
   const sub = await db.execute({ sql: "SELECT campaign_id FROM submissions WHERE id = ?", args: [req.params.id] });

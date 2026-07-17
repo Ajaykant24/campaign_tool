@@ -4,6 +4,10 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { db } = require("../db");
 
+// Moderator permissions live as a JSON blob on the user; surface them (parsed)
+// to the client so the frontend can gate nav/pages. Admins ignore it (full access).
+const parsePerms = (u) => { try { return JSON.parse(u.permissions || "{}"); } catch { return {}; } };
+
 router.post("/register", async (req, res) => {
   const { email, password, name } = req.body;
   if (!email || !password || !name)
@@ -35,7 +39,7 @@ router.post("/login", async (req, res) => {
       process.env.JWT_SECRET,
       { expiresIn: "30d" }
     );
-    res.json({ token, user: { id: user.id, email: user.email, role: user.role, name: user.name } });
+    res.json({ token, user: { id: user.id, email: user.email, role: user.role, name: user.name, permissions: parsePerms(user) } });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Login failed" });
@@ -48,7 +52,7 @@ router.post("/refresh", async (req, res) => {
   if (!token) return res.status(401).json({ error: "No token" });
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const result = await db.execute({ sql: "SELECT id, email, role, name, approved FROM users WHERE id = ?", args: [decoded.id] });
+    const result = await db.execute({ sql: "SELECT id, email, role, name, approved, permissions FROM users WHERE id = ?", args: [decoded.id] });
     const user = result.rows[0];
     if (!user || !user.approved) return res.status(403).json({ error: "Account not active" });
     const newToken = jwt.sign(
@@ -56,7 +60,7 @@ router.post("/refresh", async (req, res) => {
       process.env.JWT_SECRET,
       { expiresIn: "30d" }
     );
-    res.json({ token: newToken, user: { id: user.id, email: user.email, role: user.role, name: user.name } });
+    res.json({ token: newToken, user: { id: user.id, email: user.email, role: user.role, name: user.name, permissions: parsePerms(user) } });
   } catch {
     res.status(401).json({ error: "Invalid or expired token" });
   }
