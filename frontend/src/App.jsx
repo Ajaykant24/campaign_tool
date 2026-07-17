@@ -23,10 +23,13 @@ import Layout from "./components/Layout";
 
 const getUser = getStoredUser;
 
-const ProtectedRoute = ({ children, adminOnly = false }) => {
+const ProtectedRoute = ({ children, adminOnly = false, clipperOnly = false }) => {
   const user = getUser();
   if (!user) return <Navigate to="/login" replace />;
   if (adminOnly && !isStaff(user)) return <Navigate to="/dashboard" replace />;
+  // Staff (admin/moderator) belong in the admin panel — keep them out of the
+  // clipper panel and its settings entirely.
+  if (clipperOnly && isStaff(user)) return <Navigate to="/admin" replace />;
   return children;
 };
 
@@ -50,6 +53,13 @@ function AppRoutes() {
       api.post("/auth/refresh").then((res) => {
         localStorage.setItem("ct_token", res.data.token);
         localStorage.setItem("ct_user", JSON.stringify(res.data.user));
+        // If the role changed since last session (e.g. promoted to moderator),
+        // move them into the right panel: staff → admin, clipper → dashboard.
+        const u = res.data.user;
+        const staff = u && (u.role === "admin" || u.role === "moderator");
+        const path = window.location.pathname;
+        if (staff && path.startsWith("/dashboard")) navigate("/admin", { replace: true });
+        else if (!staff && path.startsWith("/admin")) navigate("/dashboard", { replace: true });
       }).catch(() => {});
     }
 
@@ -77,7 +87,7 @@ function AppRoutes() {
 
       {/* Clipper Routes */}
       <Route path="/dashboard" element={
-        <ProtectedRoute>
+        <ProtectedRoute clipperOnly>
           <Layout role="clipper" />
         </ProtectedRoute>
       }>
