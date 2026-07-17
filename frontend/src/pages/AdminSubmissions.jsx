@@ -596,24 +596,24 @@ function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queue
     if (sub.status !== "approved") return null;
     if (sub.ext_status === "submitted") {
       return (
-        <button onClick={(e) => setExtStatus(e, "not_submitted")} disabled={extSaving} title="Click to undo"
-          className="hidden sm:inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full font-medium bg-green-400/10 text-green-400 border border-green-400/20 hover:bg-green-400/20 transition-colors flex-shrink-0">
-          <CheckCircle size={10} /> Submitted <RotateCcw size={9} className="opacity-40" />
+        <button onClick={(e) => setExtStatus(e, "not_submitted")} disabled={extSaving} title="Submitted — tap to undo"
+          className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 sm:px-2 sm:py-1 rounded-full font-medium bg-green-400/10 text-green-400 border border-green-400/20 hover:bg-green-400/20 transition-colors flex-shrink-0">
+          <CheckCircle size={12} className="sm:w-2.5 sm:h-2.5" /> <span className="hidden sm:inline">Submitted </span><RotateCcw size={9} className="opacity-40" />
         </button>
       );
     }
     if (sub.ext_status === "skipped") {
       return (
-        <button onClick={(e) => setExtStatus(e, "not_submitted")} disabled={extSaving} title="Click to undo"
-          className="hidden sm:inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full font-medium bg-[#21262d] text-[#8b949e] border border-[#30363d] hover:bg-[#30363d] transition-colors flex-shrink-0">
-          <SkipForward size={10} /> Skipped <RotateCcw size={9} className="opacity-40" />
+        <button onClick={(e) => setExtStatus(e, "not_submitted")} disabled={extSaving} title="Skipped — tap to undo"
+          className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 sm:px-2 sm:py-1 rounded-full font-medium bg-[#21262d] text-[#8b949e] border border-[#30363d] hover:bg-[#30363d] transition-colors flex-shrink-0">
+          <SkipForward size={12} className="sm:w-2.5 sm:h-2.5" /> <span className="hidden sm:inline">Skipped </span><RotateCcw size={9} className="opacity-40" />
         </button>
       );
     }
     return (
-      <button onClick={(e) => setExtStatus(e, "submitted")} disabled={extSaving}
-        className="hidden sm:inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full font-medium border border-dashed border-[#FF6B00]/40 text-[#FF6B00]/60 hover:bg-[#FF6B00]/10 hover:text-[#FF6B00] hover:border-[#FF6B00]/60 transition-colors flex-shrink-0">
-        <Upload size={10} /> Mark Submitted
+      <button onClick={(e) => setExtStatus(e, "submitted")} disabled={extSaving} title="Mark submitted"
+        className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 sm:px-2 sm:py-1 rounded-full font-medium border border-dashed border-[#FF6B00]/40 text-[#FF6B00]/60 hover:bg-[#FF6B00]/10 hover:text-[#FF6B00] hover:border-[#FF6B00]/60 transition-colors flex-shrink-0">
+        <Upload size={12} className="sm:w-2.5 sm:h-2.5" /> <span className="hidden sm:inline">Mark Submitted</span>
       </button>
     );
   };
