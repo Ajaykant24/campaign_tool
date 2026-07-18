@@ -496,6 +496,7 @@ export default function AdminSubmissions() {
           submission={selected}
           onClose={() => setSelected(null)}
           onReviewed={onReviewed}
+          onViewsUpdated={onViewsUpdated}
         />
       )}
     </div>
