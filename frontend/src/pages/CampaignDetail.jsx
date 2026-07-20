@@ -130,7 +130,7 @@ export default function CampaignDetail() {
     membership === "approved" ? (
       <button
         className="w-full py-3.5 rounded-xl font-bold text-sm bg-[#FF6B00] text-white flex items-center justify-center gap-2 hover:bg-[#e55f00] active:scale-[0.98] transition-all"
-        onClick={() => { setShowSubmit(true); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+        onClick={() => { setShowSubmit(true); }}
       >
         <Upload size={16} /> Submit Clip
       </button>
@@ -154,7 +154,7 @@ export default function CampaignDetail() {
   ) : (
     <button
       className="w-full py-3.5 rounded-xl font-bold text-sm bg-[#FF6B00] text-white flex items-center justify-center gap-2 hover:bg-[#e55f00] active:scale-[0.98] transition-all"
-      onClick={() => { setShowSubmit(true); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+      onClick={() => { setShowSubmit(true); }}
     >
       <Upload size={16} /> Submit Clip
     </button>
@@ -245,40 +245,46 @@ export default function CampaignDetail() {
         </div>
       </div>
 
-      {/* ── Inline submit form ── */}
+      {/* ── Submit sheet — slides up from the bottom ── */}
       {showSubmit && canSubmit && (
-        <div className="card mb-4">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-base font-semibold text-[var(--text-strong)]">Submit a Clip</h2>
-            <button
-              onClick={() => { setShowSubmit(false); setSubmitError(""); setSubmitSuccess(""); }}
-              className="text-xs text-[var(--text-dim)] hover:text-[var(--text-strong)] transition-colors"
-            >
-              Cancel
-            </button>
-          </div>
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
+          <div onClick={() => { setShowSubmit(false); setSubmitError(""); setSubmitSuccess(""); }}
+            className="absolute inset-0 bg-black/50 animate-fade-in" />
 
-          {submitSuccess && (
-            <div className="mb-3 p-3 rounded-lg bg-green-900/20 border border-green-800/30 text-green-400 text-sm flex items-center gap-2">
-              <CheckCircle size={14} /> {submitSuccess}
+          <div className="relative w-full sm:max-w-lg bg-[var(--surface)] border-t sm:border border-[var(--border)] rounded-t-2xl sm:rounded-2xl max-h-[90vh] overflow-y-auto animate-sheet-up"
+            style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+            {/* Drag handle */}
+            <div className="sm:hidden flex justify-center pt-2.5 pb-1">
+              <div className="w-10 h-1 rounded-full bg-[var(--border-strong)]" />
             </div>
-          )}
-          {submitError && (
-            <div className="mb-3 p-3 rounded-lg bg-red-900/20 border border-red-800/30 text-red-400 text-sm flex items-center gap-2">
-              <AlertTriangle size={14} /> {submitError}
+
+            {/* Header */}
+            <div className="px-5 pt-3 pb-3 border-b border-[var(--border)] flex items-start justify-between sticky top-0 bg-[var(--surface)] z-10">
+              <div className="min-w-0">
+                <h2 className="text-base font-bold text-[var(--text-strong)] truncate">Submit to {campaign.name}</h2>
+                <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                  {campaign.payment_type === "flat" ? `₹${campaign.flat_rate} / video` : `₹${campaign.cpm} / 1K views`}
+                  {campaign.min_views > 0 ? ` · Min ${campaign.min_views.toLocaleString()} views` : ""}
+                </p>
+              </div>
+              <button onClick={() => { setShowSubmit(false); setSubmitError(""); setSubmitSuccess(""); }}
+                className="p-1 -mr-1 text-[var(--text-muted)] hover:text-[var(--text-strong)] transition-colors flex-shrink-0">
+                <X size={20} />
+              </button>
             </div>
-          )}
 
-          <div className="p-3 rounded-xl bg-[#FF6B00]/5 border border-[#FF6B00]/20 mb-4 text-xs">
-            <span className="text-[#FF6B00] font-medium">
-              {campaign.payment_type === "flat" ? `₹${campaign.flat_rate} / video` : `₹${campaign.cpm} CPM`}
-            </span>
-            {campaign.min_views > 0 && (
-              <span className="ml-2 text-[#e3b341]">· Min. {campaign.min_views.toLocaleString()} views required</span>
-            )}
-          </div>
+            <div className="p-5 space-y-3">
+              {submitSuccess && (
+                <div className="p-3 rounded-lg bg-green-500/10 border border-green-500/25 text-green-600 text-sm flex items-center gap-2">
+                  <CheckCircle size={14} /> {submitSuccess}
+                </div>
+              )}
+              {submitError && (
+                <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/25 text-red-600 text-sm flex items-center gap-2">
+                  <AlertTriangle size={14} /> {submitError}
+                </div>
+              )}
 
-          <div className="space-y-3">
             <div className="flex items-center justify-between text-xs">
               <span className="text-[var(--text-muted)]">
                 Up to {dailyCap} clips/day · <span className={remainingToday > 0 ? "text-[var(--text-strong)]" : "text-red-400"}>{remainingToday} left today</span>
@@ -330,6 +336,7 @@ export default function CampaignDetail() {
                 ? <><Loader size={14} className="animate-spin" /> Submitting...</>
                 : <><Upload size={15} /> Submit {readyCount || ""} clip{readyCount !== 1 ? "s" : ""}</>}
             </button>
+            </div>
           </div>
         </div>
       )}
