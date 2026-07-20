@@ -1,9 +1,24 @@
 import { useState, useRef, useEffect } from "react";
 import { Outlet, NavLink, useNavigate, Link } from "react-router-dom";
-import { LayoutDashboard, Video, Megaphone, Users, LogOut, Settings, User, Menu, X, CreditCard, AtSign, BarChart2, Database } from "lucide-react";
+import { LayoutDashboard, Video, Megaphone, Users, LogOut, Settings, User, Menu, X, CreditCard, AtSign, BarChart2, Database, Sun, Moon } from "lucide-react";
 import { clearCache } from "../utils/cache";
 import { hasPerm } from "../utils/perms";
+import { getTheme, toggleTheme } from "../utils/theme";
 import NotificationBell from "./NotificationBell";
+
+// Theme row (matches the Dubble nav sheet): label + a sun/moon switch button.
+function ThemeToggle() {
+  const [theme, setThemeState] = useState(getTheme());
+  return (
+    <button onClick={() => setThemeState(toggleTheme())}
+      className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl text-sm font-medium text-[var(--text-muted)] hover:bg-[var(--surface-2)] w-full transition-all">
+      <span>Theme</span>
+      <span className="w-9 h-9 rounded-lg border border-[var(--border)] flex items-center justify-center text-[var(--text)]">
+        {theme === "dark" ? <Moon size={16} /> : <Sun size={16} />}
+      </span>
+    </button>
+  );
+}
 
 // `perm` gates the item for moderators (admins see all). Dashboard is always
 // shown; Backup uses "backup" which has no grantable key, so only admins get it.
@@ -49,27 +64,27 @@ function AvatarDropdown({ user, logout, navigate }) {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-10 w-56 rounded-xl border border-[#21262d] overflow-hidden z-50"
-          style={{ background: "#161b22", boxShadow: "0 8px 32px rgba(0,0,0,0.5)" }}>
+        <div className="absolute right-0 top-10 w-56 rounded-xl border border-[var(--border)] overflow-hidden z-50"
+          style={{ background: "var(--surface)", boxShadow: "0 8px 32px rgba(0,0,0,0.5)" }}>
           {/* User info */}
-          <div className="px-4 py-3 border-b border-[#21262d]">
-            <div className="text-sm font-semibold text-white">{user.name}</div>
-            <div className="text-xs text-[#484f58] truncate">{user.email}</div>
+          <div className="px-4 py-3 border-b border-[var(--border)]">
+            <div className="text-sm font-semibold text-[var(--text-strong)]">{user.name}</div>
+            <div className="text-xs text-[var(--text-dim)] truncate">{user.email}</div>
           </div>
 
           {/* Menu items */}
           <div className="py-1">
             <button onClick={() => { navigate("/dashboard/settings/account"); setOpen(false); }}
-              className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-[#8b949e] hover:text-white hover:bg-[#21262d] transition-colors">
+              className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-[var(--text-muted)] hover:text-[var(--text-strong)] hover:bg-[var(--border)] transition-colors">
               <User size={14} /> Account
             </button>
             <button onClick={() => { navigate("/dashboard/settings"); setOpen(false); }}
-              className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-[#8b949e] hover:text-white hover:bg-[#21262d] transition-colors">
+              className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-[var(--text-muted)] hover:text-[var(--text-strong)] hover:bg-[var(--border)] transition-colors">
               <Settings size={14} /> Settings
             </button>
           </div>
 
-          <div className="border-t border-[#21262d] py-1">
+          <div className="border-t border-[var(--border)] py-1">
             <button onClick={logout}
               className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-red-400 hover:bg-red-400/10 transition-colors">
               <LogOut size={14} /> Sign out
@@ -103,16 +118,16 @@ function ClipperLayout({ user, logout }) {
   ];
 
   return (
-    <div className="min-h-screen" style={{ background: "#0d1117" }}>
+    <div className="min-h-screen" style={{ background: "var(--bg)" }}>
       {/* Mobile top bar (hidden on desktop) */}
       <header className="md:hidden topnav">
         <button onClick={() => setOpen(true)} aria-label="Open menu"
-          className="text-[#8b949e] hover:text-white p-1 -ml-1 transition-colors">
+          className="text-[var(--text-muted)] hover:text-[var(--text-strong)] p-1 -ml-1 transition-colors">
           <Menu size={22} />
         </button>
         <div className="flex items-center gap-2 ml-3">
           <div className="w-7 h-7 rounded-lg bg-[#FF6B00] flex items-center justify-center text-xs font-bold text-white">C</div>
-          <span className="font-bold text-sm text-white tracking-wide">Campaign</span>
+          <span className="font-bold text-sm text-[var(--text-strong)] tracking-wide">Campaign</span>
         </div>
         <div className="ml-auto"><NotificationBell /></div>
       </header>
@@ -127,19 +142,19 @@ function ClipperLayout({ user, logout }) {
         className={`fixed bottom-0 inset-x-0 z-50 md:hidden rounded-t-2xl transform transition-transform duration-300 ease-out ${
           open ? "translate-y-0" : "translate-y-full"
         }`}
-        style={{ background: "#161b22", borderTop: "1px solid #21262d" }}
+        style={{ background: "var(--surface)", borderTop: "1px solid var(--border)" }}
       >
         {/* Drag handle */}
         <div className="flex justify-center pt-3 pb-1">
-          <div className="w-10 h-1 rounded-full bg-[#30363d]" />
+          <div className="w-10 h-1 rounded-full bg-[var(--border-strong)]" />
         </div>
 
         {/* User info */}
-        <div className="flex items-center gap-3 px-5 py-3 border-b border-[#21262d]">
+        <div className="flex items-center gap-3 px-5 py-3 border-b border-[var(--border)]">
           <div className="avatar">{user.name?.[0]?.toUpperCase() || "C"}</div>
           <div className="min-w-0">
-            <div className="text-sm font-semibold text-white truncate">{user.name}</div>
-            <div className="text-xs text-[#484f58] truncate">{user.email}</div>
+            <div className="text-sm font-semibold text-[var(--text-strong)] truncate">{user.name}</div>
+            <div className="text-xs text-[var(--text-dim)] truncate">{user.email}</div>
           </div>
         </div>
 
@@ -151,7 +166,7 @@ function ClipperLayout({ user, logout }) {
                 `flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all ${
                   isActive
                     ? "bg-[#FF6B00]/10 text-[#FF6B00] border border-[#FF6B00]/20"
-                    : "text-[#8b949e] hover:text-white hover:bg-[#21262d]"
+                    : "text-[var(--text-muted)] hover:text-[var(--text-strong)] hover:bg-[var(--border)]"
                 }`
               }>
               <Icon size={18} />
@@ -160,21 +175,22 @@ function ClipperLayout({ user, logout }) {
           ))}
         </nav>
 
-        {/* Sign out */}
-        <div className="px-3 pb-6 pt-1 border-t border-[#21262d]">
+        {/* Sign out + theme */}
+        <div className="px-3 pb-6 pt-1 border-t border-[var(--border)]" style={{ paddingBottom: "calc(1.5rem + env(safe-area-inset-bottom))" }}>
           <button onClick={() => { close(); logout(); }}
-            className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-red-400 hover:bg-red-400/10 w-full transition-all">
+            className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-red-500 hover:bg-red-500/10 w-full transition-all">
             <LogOut size={18} /> Sign out
           </button>
+          <div className="border-t border-[var(--border)] mt-1 pt-1"><ThemeToggle /></div>
         </div>
       </div>
 
       {/* Desktop sidebar: fixed-visible on md+ */}
-      <aside className="hidden md:flex w-56 bg-[#161b22] border-r border-[#21262d] flex-col fixed inset-y-0 left-0">
-        <div className="px-5 py-4 border-b border-[#21262d]">
+      <aside className="hidden md:flex w-56 bg-[var(--surface)] border-r border-[var(--border)] flex-col fixed inset-y-0 left-0">
+        <div className="px-5 py-4 border-b border-[var(--border)]">
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 rounded-lg bg-[#FF6B00] flex items-center justify-center text-xs font-bold text-white">C</div>
-            <span className="font-bold text-sm text-white tracking-wide">Campaign</span>
+            <span className="font-bold text-sm text-[var(--text-strong)] tracking-wide">Campaign</span>
           </div>
         </div>
 
@@ -185,7 +201,7 @@ function ClipperLayout({ user, logout }) {
                 `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all ${
                   isActive
                     ? "bg-[#FF6B00]/10 text-[#FF6B00] border border-[#FF6B00]/20"
-                    : "text-[#8b949e] hover:text-[#c9d1d9] hover:bg-[#21262d]"
+                    : "text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--border)]"
                 }`}>
               <Icon size={16} />
               <span className="font-medium">{label}</span>
@@ -193,21 +209,22 @@ function ClipperLayout({ user, logout }) {
           ))}
         </nav>
 
-        <div className="px-3 pb-4 border-t border-[#21262d] pt-4">
+        <div className="px-3 pb-4 border-t border-[var(--border)] pt-4">
           <div className="px-3 py-2 mb-1">
-            <div className="text-xs text-[#c9d1d9] font-medium truncate">{user.name}</div>
-            <div className="text-xs text-[#484f58] truncate">{user.email}</div>
+            <div className="text-xs text-[var(--text)] font-medium truncate">{user.name}</div>
+            <div className="text-xs text-[var(--text-dim)] truncate">{user.email}</div>
           </div>
           <button onClick={logout}
-            className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-[#8b949e] hover:text-red-400 hover:bg-red-400/10 w-full transition-all">
+            className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-[var(--text-muted)] hover:text-red-500 hover:bg-red-500/10 w-full transition-all">
             <LogOut size={16} /> <span>Logout</span>
           </button>
+          <ThemeToggle />
         </div>
       </aside>
 
       <main className="md:ml-56 min-h-screen">
         {/* Persistent quick-access pill nav */}
-        <div className="sticky top-0 z-30 px-4 py-2.5 border-b border-[#21262d]" style={{ background: "#0d1117" }}>
+        <div className="sticky top-0 z-30 px-4 py-2.5 border-b border-[var(--border)]" style={{ background: "var(--bg)" }}>
           <div className="flex items-center gap-2 max-w-5xl mx-auto">
             <div className="flex gap-2 overflow-x-auto scrollbar-hide flex-1">
             {quickLinks.map(({ to, end, icon: Icon, label }) => (
@@ -216,7 +233,7 @@ function ClipperLayout({ user, logout }) {
                   `flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 transition-all border ${
                     isActive
                       ? "bg-[#FF6B00]/15 text-[#FF6B00] border-[#FF6B00]/40"
-                      : "text-[#8b949e] border-[#21262d] hover:text-white hover:border-[#484f58] hover:bg-[#21262d]"
+                      : "text-[var(--text-muted)] border-[var(--border)] hover:text-[var(--text-strong)] hover:border-[var(--text-dim)] hover:bg-[var(--border)]"
                   }`
                 }>
                 <Icon size={12} />
@@ -250,16 +267,16 @@ function AdminLayout({ user, logout }) {
   }, []);
 
   return (
-    <div className="min-h-screen" style={{ background: "#0d1117" }}>
+    <div className="min-h-screen" style={{ background: "var(--bg)" }}>
       {/* Mobile top bar with hamburger (hidden on desktop) */}
       <header className="md:hidden topnav">
         <button onClick={() => setOpen(true)} aria-label="Open menu"
-          className="text-[#8b949e] hover:text-white p-1 -ml-1 transition-colors">
+          className="text-[var(--text-muted)] hover:text-[var(--text-strong)] p-1 -ml-1 transition-colors">
           <Menu size={22} />
         </button>
         <div className="flex items-center gap-2 ml-3">
           <div className="w-7 h-7 rounded-lg bg-[#FF6B00] flex items-center justify-center text-xs font-bold text-white">C</div>
-          <span className="font-bold text-sm text-white tracking-wide">Campaign</span>
+          <span className="font-bold text-sm text-[var(--text-strong)] tracking-wide">Campaign</span>
         </div>
         <div className="ml-auto"><NotificationBell /></div>
       </header>
@@ -272,20 +289,20 @@ function AdminLayout({ user, logout }) {
 
       {/* Sidebar drawer: off-canvas on mobile, fixed-visible on desktop */}
       <aside
-        className={`w-64 sm:w-56 bg-[#161b22] border-r border-[#21262d] flex flex-col fixed inset-y-0 left-0 z-50 transform transition-transform duration-200 ease-in-out ${
+        className={`w-64 sm:w-56 bg-[var(--surface)] border-r border-[var(--border)] flex flex-col fixed inset-y-0 left-0 z-50 transform transition-transform duration-200 ease-in-out ${
           open ? "translate-x-0" : "-translate-x-full"
         } md:translate-x-0`}>
-        <div className="px-5 py-4 border-b border-[#21262d] flex items-start justify-between">
+        <div className="px-5 py-4 border-b border-[var(--border)] flex items-start justify-between">
           <div>
             <div className="flex items-center gap-2">
               <div className="w-7 h-7 rounded-lg bg-[#FF6B00] flex items-center justify-center text-xs font-bold text-white">C</div>
-              <span className="font-bold text-sm text-white tracking-wide">Campaign</span>
+              <span className="font-bold text-sm text-[var(--text-strong)] tracking-wide">Campaign</span>
             </div>
-            <div className="mt-1.5 text-xs text-[#484f58]">Admin Panel</div>
+            <div className="mt-1.5 text-xs text-[var(--text-dim)]">Admin Panel</div>
           </div>
           {/* Close button (mobile only) */}
           <button onClick={() => setOpen(false)} aria-label="Close menu"
-            className="md:hidden text-[#8b949e] hover:text-white p-1 -mr-1 transition-colors">
+            className="md:hidden text-[var(--text-muted)] hover:text-[var(--text-strong)] p-1 -mr-1 transition-colors">
             <X size={20} />
           </button>
         </div>
@@ -295,7 +312,7 @@ function AdminLayout({ user, logout }) {
             <NavLink key={to} to={to} end={end} onClick={() => setOpen(false)}
               className={({ isActive }) =>
                 `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all ${
-                  isActive ? "bg-[#FF6B00]/10 text-[#FF6B00] border border-[#FF6B00]/20" : "text-[#8b949e] hover:text-[#c9d1d9] hover:bg-[#21262d]"
+                  isActive ? "bg-[#FF6B00]/10 text-[#FF6B00] border border-[#FF6B00]/20" : "text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--border)]"
                 }`}>
               <Icon size={16} />
               <span className="font-medium">{label}</span>
@@ -303,14 +320,15 @@ function AdminLayout({ user, logout }) {
           ))}
         </nav>
 
-        <div className="px-3 pb-4 border-t border-[#21262d] pt-4">
+        <div className="px-3 pb-4 border-t border-[var(--border)] pt-4">
           <div className="px-3 py-2 mb-1">
-            <div className="text-xs text-[#c9d1d9] font-medium truncate">{user.name}</div>
-            <div className="text-xs text-[#484f58] truncate">{user.email}</div>
+            <div className="text-xs text-[var(--text)] font-medium truncate">{user.name}</div>
+            <div className="text-xs text-[var(--text-dim)] truncate">{user.email}</div>
           </div>
-          <button onClick={logout} className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-[#8b949e] hover:text-red-400 hover:bg-red-400/10 w-full transition-all">
+          <button onClick={logout} className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-[var(--text-muted)] hover:text-red-500 hover:bg-red-500/10 w-full transition-all">
             <LogOut size={16} /> <span>Logout</span>
           </button>
+          <ThemeToggle />
         </div>
       </aside>
 

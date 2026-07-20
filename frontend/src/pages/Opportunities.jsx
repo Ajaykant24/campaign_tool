@@ -44,7 +44,7 @@ export default function Opportunities() {
     <div>
       {/* Search bar */}
       <div className="relative mb-4">
-        <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#484f58]" />
+        <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-dim)]" />
         <input
           placeholder="Search opportunities..."
           value={search}
@@ -64,12 +64,12 @@ export default function Opportunities() {
       </div>
 
       {loading ? (
-        <div className="text-center py-24 text-[#484f58] text-sm animate-pulse">Loading campaigns...</div>
+        <div className="text-center py-24 text-[var(--text-dim)] text-sm animate-pulse">Loading campaigns...</div>
       ) : (
         <>
           {showActive && filterList(active).length > 0 && (
             <section className="mb-8">
-              <h2 className="text-sm font-semibold text-white mb-3">Active Campaigns</h2>
+              <h2 className="text-sm font-semibold text-[var(--text-strong)] mb-3">Active Campaigns</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {filterList(active).map((c, i) => (
                   <CampaignCard key={c.id} campaign={c} gradient={GRADIENTS[i % GRADIENTS.length]}
@@ -81,7 +81,7 @@ export default function Opportunities() {
 
           {showCompleted && filterList(completed).length > 0 && (
             <section>
-              <h2 className="text-sm font-semibold text-white mb-3">Completed Campaigns</h2>
+              <h2 className="text-sm font-semibold text-[var(--text-strong)] mb-3">Completed Campaigns</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {filterList(completed).map((c, i) => (
                   <CampaignCard key={c.id} campaign={c} gradient={GRADIENTS[(i + 4) % GRADIENTS.length]}
@@ -92,7 +92,7 @@ export default function Opportunities() {
           )}
 
           {filterList(active).length === 0 && filterList(completed).length === 0 && (
-            <div className="text-center py-24 text-[#484f58] text-sm">No campaigns found.</div>
+            <div className="text-center py-24 text-[var(--text-dim)] text-sm">No campaigns found.</div>
           )}
         </>
       )}
@@ -150,7 +150,7 @@ function CampaignCard({ campaign: c, gradient, onClick, dim }) {
       {/* Status / access badge */}
       <div className="absolute top-3 left-3 flex flex-col gap-1">
         {c.status !== "active" && (
-          <div className="text-[10px] bg-[#21262d] text-[#8b949e] px-2 py-0.5 rounded-full border border-[#30363d]">
+          <div className="text-[10px] bg-[var(--border)] text-[var(--text-muted)] px-2 py-0.5 rounded-full border border-[var(--border-strong)]">
             {c.status}
           </div>
         )}
@@ -168,7 +168,7 @@ function CampaignCard({ campaign: c, gradient, onClick, dim }) {
 
       {/* Bottom content */}
       <div className="relative z-10 p-3.5">
-        <div className="text-white font-semibold text-sm leading-tight mb-1 group-hover:text-[#FF9900] transition-colors">
+        <div className="text-[var(--text-strong)] font-semibold text-sm leading-tight mb-1 group-hover:text-[#FF9900] transition-colors">
           {c.name}
         </div>
         <div className="text-[#FF6B00] text-xs font-medium mb-2.5">
@@ -180,7 +180,7 @@ function CampaignCard({ campaign: c, gradient, onClick, dim }) {
           <div className="progress-fill" style={{ width: `${progress}%` }} />
         </div>
 
-        <div className="flex items-center justify-between text-[10px] text-[#8b949e]">
+        <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)]">
           <span className="flex items-center gap-1">
             <Eye size={10} />
             {(c.total_views || 0).toLocaleString()} views

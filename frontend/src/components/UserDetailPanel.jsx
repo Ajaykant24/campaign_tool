@@ -228,18 +228,18 @@ export default function UserDetailPanel({ user, onClose, onUpdated }) {
 
       {/* Slide-in panel */}
       <div className="fixed right-0 top-0 bottom-0 z-50 w-full max-w-2xl flex flex-col"
-        style={{ background: "#0d1117", borderLeft: "1px solid #21262d" }}>
+        style={{ background: "var(--bg)", borderLeft: "1px solid var(--border)" }}>
 
         {/* Sticky header */}
-        <div className="flex-shrink-0 border-b border-[#21262d] px-5 py-4"
-          style={{ background: "#0d1117" }}>
+        <div className="flex-shrink-0 border-b border-[var(--border)] px-5 py-4"
+          style={{ background: "var(--bg)" }}>
           <div className="flex items-center gap-3">
             <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${colorClass} flex items-center justify-center text-white text-lg font-bold flex-shrink-0`}>
               {user.name?.[0]?.toUpperCase() || "?"}
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-base font-semibold text-white">{user.name}</span>
+                <span className="text-base font-semibold text-[var(--text-strong)]">{user.name}</span>
                 {isAdmin && (
                   <span className="flex items-center gap-0.5 text-[10px] bg-[#FF6B00]/20 text-[#FF6B00] px-1.5 py-0.5 rounded font-mono">
                     <ShieldCheck size={9} /> ADMIN
@@ -251,7 +251,7 @@ export default function UserDetailPanel({ user, onClose, onUpdated }) {
                   </span>
                 )}
               </div>
-              <div className="text-xs text-[#484f58] truncate mt-0.5">{user.email}</div>
+              <div className="text-xs text-[var(--text-dim)] truncate mt-0.5">{user.email}</div>
             </div>
             <span className={`text-[10px] px-2 py-1 rounded-full font-medium flex-shrink-0 ${
               user.approved || isAdmin
@@ -261,17 +261,17 @@ export default function UserDetailPanel({ user, onClose, onUpdated }) {
               {user.approved || isAdmin ? "Approved" : "Pending"}
             </span>
             <button onClick={onClose}
-              className="ml-1 p-2 text-[#484f58] hover:text-white hover:bg-[#21262d] rounded-lg transition-colors">
+              className="ml-1 p-2 text-[var(--text-dim)] hover:text-[var(--text-strong)] hover:bg-[var(--border)] rounded-lg transition-colors">
               <X size={18} />
             </button>
           </div>
 
           {/* Tabs */}
-          <div className="flex flex-wrap gap-1 mt-4 p-1 bg-[#111] border border-[#1E1E1E] rounded-xl w-fit">
+          <div className="flex flex-wrap gap-1 mt-4 p-1 bg-[var(--surface)] border border-[var(--border)] rounded-xl w-fit">
             {["overview", "submissions", "payments", "accounts", ...(viewerIsAdmin ? ["access"] : [])].map((t) => (
               <button key={t} onClick={() => setTab(t)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-all ${
-                  tab === t ? "bg-[#FF6B00] text-white" : "text-[#777] hover:text-white"
+                  tab === t ? "bg-[#FF6B00] text-white" : "text-[var(--text-muted)] hover:text-[var(--text-strong)]"
                 }`}>
                 {t}
                 {t === "submissions" && data?.submissions?.length ? (
@@ -297,9 +297,9 @@ export default function UserDetailPanel({ user, onClose, onUpdated }) {
         {/* Scrollable content */}
         <div className="flex-1 overflow-y-auto p-5">
           {loading ? (
-            <div className="text-center py-16 text-[#555] text-sm animate-pulse">Loading user data...</div>
+            <div className="text-center py-16 text-[var(--text-dim)] text-sm animate-pulse">Loading user data...</div>
           ) : !data ? (
-            <div className="text-center py-16 text-[#555] text-sm">Failed to load data</div>
+            <div className="text-center py-16 text-[var(--text-dim)] text-sm">Failed to load data</div>
           ) : (
             <>
               {/* ── OVERVIEW ── */}
@@ -307,30 +307,30 @@ export default function UserDetailPanel({ user, onClose, onUpdated }) {
                 <div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
                     {[
-                      { label: "Total Clips", value: data.summary.total_submissions, color: "text-white" },
+                      { label: "Total Clips", value: data.summary.total_submissions, color: "text-[var(--text-strong)]" },
                       { label: "Approved", value: data.summary.approved, color: "text-green-400" },
                       { label: "Rejected", value: data.summary.rejected, color: "text-red-400" },
                       { label: "Pending", value: data.summary.pending, color: "text-yellow-400" },
                       { label: "Total Views", value: Number(data.summary.total_views).toLocaleString(), color: "text-blue-400" },
                       { label: "Total Earned", value: `₹${Number(data.summary.total_earned).toFixed(2)}`, color: "text-[#FF6B00]" },
                     ].map((s) => (
-                      <div key={s.label} className="bg-[#161b22] border border-[#21262d] rounded-xl p-3">
-                        <div className="text-[10px] text-[#484f58] uppercase tracking-wider mb-1">{s.label}</div>
+                      <div key={s.label} className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-3">
+                        <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider mb-1">{s.label}</div>
                         <div className={`text-xl font-bold font-mono ${s.color}`}>{s.value}</div>
                       </div>
                     ))}
                   </div>
 
-                  <h3 className="text-xs font-bold text-[#484f58] uppercase tracking-widest mb-3">Per Campaign</h3>
+                  <h3 className="text-xs font-bold text-[var(--text-dim)] uppercase tracking-widest mb-3">Per Campaign</h3>
                   {data.campaigns.length === 0 ? (
-                    <div className="text-center py-10 text-[#484f58] text-sm">No campaign activity yet</div>
+                    <div className="text-center py-10 text-[var(--text-dim)] text-sm">No campaign activity yet</div>
                   ) : (
                     <div className="space-y-2">
                       {data.campaigns.map((c) => (
                         <div key={c.campaign_id}
-                          className="bg-[#161b22] border border-[#21262d] rounded-xl p-4">
+                          className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-4">
                           <div className="flex items-center justify-between gap-2 mb-3">
-                            <div className="text-sm font-semibold text-white truncate">{c.campaign_name}</div>
+                            <div className="text-sm font-semibold text-[var(--text-strong)] truncate">{c.campaign_name}</div>
                             <div className="text-sm font-bold font-mono text-[#FF6B00] flex-shrink-0">
                               ₹{Number(c.earned).toFixed(2)}
                             </div>
@@ -338,23 +338,23 @@ export default function UserDetailPanel({ user, onClose, onUpdated }) {
                           <div className="grid grid-cols-4 gap-2">
                             <div className="text-center">
                               <div className="text-base font-bold text-green-400">{c.approved}</div>
-                              <div className="text-[10px] text-[#484f58]">approved</div>
+                              <div className="text-[10px] text-[var(--text-dim)]">approved</div>
                             </div>
                             <div className="text-center">
                               <div className="text-base font-bold text-red-400">{c.rejected}</div>
-                              <div className="text-[10px] text-[#484f58]">rejected</div>
+                              <div className="text-[10px] text-[var(--text-dim)]">rejected</div>
                             </div>
                             <div className="text-center">
                               <div className="text-base font-bold text-yellow-400">{c.pending}</div>
-                              <div className="text-[10px] text-[#484f58]">pending</div>
+                              <div className="text-[10px] text-[var(--text-dim)]">pending</div>
                             </div>
                             <div className="text-center">
                               <div className="text-base font-bold text-blue-400">{Number(c.total_views).toLocaleString()}</div>
-                              <div className="text-[10px] text-[#484f58]">views</div>
+                              <div className="text-[10px] text-[var(--text-dim)]">views</div>
                             </div>
                           </div>
-                          <div className="mt-3 pt-3 border-t border-[#21262d] flex items-center justify-between gap-2">
-                            <span className="text-[10px] text-[#484f58]">
+                          <div className="mt-3 pt-3 border-t border-[var(--border)] flex items-center justify-between gap-2">
+                            <span className="text-[10px] text-[var(--text-dim)]">
                               {c.payment_type === "flat"
                                 ? `Flat ₹${Number(c.flat_rate).toFixed(2)}/video`
                                 : `CPM ₹${Number(c.cpm).toFixed(2)} / 1K views`}
@@ -389,7 +389,7 @@ export default function UserDetailPanel({ user, onClose, onUpdated }) {
               {tab === "submissions" && (
                 <div className="space-y-2">
                   {data.submissions.length === 0 ? (
-                    <div className="text-center py-16 text-[#484f58] text-sm">No submissions yet</div>
+                    <div className="text-center py-16 text-[var(--text-dim)] text-sm">No submissions yet</div>
                   ) : (
                     data.submissions.map((s) => (
                       <SubmissionCard key={s.id} sub={s} onViewsUpdated={refresh} />
@@ -404,8 +404,8 @@ export default function UserDetailPanel({ user, onClose, onUpdated }) {
                   {/* Summary totals */}
                   {data.payments.length > 0 && (
                     <div className="grid grid-cols-2 gap-3 mb-5">
-                      <div className="bg-[#161b22] border border-[#21262d] rounded-xl p-3">
-                        <div className="text-[10px] text-[#484f58] uppercase tracking-wider mb-1">Pending</div>
+                      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-3">
+                        <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider mb-1">Pending</div>
                         <div className="text-xl font-bold font-mono text-yellow-400">
                           ₹{data.payments
                             .filter((p) => p.status === "pending")
@@ -413,8 +413,8 @@ export default function UserDetailPanel({ user, onClose, onUpdated }) {
                             .toFixed(2)}
                         </div>
                       </div>
-                      <div className="bg-[#161b22] border border-[#21262d] rounded-xl p-3">
-                        <div className="text-[10px] text-[#484f58] uppercase tracking-wider mb-1">Completed</div>
+                      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-3">
+                        <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider mb-1">Completed</div>
                         <div className="text-xl font-bold font-mono text-green-400">
                           ₹{data.payments
                             .filter((p) => p.status === "completed")
@@ -436,46 +436,46 @@ export default function UserDetailPanel({ user, onClose, onUpdated }) {
 
                   {!paymentForm && canPay && (
                     <button onClick={() => setPaymentForm({ ...emptyPayment })}
-                      className="flex items-center gap-2 w-full py-3 rounded-xl border border-dashed border-[#30363d] text-[#484f58] hover:border-[#FF6B00]/40 hover:text-[#FF6B00] transition-colors text-sm mb-4 justify-center">
+                      className="flex items-center gap-2 w-full py-3 rounded-xl border border-dashed border-[var(--border-strong)] text-[var(--text-dim)] hover:border-[#FF6B00]/40 hover:text-[#FF6B00] transition-colors text-sm mb-4 justify-center">
                       <Plus size={14} /> Add Payment Record Manually
                     </button>
                   )}
 
                   {paymentForm && (
-                    <div className="bg-[#161b22] border border-[#FF6B00]/30 rounded-xl p-4 mb-4">
+                    <div className="bg-[var(--surface)] border border-[#FF6B00]/30 rounded-xl p-4 mb-4">
                       <div className="flex items-center justify-between mb-3">
-                        <span className="text-sm font-semibold text-white">
+                        <span className="text-sm font-semibold text-[var(--text-strong)]">
                           {paymentForm.id ? "Edit Record" : "New Payment Record"}
                         </span>
                         <button onClick={() => setPaymentForm(null)}
-                          className="text-[#484f58] hover:text-white">
+                          className="text-[var(--text-dim)] hover:text-[var(--text-strong)]">
                           <X size={14} />
                         </button>
                       </div>
                       <div className="grid grid-cols-2 gap-3">
                         <div className="col-span-2">
-                          <label className="text-xs text-[#484f58] mb-1 block">Campaign Name</label>
+                          <label className="text-xs text-[var(--text-dim)] mb-1 block">Campaign Name</label>
                           <input name="campaign_name" value={paymentForm.campaign_name}
                             onChange={handlePaymentFormChange} placeholder="e.g. Summer Promo"
                             className="w-full" />
                         </div>
                         <div>
-                          <label className="text-xs text-[#484f58] mb-1 block">Views</label>
+                          <label className="text-xs text-[var(--text-dim)] mb-1 block">Views</label>
                           <input name="views" type="number" value={paymentForm.views}
                             onChange={handlePaymentFormChange} placeholder="0" className="w-full" />
                         </div>
                         <div>
-                          <label className="text-xs text-[#484f58] mb-1 block">CPM (₹)</label>
+                          <label className="text-xs text-[var(--text-dim)] mb-1 block">CPM (₹)</label>
                           <input name="cpm" type="number" step="0.01" value={paymentForm.cpm}
                             onChange={handlePaymentFormChange} placeholder="0.00" className="w-full" />
                         </div>
                         <div>
-                          <label className="text-xs text-[#484f58] mb-1 block">Earning (₹)</label>
+                          <label className="text-xs text-[var(--text-dim)] mb-1 block">Earning (₹)</label>
                           <input name="earning" type="number" step="0.01" value={paymentForm.earning}
                             onChange={handlePaymentFormChange} placeholder="0.00" className="w-full" />
                         </div>
                         <div>
-                          <label className="text-xs text-[#484f58] mb-1 block">Note (optional)</label>
+                          <label className="text-xs text-[var(--text-dim)] mb-1 block">Note (optional)</label>
                           <input name="note" value={paymentForm.note}
                             onChange={handlePaymentFormChange} placeholder="Any notes..."
                             className="w-full" />
@@ -493,7 +493,7 @@ export default function UserDetailPanel({ user, onClose, onUpdated }) {
                   )}
 
                   {data.payments.length === 0 && !paymentForm ? (
-                    <div className="text-center py-10 text-[#484f58] text-sm">No payment records yet</div>
+                    <div className="text-center py-10 text-[var(--text-dim)] text-sm">No payment records yet</div>
                   ) : (
                     <div className="space-y-2">
                       {data.payments.map((r) => (
@@ -501,13 +501,13 @@ export default function UserDetailPanel({ user, onClose, onUpdated }) {
                           className={`rounded-xl border p-3 ${
                             r.status === "completed"
                               ? "bg-green-400/5 border-green-400/20"
-                              : "bg-[#161b22] border-[#21262d]"
+                              : "bg-[var(--surface)] border-[var(--border)]"
                           }`}>
                           <div className="flex items-start gap-3">
                             <div className="flex-1 min-w-0">
-                              <div className="text-sm font-semibold text-white truncate">{r.campaign_name}</div>
-                              {r.note && <div className="text-xs text-[#484f58] mt-0.5">{r.note}</div>}
-                              <div className="flex gap-3 mt-1.5 text-xs text-[#484f58]">
+                              <div className="text-sm font-semibold text-[var(--text-strong)] truncate">{r.campaign_name}</div>
+                              {r.note && <div className="text-xs text-[var(--text-dim)] mt-0.5">{r.note}</div>}
+                              <div className="flex gap-3 mt-1.5 text-xs text-[var(--text-dim)]">
                                 <span>{Number(r.views).toLocaleString()} views</span>
                                 <span>CPM ₹{parseFloat(r.cpm).toFixed(2)}</span>
                               </div>
@@ -527,13 +527,13 @@ export default function UserDetailPanel({ user, onClose, onUpdated }) {
                               </button>
                             </div>
                           </div>
-                          <div className="flex gap-1 mt-2 pt-2 border-t border-[#21262d]/50 justify-end">
+                          <div className="flex gap-1 mt-2 pt-2 border-t border-[var(--border)]/50 justify-end">
                             <button onClick={() => setPaymentForm({ ...r })}
-                              className="p-1.5 text-[#484f58] hover:text-white hover:bg-[#21262d] rounded-lg transition-colors">
+                              className="p-1.5 text-[var(--text-dim)] hover:text-[var(--text-strong)] hover:bg-[var(--border)] rounded-lg transition-colors">
                               <Pencil size={12} />
                             </button>
                             <button onClick={() => deletePayment(r.id)}
-                              className="p-1.5 text-[#484f58] hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors">
+                              className="p-1.5 text-[var(--text-dim)] hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors">
                               <Trash2 size={12} />
                             </button>
                           </div>
@@ -549,14 +549,14 @@ export default function UserDetailPanel({ user, onClose, onUpdated }) {
                 <div>
                   <div className="space-y-2 mb-3">
                     {accounts.length === 0 ? (
-                      <div className="text-center py-8 text-[#484f58] text-sm">No Instagram accounts linked yet</div>
+                      <div className="text-center py-8 text-[var(--text-dim)] text-sm">No Instagram accounts linked yet</div>
                     ) : (
                       accounts.map((acct) => (
-                        <div key={acct.id} className="bg-[#161b22] border border-[#21262d] rounded-xl overflow-hidden">
+                        <div key={acct.id} className="bg-[var(--surface)] border border-[var(--border)] rounded-xl overflow-hidden">
                           <div className="flex items-center gap-3 p-3">
                             <div className="w-8 h-8 rounded-full flex items-center justify-center bg-[#E1306C]/15 text-[#E1306C] flex-shrink-0 text-xs font-bold">IG</div>
                             <div className="flex-1 min-w-0">
-                              <div className="text-sm font-semibold text-white flex items-center gap-1.5">
+                              <div className="text-sm font-semibold text-[var(--text-strong)] flex items-center gap-1.5">
                                 @{acct.username}
                                 {acct.verified ? (
                                   <span className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full bg-green-400/10 text-green-400 border border-green-400/20"><ShieldCheck size={9} /> Verified</span>
@@ -566,7 +566,7 @@ export default function UserDetailPanel({ user, onClose, onUpdated }) {
                               </div>
                               <div className="text-xs mt-0.5">
                                 {!acct.has_token ? (
-                                  <span className="text-[#484f58]">No token — manual views only</span>
+                                  <span className="text-[var(--text-dim)]">No token — manual views only</span>
                                 ) : acct.token_expired ? (
                                   <span className="flex items-center gap-1 text-red-400">
                                     <AlertTriangle size={10} /> Token expired — reconnect
@@ -585,16 +585,16 @@ export default function UserDetailPanel({ user, onClose, onUpdated }) {
                             <div className="flex gap-1">
                               {acct.has_token && (
                                 <button onClick={() => handleTestAccount(acct.id)} disabled={testingId === acct.id}
-                                  title="Test this token" className="p-1.5 text-[#484f58] hover:text-[#FF6B00] hover:bg-[#FF6B00]/10 rounded-lg transition-colors disabled:opacity-50">
+                                  title="Test this token" className="p-1.5 text-[var(--text-dim)] hover:text-[#FF6B00] hover:bg-[#FF6B00]/10 rounded-lg transition-colors disabled:opacity-50">
                                   <Activity size={12} className={testingId === acct.id ? "animate-pulse" : ""} />
                                 </button>
                               )}
                               <button onClick={() => editAccountId === acct.id ? setEditAccountId(null) : (setEditAccountId(acct.id), setEditTokenForm({ access_token: "", ig_user_id: acct.ig_user_id || "" }))}
-                                className="p-1.5 text-[#484f58] hover:text-white hover:bg-[#21262d] rounded-lg transition-colors">
+                                className="p-1.5 text-[var(--text-dim)] hover:text-[var(--text-strong)] hover:bg-[var(--border)] rounded-lg transition-colors">
                                 <Pencil size={12} />
                               </button>
                               <button onClick={() => handleDeleteAccount(acct.id, acct.username)}
-                                className="p-1.5 text-[#484f58] hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors">
+                                className="p-1.5 text-[var(--text-dim)] hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors">
                                 <Trash2 size={12} />
                               </button>
                             </div>
@@ -611,14 +611,14 @@ export default function UserDetailPanel({ user, onClose, onUpdated }) {
 
                           {/* Ownership verification (bio code) */}
                           {!acct.verified && (
-                            <div className="border-t border-[#21262d] p-3 bg-[#0d1117] space-y-2">
-                              <div className="text-[11px] text-[#8b949e] leading-relaxed">
-                                Have the clipper paste this code into <span className="text-white">@{acct.username}</span>'s Instagram bio, then Verify:
+                            <div className="border-t border-[var(--border)] p-3 bg-[var(--bg)] space-y-2">
+                              <div className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+                                Have the clipper paste this code into <span className="text-[var(--text-strong)]">@{acct.username}</span>'s Instagram bio, then Verify:
                               </div>
                               <div className="flex items-center gap-2">
-                                <code className="flex-1 text-xs font-mono text-[#FF6B00] bg-[#161b22] border border-[#30363d] rounded-lg px-2.5 py-1.5 select-all">{acct.verify_code || "—"}</code>
+                                <code className="flex-1 text-xs font-mono text-[#FF6B00] bg-[var(--surface)] border border-[var(--border-strong)] rounded-lg px-2.5 py-1.5 select-all">{acct.verify_code || "—"}</code>
                                 <button onClick={() => copyAccountCode(acct.id, acct.verify_code)}
-                                  className="flex items-center gap-1 text-[11px] px-2 py-1.5 rounded-lg border border-[#30363d] text-[#8b949e] hover:text-white hover:border-[#555] transition-colors">
+                                  className="flex items-center gap-1 text-[11px] px-2 py-1.5 rounded-lg border border-[var(--border-strong)] text-[var(--text-muted)] hover:text-[var(--text-strong)] hover:border-[var(--text-dim)] transition-colors">
                                   {copiedId === acct.id ? <><CheckCircle size={11} className="text-green-400" /> Copied</> : <><Copy size={11} /> Copy</>}
                                 </button>
                                 <button onClick={() => handleVerifyAccount(acct.id)} disabled={verifyingId === acct.id}
@@ -636,15 +636,15 @@ export default function UserDetailPanel({ user, onClose, onUpdated }) {
                           )}
 
                           {editAccountId === acct.id && (
-                            <div className="border-t border-[#21262d] p-3 bg-[#0d1117] space-y-2">
+                            <div className="border-t border-[var(--border)] p-3 bg-[var(--bg)] space-y-2">
                               <div>
-                                <label className="text-xs text-[#484f58] mb-1 block">Page Access Token <span className="text-[#333]">(blank = keep existing)</span></label>
+                                <label className="text-xs text-[var(--text-dim)] mb-1 block">Page Access Token <span className="text-[var(--border-strong)]">(blank = keep existing)</span></label>
                                 <input type="password" value={editTokenForm.access_token}
                                   onChange={(e) => setEditTokenForm({ ...editTokenForm, access_token: e.target.value })}
                                   placeholder="EAAxxxxxxx..." className="w-full" />
                               </div>
                               <div>
-                                <label className="text-xs text-[#484f58] mb-1 block">IG Business Account ID</label>
+                                <label className="text-xs text-[var(--text-dim)] mb-1 block">IG Business Account ID</label>
                                 <input value={editTokenForm.ig_user_id}
                                   onChange={(e) => setEditTokenForm({ ...editTokenForm, ig_user_id: e.target.value })}
                                   placeholder="17841400000000000" className="w-full" />
@@ -654,7 +654,7 @@ export default function UserDetailPanel({ user, onClose, onUpdated }) {
                                   className="btn-primary text-xs py-1.5">{accountSaving ? "Saving..." : "Save Token"}</button>
                                 <button onClick={() => setEditAccountId(null)} className="btn-ghost text-xs py-1.5">Cancel</button>
                                 <a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noreferrer"
-                                  className="ml-auto flex items-center gap-1 text-xs text-[#484f58] hover:text-[#FF6B00] transition-colors">
+                                  className="ml-auto flex items-center gap-1 text-xs text-[var(--text-dim)] hover:text-[#FF6B00] transition-colors">
                                   <ExternalLink size={10} /> Graph API Explorer
                                 </a>
                               </div>
@@ -668,30 +668,30 @@ export default function UserDetailPanel({ user, onClose, onUpdated }) {
                   {/* Add account form */}
                   {!accountForm ? (
                     <button onClick={() => setAccountForm({ ...emptyAccount })}
-                      className="flex items-center gap-2 w-full py-3 rounded-xl border border-dashed border-[#30363d] text-[#484f58] hover:border-[#FF6B00]/40 hover:text-[#FF6B00] transition-colors text-sm justify-center">
+                      className="flex items-center gap-2 w-full py-3 rounded-xl border border-dashed border-[var(--border-strong)] text-[var(--text-dim)] hover:border-[#FF6B00]/40 hover:text-[#FF6B00] transition-colors text-sm justify-center">
                       <Plus size={13} /> Add Instagram Account
                     </button>
                   ) : (
-                    <div className="bg-[#161b22] border border-[#FF6B00]/30 rounded-xl p-4 space-y-3">
+                    <div className="bg-[var(--surface)] border border-[#FF6B00]/30 rounded-xl p-4 space-y-3">
                       <div className="flex items-center justify-between">
-                        <span className="text-sm font-semibold text-white">Add Account</span>
-                        <button onClick={() => setAccountForm(null)} className="text-[#484f58] hover:text-white"><X size={13} /></button>
+                        <span className="text-sm font-semibold text-[var(--text-strong)]">Add Account</span>
+                        <button onClick={() => setAccountForm(null)} className="text-[var(--text-dim)] hover:text-[var(--text-strong)]"><X size={13} /></button>
                       </div>
                       <div>
-                        <label className="text-xs text-[#484f58] mb-1 block">Instagram Username *</label>
+                        <label className="text-xs text-[var(--text-dim)] mb-1 block">Instagram Username *</label>
                         <input value={accountForm.username}
                           onChange={(e) => setAccountForm({ ...accountForm, username: e.target.value })}
                           placeholder="@pagename" className="w-full" />
                       </div>
                       <div>
-                        <label className="text-xs text-[#484f58] mb-1 block">Page Access Token <span className="text-[#333]">(optional)</span></label>
+                        <label className="text-xs text-[var(--text-dim)] mb-1 block">Page Access Token <span className="text-[var(--border-strong)]">(optional)</span></label>
                         <input type="password" value={accountForm.access_token}
                           onChange={(e) => setAccountForm({ ...accountForm, access_token: e.target.value })}
                           placeholder="EAAxxxxxxx..." className="w-full" />
                       </div>
                       {accountForm.access_token && (
                         <div>
-                          <label className="text-xs text-[#484f58] mb-1 block">IG Business Account ID</label>
+                          <label className="text-xs text-[var(--text-dim)] mb-1 block">IG Business Account ID</label>
                           <input value={accountForm.ig_user_id}
                             onChange={(e) => setAccountForm({ ...accountForm, ig_user_id: e.target.value })}
                             placeholder="17841400000000000" className="w-full" />
@@ -712,32 +712,32 @@ export default function UserDetailPanel({ user, onClose, onUpdated }) {
               {tab === "access" && viewerIsAdmin && (
                 <div className="space-y-4 max-w-md">
                   <div>
-                    <label className="block text-xs text-[#8b949e] mb-1">Role</label>
+                    <label className="block text-xs text-[var(--text-muted)] mb-1">Role</label>
                     <select value={roleVal} onChange={(e) => saveRole(e.target.value)} disabled={accessSaving}
-                      className="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white">
+                      className="w-full bg-[var(--bg)] border border-[var(--border-strong)] rounded-lg px-3 py-2 text-sm text-[var(--text-strong)]">
                       <option value="clipper">Clipper</option>
                       <option value="moderator">Moderator</option>
                       <option value="admin">Admin</option>
                     </select>
-                    <p className="text-[11px] text-[#484f58] mt-1.5 leading-relaxed">
+                    <p className="text-[11px] text-[var(--text-dim)] mt-1.5 leading-relaxed">
                       Admins have full access. Moderators get only the permissions you tick below. Clippers use the normal app.
                     </p>
                   </div>
 
                   {roleVal === "moderator" && (
                     <div>
-                      <div className="text-xs text-[#8b949e] mb-2">Permissions</div>
+                      <div className="text-xs text-[var(--text-muted)] mb-2">Permissions</div>
                       <div className="space-y-2">
                         {PERM_LIST.map((p) => (
                           <label key={p.key}
-                            className="flex items-center gap-2.5 p-2.5 rounded-lg bg-[#161b22] border border-[#21262d] cursor-pointer hover:border-[#30363d] transition-colors">
+                            className="flex items-center gap-2.5 p-2.5 rounded-lg bg-[var(--surface)] border border-[var(--border)] cursor-pointer hover:border-[var(--border-strong)] transition-colors">
                             <input type="checkbox" checked={!!permsVal[p.key]} onChange={() => togglePerm(p.key)} disabled={accessSaving}
                               className="w-4 h-4 accent-[#FF6B00]" />
-                            <span className="text-sm text-[#c9d1d9]">{p.label}</span>
+                            <span className="text-sm text-[var(--text)]">{p.label}</span>
                           </label>
                         ))}
                       </div>
-                      <p className="text-[11px] text-[#484f58] mt-2">Changes apply immediately. Backups stay admin-only.</p>
+                      <p className="text-[11px] text-[var(--text-dim)] mt-2">Changes apply immediately. Backups stay admin-only.</p>
                     </div>
                   )}
 
@@ -757,27 +757,27 @@ export default function UserDetailPanel({ user, onClose, onUpdated }) {
       {confirmRecord && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center px-4"
           style={{ background: "rgba(0,0,0,0.7)" }}>
-          <div className="w-full max-w-sm rounded-2xl border border-[#30363d] p-6"
-            style={{ background: "#161b22" }}>
+          <div className="w-full max-w-sm rounded-2xl border border-[var(--border-strong)] p-6"
+            style={{ background: "var(--surface)" }}>
             <div className="flex items-center gap-3 mb-4">
               <div className="w-10 h-10 rounded-full bg-yellow-400/10 border border-yellow-400/20 flex items-center justify-center flex-shrink-0">
                 <AlertTriangle size={18} className="text-yellow-400" />
               </div>
               <div>
-                <div className="text-sm font-semibold text-white">
+                <div className="text-sm font-semibold text-[var(--text-strong)]">
                   Mark as {confirmRecord.status === "completed" ? "Pending" : "Completed"}?
                 </div>
-                <div className="text-xs text-[#8b949e] mt-0.5">This will update the payment status</div>
+                <div className="text-xs text-[var(--text-muted)] mt-0.5">This will update the payment status</div>
               </div>
             </div>
-            <div className="bg-[#0d1117] rounded-xl p-3 mb-5 border border-[#21262d]">
-              <div className="text-sm font-medium text-white mb-0.5">{confirmRecord.campaign_name}</div>
-              <div className="text-xs text-[#8b949e]">₹{parseFloat(confirmRecord.earning).toFixed(2)}</div>
+            <div className="bg-[var(--bg)] rounded-xl p-3 mb-5 border border-[var(--border)]">
+              <div className="text-sm font-medium text-[var(--text-strong)] mb-0.5">{confirmRecord.campaign_name}</div>
+              <div className="text-xs text-[var(--text-muted)]">₹{parseFloat(confirmRecord.earning).toFixed(2)}</div>
               <div className="mt-2 flex items-center gap-2">
                 <span className={`text-xs font-medium ${confirmRecord.status === "completed" ? "text-green-400" : "text-yellow-400"}`}>
                   {confirmRecord.status === "completed" ? "Completed" : "Pending"}
                 </span>
-                <span className="text-[#484f58] text-xs">→</span>
+                <span className="text-[var(--text-dim)] text-xs">→</span>
                 <span className={`text-xs font-medium ${confirmRecord.status === "completed" ? "text-yellow-400" : "text-green-400"}`}>
                   {confirmRecord.status === "completed" ? "Pending" : "Completed"}
                 </span>
@@ -793,7 +793,7 @@ export default function UserDetailPanel({ user, onClose, onUpdated }) {
                 Yes, mark as {confirmRecord.status === "completed" ? "Pending" : "Completed"}
               </button>
               <button onClick={() => setConfirmRecord(null)}
-                className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-[#8b949e] hover:text-white bg-[#21262d] hover:bg-[#30363d] transition-colors">
+                className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--text-strong)] bg-[var(--border)] hover:bg-[var(--border-strong)] transition-colors">
                 Cancel
               </button>
             </div>
@@ -809,25 +809,25 @@ function SubmissionEarningsSection({ campaigns, onCreatePayment, isPaid }) {
   const totalEarned = campaigns.reduce((a, c) => a + Number(c.earned), 0);
 
   return (
-    <div className="mb-5 bg-[#0d1117] border border-[#21262d] rounded-xl overflow-hidden">
+    <div className="mb-5 bg-[var(--bg)] border border-[var(--border)] rounded-xl overflow-hidden">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="w-full flex items-center justify-between px-4 py-3 hover:bg-[#161b22] transition-colors"
+        className="w-full flex items-center justify-between px-4 py-3 hover:bg-[var(--surface)] transition-colors"
       >
         <div className="flex items-center gap-2">
-          <span className="text-xs font-bold text-white uppercase tracking-wider">Submission Earnings</span>
-          <span className="text-[10px] text-[#484f58]">from approved clips</span>
+          <span className="text-xs font-bold text-[var(--text-strong)] uppercase tracking-wider">Submission Earnings</span>
+          <span className="text-[10px] text-[var(--text-dim)]">from approved clips</span>
         </div>
         <div className="flex items-center gap-3">
           {totalEarned > 0 && (
             <span className="text-sm font-mono font-bold text-[#FF6B00]">₹{totalEarned.toFixed(2)}</span>
           )}
-          {open ? <ChevronUp size={14} className="text-[#484f58]" /> : <ChevronDown size={14} className="text-[#484f58]" />}
+          {open ? <ChevronUp size={14} className="text-[var(--text-dim)]" /> : <ChevronDown size={14} className="text-[var(--text-dim)]" />}
         </div>
       </button>
 
       {open && (
-        <div className="border-t border-[#21262d]">
+        <div className="border-t border-[var(--border)]">
           {campaigns.map((c) => {
             const minViews = Number(c.min_views || 0);
             const totalViews = Number(c.total_views || 0);
@@ -835,10 +835,10 @@ function SubmissionEarningsSection({ campaigns, onCreatePayment, isPaid }) {
             const eligible = minViews === 0 || totalViews >= minViews * c.approved;
             return (
               <div key={c.campaign_id}
-                className="flex items-center gap-3 px-4 py-3 border-b border-[#21262d] last:border-b-0">
+                className="flex items-center gap-3 px-4 py-3 border-b border-[var(--border)] last:border-b-0">
                 <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium text-white truncate">{c.campaign_name}</div>
-                  <div className="text-xs text-[#484f58] mt-0.5 flex items-center gap-2 flex-wrap">
+                  <div className="text-sm font-medium text-[var(--text-strong)] truncate">{c.campaign_name}</div>
+                  <div className="text-xs text-[var(--text-dim)] mt-0.5 flex items-center gap-2 flex-wrap">
                     <span className="text-green-400">{c.approved} approved</span>
                     <span>·</span>
                     <span>{totalViews.toLocaleString()} views</span>
@@ -850,11 +850,11 @@ function SubmissionEarningsSection({ campaigns, onCreatePayment, isPaid }) {
                   </div>
                 </div>
                 <div className="text-right flex-shrink-0">
-                  <div className={`text-sm font-mono font-bold ${earned > 0 ? "text-[#FF6B00]" : "text-[#484f58]"}`}>
+                  <div className={`text-sm font-mono font-bold ${earned > 0 ? "text-[#FF6B00]" : "text-[var(--text-dim)]"}`}>
                     ₹{earned.toFixed(2)}
                   </div>
                   {earned === 0 && totalViews === 0 && (
-                    <div className="text-[10px] text-[#333]">set views first</div>
+                    <div className="text-[10px] text-[var(--border-strong)]">set views first</div>
                   )}
                 </div>
                 {isPaid?.(c.campaign_name) ? (
@@ -875,7 +875,7 @@ function SubmissionEarningsSection({ campaigns, onCreatePayment, isPaid }) {
               </div>
             );
           })}
-          <div className="px-4 py-2.5 text-[10px] text-[#333]">
+          <div className="px-4 py-2.5 text-[10px] text-[var(--border-strong)]">
             Click "+ Pay" to create a payment record pre-filled with these values. You can edit the amount before saving.
           </div>
         </div>
@@ -916,11 +916,11 @@ function SubmissionCard({ sub, onViewsUpdated }) {
   };
 
   return (
-    <div className="bg-[#161b22] border border-[#21262d] rounded-xl p-3 flex items-center gap-3">
+    <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-3 flex items-center gap-3">
       <div className="flex-shrink-0">{statusIcon[sub.status]}</div>
       <div className="flex-1 min-w-0">
-        <div className="text-sm font-medium text-white truncate">{sub.title || "Untitled Video"}</div>
-        <div className="text-xs text-[#484f58] flex items-center gap-1.5 flex-wrap">
+        <div className="text-sm font-medium text-[var(--text-strong)] truncate">{sub.title || "Untitled Video"}</div>
+        <div className="text-xs text-[var(--text-dim)] flex items-center gap-1.5 flex-wrap">
           <span>{sub.campaign_name}</span>
           {sub.ig_account && <span className="text-[#E1306C]/70 font-mono">@{sub.ig_account}</span>}
           {sub.submitted_at && (
@@ -945,18 +945,18 @@ function SubmissionCard({ sub, onViewsUpdated }) {
               if (e.key === "Enter") saveViews();
               if (e.key === "Escape") setEditing(false);
             }}
-            className="w-20 text-right text-xs font-mono bg-[#0d1117] border border-[#FF6B00]/50 rounded px-2 py-1 text-white outline-none"
+            className="w-20 text-right text-xs font-mono bg-[var(--bg)] border border-[#FF6B00]/50 rounded px-2 py-1 text-[var(--text-strong)] outline-none"
             disabled={saving}
           />
         ) : (
           <button onClick={startEdit}
-            className="group/v flex items-center gap-1 text-xs font-mono text-white hover:text-[#FF6B00] transition-colors">
-            <Eye size={11} className="text-[#555]" />
+            className="group/v flex items-center gap-1 text-xs font-mono text-[var(--text-strong)] hover:text-[#FF6B00] transition-colors">
+            <Eye size={11} className="text-[var(--text-dim)]" />
             {Number(sub.views).toLocaleString()}
-            <Pencil size={9} className="text-[#555] opacity-0 group-hover/v:opacity-100 transition-opacity" />
+            <Pencil size={9} className="text-[var(--text-dim)] opacity-0 group-hover/v:opacity-100 transition-opacity" />
           </button>
         )}
-        <div className="text-[10px] text-[#484f58]">₹{parseFloat(sub.earnings || 0).toFixed(2)}</div>
+        <div className="text-[10px] text-[var(--text-dim)]">₹{parseFloat(sub.earnings || 0).toFixed(2)}</div>
       </div>
 
       <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium flex-shrink-0 ${

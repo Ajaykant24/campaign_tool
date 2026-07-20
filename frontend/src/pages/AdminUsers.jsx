@@ -60,8 +60,8 @@ export default function AdminUsers() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
-          <h1 className="text-xl font-bold text-white font-mono">USERS</h1>
-          <p className="text-sm text-[#555]">Manage clipper access and approvals</p>
+          <h1 className="text-xl font-bold text-[var(--text-strong)] font-mono">USERS</h1>
+          <p className="text-sm text-[var(--text-dim)]">Manage clipper access and approvals</p>
         </div>
         <button className="btn-primary flex items-center gap-2 shrink-0" onClick={() => setShowInvite(true)}>
           <Plus size={16} /> Invite Clipper
@@ -71,18 +71,18 @@ export default function AdminUsers() {
       {/* Invite form */}
       {showInvite && (
         <div className="card mb-5 border-[#FF6B00]/20">
-          <h2 className="text-sm font-bold text-white mb-4">Invite a Clipper</h2>
+          <h2 className="text-sm font-bold text-[var(--text-strong)] mb-4">Invite a Clipper</h2>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
             <div>
-              <label className="text-xs text-[#777] mb-1 block">Name</label>
+              <label className="text-xs text-[var(--text-muted)] mb-1 block">Name</label>
               <input placeholder="Full Name" value={invite.name} onChange={(e) => setInvite({ ...invite, name: e.target.value })} />
             </div>
             <div>
-              <label className="text-xs text-[#777] mb-1 block">Email</label>
+              <label className="text-xs text-[var(--text-muted)] mb-1 block">Email</label>
               <input type="email" placeholder="clipper@email.com" value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} />
             </div>
             <div>
-              <label className="text-xs text-[#777] mb-1 block">Role</label>
+              <label className="text-xs text-[var(--text-muted)] mb-1 block">Role</label>
               <select value={invite.role} onChange={(e) => setInvite({ ...invite, role: e.target.value })}>
                 <option value="clipper">Clipper</option>
                 <option value="admin">Admin</option>
@@ -93,7 +93,7 @@ export default function AdminUsers() {
             <button className="btn-primary" onClick={handleInvite}>Send Invite</button>
             <button className="btn-ghost" onClick={() => setShowInvite(false)}>Cancel</button>
           </div>
-          <p className="text-xs text-[#555] mt-2">* Invited user can register with this email and set their own password. They'll be pre-approved.</p>
+          <p className="text-xs text-[var(--text-dim)] mt-2">* Invited user can register with this email and set their own password. They'll be pre-approved.</p>
         </div>
       )}
 
@@ -111,13 +111,13 @@ export default function AdminUsers() {
 
       {/* Approved users */}
       <div>
-        <h2 className="text-xs font-bold text-[#555] uppercase tracking-widest mb-3">Active Users ({approved.length})</h2>
+        <h2 className="text-xs font-bold text-[var(--text-dim)] uppercase tracking-widest mb-3">Active Users ({approved.length})</h2>
         {loading ? (
-          <div className="text-center py-10 text-[#555] text-sm animate-pulse">Loading...</div>
+          <div className="text-center py-10 text-[var(--text-dim)] text-sm animate-pulse">Loading...</div>
         ) : approved.length === 0 ? (
           <div className="text-center py-10">
-            <Users size={28} className="mx-auto text-[#333] mb-2" />
-            <p className="text-[#555] text-sm">No approved users yet</p>
+            <Users size={28} className="mx-auto text-[var(--border-strong)] mb-2" />
+            <p className="text-[var(--text-dim)] text-sm">No approved users yet</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -154,7 +154,7 @@ function UserCard({ user, onClick, onToggle, onDelete, onResetPassword }) {
   const colorClass = avatarColors[user.id % avatarColors.length];
 
   return (
-    <div className="rounded-2xl border border-[#21262d] bg-[#161b22] overflow-hidden flex flex-col hover:border-[#FF6B00]/30 transition-colors">
+    <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden flex flex-col hover:border-[#FF6B00]/30 transition-colors">
       {/* Card header — clicking opens detail panel */}
       <div className="p-4 flex items-center gap-3 cursor-pointer" onClick={onClick}>
         <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${colorClass} flex items-center justify-center text-white text-lg font-bold flex-shrink-0`}>
@@ -174,7 +174,7 @@ function UserCard({ user, onClick, onToggle, onDelete, onResetPassword }) {
               </span>
             )}
           </div>
-          <div className="text-xs text-[#484f58] truncate mt-0.5">{user.email}</div>
+          <div className="text-xs text-[var(--text-dim)] truncate mt-0.5">{user.email}</div>
         </div>
         <div className={`text-[10px] px-2 py-1 rounded-full font-medium flex-shrink-0 ${
           user.approved || isAdmin
@@ -187,24 +187,24 @@ function UserCard({ user, onClick, onToggle, onDelete, onResetPassword }) {
 
       {/* Action buttons — stopPropagation so they don't open the panel */}
       {!isSelf && (
-        <div className="border-t border-[#21262d] grid grid-cols-3 divide-x divide-[#21262d]"
+        <div className="border-t border-[var(--border)] grid grid-cols-3 divide-x divide-[var(--border)]"
           onClick={(e) => e.stopPropagation()}>
           <button onClick={onResetPassword}
-            className="flex flex-col items-center gap-1 py-3 text-[#8b949e] hover:text-[#FF6B00] hover:bg-[#FF6B00]/5 transition-colors">
+            className="flex flex-col items-center gap-1 py-3 text-[var(--text-muted)] hover:text-[#FF6B00] hover:bg-[#FF6B00]/5 transition-colors">
             <KeyRound size={16} />
             <span className="text-[10px] font-medium">Password</span>
           </button>
           <button onClick={onToggle}
             className={`flex flex-col items-center gap-1 py-3 transition-colors ${
               user.approved
-                ? "text-[#8b949e] hover:text-yellow-400 hover:bg-yellow-400/5"
-                : "text-[#8b949e] hover:text-green-400 hover:bg-green-400/5"
+                ? "text-[var(--text-muted)] hover:text-yellow-400 hover:bg-yellow-400/5"
+                : "text-[var(--text-muted)] hover:text-green-400 hover:bg-green-400/5"
             }`}>
             {user.approved ? <UserX size={16} /> : <UserCheck size={16} />}
             <span className="text-[10px] font-medium">{user.approved ? "Revoke" : "Approve"}</span>
           </button>
           <button onClick={onDelete}
-            className="flex flex-col items-center gap-1 py-3 text-[#8b949e] hover:text-red-400 hover:bg-red-400/5 transition-colors">
+            className="flex flex-col items-center gap-1 py-3 text-[var(--text-muted)] hover:text-red-400 hover:bg-red-400/5 transition-colors">
             <Trash2 size={16} />
             <span className="text-[10px] font-medium">Remove</span>
           </button>
@@ -212,8 +212,8 @@ function UserCard({ user, onClick, onToggle, onDelete, onResetPassword }) {
       )}
 
       {isSelf && (
-        <div className="border-t border-[#21262d] px-4 py-2.5">
-          <span className="text-xs text-[#484f58]">Logged in as you</span>
+        <div className="border-t border-[var(--border)] px-4 py-2.5">
+          <span className="text-xs text-[var(--text-dim)]">Logged in as you</span>
         </div>
       )}
     </div>

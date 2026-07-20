@@ -34,7 +34,7 @@ export default function CampaignSubmissions() {
       .finally(() => setLoading(false));
   }, [campaignId]);
 
-  if (loading) return <div className="flex items-center justify-center py-32 text-[#484f58] text-sm animate-pulse">Loading...</div>;
+  if (loading) return <div className="flex items-center justify-center py-32 text-[var(--text-dim)] text-sm animate-pulse">Loading...</div>;
   if (!campaign) return null;
 
   const approved = submissions.filter((s) => s.status === "approved");
@@ -70,13 +70,13 @@ export default function CampaignSubmissions() {
   return (
     <div>
       {/* Back link */}
-      <Link to="/dashboard/submissions" className="inline-flex items-center gap-1.5 text-sm text-[#8b949e] hover:text-white mb-5 transition-colors">
+      <Link to="/dashboard/submissions" className="inline-flex items-center gap-1.5 text-sm text-[var(--text-muted)] hover:text-[var(--text-strong)] mb-5 transition-colors">
         <ArrowLeft size={15} /> Back to Submissions
       </Link>
 
       {/* Campaign header */}
       <div className="flex items-start justify-between gap-3 mb-1">
-        <h1 className="text-2xl font-bold text-white">{campaign.name}</h1>
+        <h1 className="text-2xl font-bold text-[var(--text-strong)]">{campaign.name}</h1>
         {myRank && (
           <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#FF6B00]/10 text-[#FF6B00] border border-[#FF6B00]/20 flex-shrink-0 whitespace-nowrap"
             title="Your earning rank in this campaign">
@@ -84,7 +84,7 @@ export default function CampaignSubmissions() {
           </span>
         )}
       </div>
-      <p className="text-sm text-[#8b949e] mb-5">
+      <p className="text-sm text-[var(--text-muted)] mb-5">
         {campaign.description
           ? campaign.description
           : `Earn ${rateLabel} on this campaign.`}
@@ -94,43 +94,43 @@ export default function CampaignSubmissions() {
       <div className="grid grid-cols-2 gap-3 mb-6">
         {/* Earned */}
         <div className="card">
-          <div className="text-[10px] text-[#484f58] uppercase tracking-wider mb-2">Earned</div>
-          <div className="text-2xl font-bold text-white font-mono mb-2">₹{totalEarned.toFixed(2)}</div>
-          <div className="h-1.5 rounded-full overflow-hidden mb-1.5" style={{ background: "#21262d" }}>
+          <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider mb-2">Earned</div>
+          <div className="text-2xl font-bold text-[var(--text-strong)] font-mono mb-2">₹{totalEarned.toFixed(2)}</div>
+          <div className="h-1.5 rounded-full overflow-hidden mb-1.5" style={{ background: "var(--border)" }}>
             <div className="h-full rounded-full transition-all" style={{ width: `${Math.max(earnedProgress, totalEarned > 0 ? 3 : 0)}%`, background: "linear-gradient(90deg,#FF6B00,#FF9900)" }} />
           </div>
-          {maxPayout > 0 && <div className="text-[10px] text-[#484f58]">of ₹{maxPayout.toLocaleString()} max</div>}
+          {maxPayout > 0 && <div className="text-[10px] text-[var(--text-dim)]">of ₹{maxPayout.toLocaleString()} max</div>}
         </div>
 
         {/* Views */}
         <div className="card">
-          <div className="text-[10px] text-[#484f58] uppercase tracking-wider mb-2">Views</div>
-          <div className="text-2xl font-bold text-white font-mono mb-2">{totalViews.toLocaleString()}</div>
-          <div className="h-1.5 rounded-full overflow-hidden mb-1.5" style={{ background: "#21262d" }}>
+          <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider mb-2">Views</div>
+          <div className="text-2xl font-bold text-[var(--text-strong)] font-mono mb-2">{totalViews.toLocaleString()}</div>
+          <div className="h-1.5 rounded-full overflow-hidden mb-1.5" style={{ background: "var(--border)" }}>
             <div className="h-full rounded-full transition-all" style={{ width: `${Math.max(viewsProgress, totalViews > 0 ? 3 : 0)}%`, background: "linear-gradient(90deg,#3fb950,#2ea043)" }} />
           </div>
           {minViews > 0
-            ? <div className="text-[10px] text-[#484f58]">{minViews.toLocaleString()} min per clip</div>
-            : <div className="text-[10px] text-[#484f58]">across {approved.length} accepted clip{approved.length !== 1 ? "s" : ""}</div>
+            ? <div className="text-[10px] text-[var(--text-dim)]">{minViews.toLocaleString()} min per clip</div>
+            : <div className="text-[10px] text-[var(--text-dim)]">across {approved.length} accepted clip{approved.length !== 1 ? "s" : ""}</div>
           }
         </div>
 
         {/* Rate */}
         <div className="card">
-          <div className="text-[10px] text-[#484f58] uppercase tracking-wider mb-2">
+          <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider mb-2">
             {campaign.payment_type === "flat" ? "Per Video" : "Per 1,000 Views"}
           </div>
-          <div className="text-2xl font-bold text-white font-mono">
+          <div className="text-2xl font-bold text-[var(--text-strong)] font-mono">
             {campaign.payment_type === "flat" ? `₹${campaign.flat_rate}` : `₹${campaign.cpm}`}
           </div>
         </div>
 
         {/* Clips */}
         <div className="card">
-          <div className="text-[10px] text-[#484f58] uppercase tracking-wider mb-2">Clips</div>
-          <div className="text-2xl font-bold text-white font-mono">{submissions.length}</div>
+          <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider mb-2">Clips</div>
+          <div className="text-2xl font-bold text-[var(--text-strong)] font-mono">{submissions.length}</div>
           {submissions.length > 0 && (
-            <div className="text-[10px] text-[#484f58] mt-1">
+            <div className="text-[10px] text-[var(--text-dim)] mt-1">
               {approved.length} accepted · {submissions.filter((s) => s.status === "pending").length} pending
             </div>
           )}
@@ -139,8 +139,8 @@ export default function CampaignSubmissions() {
 
       {/* Clips list */}
       <div className="card p-0 overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-[#21262d]">
-          <span className="text-sm font-semibold text-white">Submitted Clips</span>
+        <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border)]">
+          <span className="text-sm font-semibold text-[var(--text-strong)]">Submitted Clips</span>
           <select value={sort} onChange={(e) => setSort(e.target.value)} style={{ width: "auto" }}>
             <option value="recent">Most Recent</option>
             <option value="views_desc">Views: High to Low</option>
@@ -148,14 +148,14 @@ export default function CampaignSubmissions() {
           </select>
         </div>
 
-        <div className="flex gap-1 px-3 py-2 border-b border-[#21262d]">
+        <div className="flex gap-1 px-3 py-2 border-b border-[var(--border)]">
           {STATUS_TABS.map((t) => (
             <button key={t} onClick={() => setFilter(t)} className={`tab-pill ${filter === t ? "active" : ""}`}>{t}</button>
           ))}
         </div>
 
         {filtered.length === 0 ? (
-          <div className="py-10 text-center text-[#484f58] text-sm">No clips with this status.</div>
+          <div className="py-10 text-center text-[var(--text-dim)] text-sm">No clips with this status.</div>
         ) : (
           filtered.map((sub) => <ClipRow key={sub.id} sub={sub} minViews={minViews} />)
         )}
@@ -187,8 +187,8 @@ function ClipRow({ sub, minViews }) {
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
           <a href={sub.video_url} target="_blank" rel="noreferrer"
-            className="text-sm text-[#c9d1d9] hover:text-[#FF6B00] transition-colors inline-flex items-center gap-1">
-            {platform} <ExternalLink size={11} className="text-[#484f58]" />
+            className="text-sm text-[var(--text)] hover:text-[#FF6B00] transition-colors inline-flex items-center gap-1">
+            {platform} <ExternalLink size={11} className="text-[var(--text-dim)]" />
           </a>
           <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${
             sub.status === "approved" ? "bg-green-400/10 text-green-400"
@@ -204,7 +204,7 @@ function ClipRow({ sub, minViews }) {
           </div>
         )}
         {sub.submitted_at && (
-          <div className="text-[10px] text-[#484f58] flex items-center gap-1 mt-0.5">
+          <div className="text-[10px] text-[var(--text-dim)] flex items-center gap-1 mt-0.5">
             <Clock size={9} /> {formatDateTime(sub.submitted_at)}
           </div>
         )}
@@ -212,17 +212,17 @@ function ClipRow({ sub, minViews }) {
 
       <div className="flex items-center gap-3 flex-shrink-0">
         <div className="text-right">
-          <div className="text-xs text-[#8b949e] flex items-center gap-1 justify-end">
+          <div className="text-xs text-[var(--text-muted)] flex items-center gap-1 justify-end">
             <Eye size={11} /> {views.toLocaleString()}
           </div>
-          {needsMore && <div className="text-[10px] text-[#484f58]">of {minViews.toLocaleString()}</div>}
+          {needsMore && <div className="text-[10px] text-[var(--text-dim)]">of {minViews.toLocaleString()}</div>}
         </div>
         <div className="text-sm font-bold font-mono w-24 text-right">
           {sub.status === "approved" && !needsMore
             ? <span className="text-[#FF6B00]">₹{earnings.toFixed(2)}</span>
             : needsMore
-              ? <span className="text-[10px] text-[#484f58] font-normal">min views</span>
-              : <span className="text-[#484f58]">—</span>
+              ? <span className="text-[10px] text-[var(--text-dim)] font-normal">min views</span>
+              : <span className="text-[var(--text-dim)]">—</span>
           }
           {isPayable && (
             isPaid ? (
@@ -230,7 +230,7 @@ function ClipRow({ sub, minViews }) {
                 <CheckCircle size={9} /> Paid
               </div>
             ) : (
-              <div className="text-[10px] text-[#8b949e] font-normal font-sans flex items-center gap-0.5 justify-end mt-0.5">
+              <div className="text-[10px] text-[var(--text-muted)] font-normal font-sans flex items-center gap-0.5 justify-end mt-0.5">
                 <Wallet size={9} /> Awaiting payout
               </div>
             )

@@ -218,8 +218,8 @@ export default function AdminSubmissions() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
-          <h1 className="text-xl font-bold text-white font-mono">SUBMISSIONS</h1>
-          <p className="text-sm text-[#555]">Review and manage all video submissions</p>
+          <h1 className="text-xl font-bold text-[var(--text-strong)] font-mono">SUBMISSIONS</h1>
+          <p className="text-sm text-[var(--text-dim)]">Review and manage all video submissions</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           {queueCount > 0 && (
@@ -229,7 +229,7 @@ export default function AdminSubmissions() {
             </button>
           )}
           <button onClick={handleSync} disabled={syncing}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium border border-[#30363d] text-[#8b949e] hover:text-white hover:border-[#555] hover:bg-[#21262d] transition-all disabled:opacity-50">
+            className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border-strong)] text-[var(--text-muted)] hover:text-[var(--text-strong)] hover:border-[var(--text-dim)] hover:bg-[var(--border)] transition-all disabled:opacity-50">
             <RefreshCw size={14} className={syncing ? "animate-spin" : ""} />
             {syncing ? "Syncing..." : "Sync Views"}
           </button>
@@ -250,20 +250,20 @@ export default function AdminSubmissions() {
       {/* ── CAMPAIGN OVERVIEW (landing) ── */}
       {showOverview && (
         loading ? (
-          <div className="text-center py-16 text-[#555] text-sm animate-pulse">Loading campaigns...</div>
+          <div className="text-center py-16 text-[var(--text-dim)] text-sm animate-pulse">Loading campaigns...</div>
         ) : campaignGroups.length === 0 ? (
-          <div className="text-center py-16 text-[#555] text-sm">No submissions yet.</div>
+          <div className="text-center py-16 text-[var(--text-dim)] text-sm">No submissions yet.</div>
         ) : (
           <div>
-            <p className="text-xs text-[#555] mb-3">Pick a campaign to review its submissions</p>
+            <p className="text-xs text-[var(--text-dim)] mb-3">Pick a campaign to review its submissions</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
               {campaignGroups.map((g) => (
                 <button key={g.name} onClick={() => openCampaign(g.name)}
                   className="text-left card hover:border-[#FF6B00]/50 transition-all group">
                   <div className="flex items-start justify-between gap-2 mb-3">
-                    <h3 className="text-sm font-bold text-white group-hover:text-[#FF6B00] transition-colors truncate">{g.name}</h3>
+                    <h3 className="text-sm font-bold text-[var(--text-strong)] group-hover:text-[#FF6B00] transition-colors truncate">{g.name}</h3>
                     {g.status && g.status !== "active" && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#21262d] text-[#8b949e] flex-shrink-0">{g.status}</span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[var(--border)] text-[var(--text-muted)] flex-shrink-0">{g.status}</span>
                     )}
                   </div>
                   <div className="flex items-center gap-3 text-xs mb-3">
@@ -271,8 +271,8 @@ export default function AdminSubmissions() {
                     <span className="text-green-400 font-medium">{g.approved} approved</span>
                     {g.rejected > 0 && <span className="text-red-400/80">{g.rejected} rejected</span>}
                   </div>
-                  <div className="flex items-center justify-between pt-2 border-t border-[#1E1E1E]">
-                    <span className="text-[10px] text-[#555] uppercase tracking-wider">{g.total} clip{g.total !== 1 ? "s" : ""}</span>
+                  <div className="flex items-center justify-between pt-2 border-t border-[var(--border)]">
+                    <span className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider">{g.total} clip{g.total !== 1 ? "s" : ""}</span>
                     <span className="text-sm font-mono font-bold text-[#FF6B00]">₹{g.earned.toFixed(2)}</span>
                   </div>
                   {g.pending > 0 && (
@@ -291,7 +291,7 @@ export default function AdminSubmissions() {
       <>
       {/* Back to campaign overview */}
       <button onClick={backToOverview}
-        className="inline-flex items-center gap-1.5 text-sm text-[#8b949e] hover:text-white mb-4 transition-colors">
+        className="inline-flex items-center gap-1.5 text-sm text-[var(--text-muted)] hover:text-[var(--text-strong)] mb-4 transition-colors">
         ← All campaigns
       </button>
 
@@ -299,7 +299,7 @@ export default function AdminSubmissions() {
       {activeTab !== "queue" && (
         <div className="flex flex-wrap gap-2 mb-4">
           <div className="relative flex-1 min-w-48">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#555]" />
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-dim)]" />
             <input style={{ paddingLeft: "2rem" }} placeholder="Search title, clipper, campaign..." value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
           <select value={campaignFilter} onChange={(e) => {
@@ -323,7 +323,7 @@ export default function AdminSubmissions() {
           </select>
           {activeFilters && (
             <button onClick={() => { setSearch(""); setCampaignFilter("all"); setClipperFilter("all"); }}
-              className="px-3 py-1.5 text-xs text-[#8b949e] hover:text-white border border-[#30363d] rounded-lg transition-colors">
+              className="px-3 py-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--text-strong)] border border-[var(--border-strong)] rounded-lg transition-colors">
               Clear
             </button>
           )}
@@ -331,11 +331,11 @@ export default function AdminSubmissions() {
       )}
 
       {/* Status tabs */}
-      <div className="flex flex-wrap gap-1 mb-4 p-1 bg-[#111] border border-[#1E1E1E] rounded-xl w-fit">
+      <div className="flex flex-wrap gap-1 mb-4 p-1 bg-[var(--surface)] border border-[var(--border)] rounded-xl w-fit">
         {STATUS_TABS.map((tab) => (
           <button key={tab} onClick={() => setActiveTab(tab)}
             className={`px-3 py-1.5 rounded-lg text-sm font-medium capitalize transition-all ${
-              activeTab === tab ? "bg-[#FF6B00] text-white" : "text-[#777] hover:text-white"
+              activeTab === tab ? "bg-[#FF6B00] text-white" : "text-[var(--text-muted)] hover:text-[var(--text-strong)]"
             }`}>
             {tab === "queue" ? (
               <span className="flex items-center gap-1.5">
@@ -357,18 +357,18 @@ export default function AdminSubmissions() {
 
       {/* Queue context banner */}
       {activeTab === "queue" && (
-        <div className="mb-4 p-3 rounded-xl bg-[#0d1117] border border-[#21262d]">
+        <div className="mb-4 p-3 rounded-xl bg-[var(--bg)] border border-[var(--border)]">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold text-white mb-0.5">External Submission Queue</p>
-              <p className="text-xs text-[#555] leading-relaxed">
+              <p className="text-xs font-semibold text-[var(--text-strong)] mb-0.5">External Submission Queue</p>
+              <p className="text-xs text-[var(--text-dim)] leading-relaxed">
                 Approved clips not yet sent to the original platform. Sorted by campaign.
-                <br /><span className="text-[#333]">Marking skipped/submitted here does NOT affect approvals or payments.</span>
+                <br /><span className="text-[var(--border-strong)]">Marking skipped/submitted here does NOT affect approvals or payments.</span>
               </p>
             </div>
             {filtered.length > 0 && (
               <button onClick={handleSkipAll} disabled={skippingAll}
-                className="flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-[#8b949e] hover:text-white border border-[#30363d] hover:border-[#555] hover:bg-[#21262d] transition-all disabled:opacity-50">
+                className="flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-strong)] border border-[var(--border-strong)] hover:border-[var(--text-dim)] hover:bg-[var(--border)] transition-all disabled:opacity-50">
                 <SkipForward size={12} />
                 {skippingAll ? "Marking..." : "Campaign Ended — Skip All"}
               </button>
@@ -379,7 +379,7 @@ export default function AdminSubmissions() {
 
       {/* Active filter summary */}
       {activeTab !== "queue" && (campaignFilter !== "all" || clipperFilter !== "all") && (
-        <div className="flex items-center gap-2 mb-3 text-xs text-[#555]">
+        <div className="flex items-center gap-2 mb-3 text-xs text-[var(--text-dim)]">
           <span>{filtered.length} result{filtered.length !== 1 ? "s" : ""}</span>
           {campaignFilter !== "all" && (
             <span className="px-2 py-0.5 rounded-full bg-[#FF6B00]/10 text-[#FF6B00] border border-[#FF6B00]/20">{campaignFilter}</span>
@@ -394,12 +394,12 @@ export default function AdminSubmissions() {
 
       {/* ── Bulk action bar ── shown when approved clips are selected */}
       {selectedIds.size > 0 && (
-        <div className="mb-4 p-3 rounded-xl bg-[#161b22] border border-[#FF6B00]/40 flex flex-wrap items-center gap-3">
+        <div className="mb-4 p-3 rounded-xl bg-[var(--surface)] border border-[#FF6B00]/40 flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
-            <span className="text-sm font-bold text-white">{selectedIds.size} selected</span>
+            <span className="text-sm font-bold text-[var(--text-strong)]">{selectedIds.size} selected</span>
           </div>
           <div className="flex items-center gap-2 ml-auto flex-wrap">
-            <span className="text-xs text-[#555]">Set views to:</span>
+            <span className="text-xs text-[var(--text-dim)]">Set views to:</span>
             <input
               type="number"
               placeholder="e.g. 1000"
@@ -414,7 +414,7 @@ export default function AdminSubmissions() {
               {bulkSaving ? "Saving..." : `Apply to ${selectedIds.size}`}
             </button>
           </div>
-          <div className="flex items-center gap-2 w-full justify-end flex-wrap border-t border-[#21262d] pt-3">
+          <div className="flex items-center gap-2 w-full justify-end flex-wrap border-t border-[var(--border)] pt-3">
             {selectedPendingCount > 0 && (
               <button onClick={handleBulkApprove} disabled={bulkSaving}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-500/15 text-blue-400 border border-blue-500/40 hover:bg-blue-500/25 transition-colors disabled:opacity-40">
@@ -422,7 +422,7 @@ export default function AdminSubmissions() {
               </button>
             )}
             <button onClick={() => setSelectedIds(new Set())}
-              className="text-xs text-[#555] hover:text-white transition-colors ml-1">
+              className="text-xs text-[var(--text-dim)] hover:text-[var(--text-strong)] transition-colors ml-1">
               Deselect all
             </button>
           </div>
@@ -431,9 +431,9 @@ export default function AdminSubmissions() {
 
       {/* List */}
       {loading ? (
-        <div className="text-center py-16 text-[#555] text-sm animate-pulse">Loading submissions...</div>
+        <div className="text-center py-16 text-[var(--text-dim)] text-sm animate-pulse">Loading submissions...</div>
       ) : filtered.length === 0 ? (
-        <div className="text-center py-16 text-[#555] text-sm">
+        <div className="text-center py-16 text-[var(--text-dim)] text-sm">
           {activeTab === "queue" ? "Queue is empty — all approved clips have been submitted or skipped" : "No submissions found"}
         </div>
       ) : (
@@ -442,7 +442,7 @@ export default function AdminSubmissions() {
           {activeTab !== "queue" && allInView.length > 0 && (
             <div className="flex items-center gap-3 mb-2 px-1 flex-wrap">
               <button onClick={toggleSelectAll}
-                className="flex items-center gap-1.5 text-xs text-[#555] hover:text-white transition-colors">
+                className="flex items-center gap-1.5 text-xs text-[var(--text-dim)] hover:text-[var(--text-strong)] transition-colors">
                 {allSelected
                   ? <CheckSquare size={13} className="text-[#FF6B00]" />
                   : <Square size={13} />}
@@ -450,13 +450,13 @@ export default function AdminSubmissions() {
               </button>
               {approvedInView.length > 0 && !allSelected && (
                 <button onClick={() => setSelectedIds(new Set(approvedInView.map((s) => s.id)))}
-                  className="flex items-center gap-1.5 text-xs text-[#555] hover:text-green-400 transition-colors">
+                  className="flex items-center gap-1.5 text-xs text-[var(--text-dim)] hover:text-green-400 transition-colors">
                   <CheckSquare size={13} /> Select {approvedInView.length} approved
                 </button>
               )}
               {pendingInView.length > 0 && !allSelected && (
                 <button onClick={() => setSelectedIds(new Set(pendingInView.map((s) => s.id)))}
-                  className="flex items-center gap-1.5 text-xs text-[#555] hover:text-yellow-400 transition-colors">
+                  className="flex items-center gap-1.5 text-xs text-[var(--text-dim)] hover:text-yellow-400 transition-colors">
                   <Square size={13} /> Select {pendingInView.length} pending
                 </button>
               )}
@@ -480,8 +480,8 @@ export default function AdminSubmissions() {
 
           {/* Approved count footer */}
           {activeTab !== "queue" && approvedInView.length > 0 && (
-            <div className="mt-4 pt-4 border-t border-[#1E1E1E]">
-              <span className="text-xs text-[#555]">
+            <div className="mt-4 pt-4 border-t border-[var(--border)]">
+              <span className="text-xs text-[var(--text-dim)]">
                 {approvedInView.length} approved · {filtered.length - approvedInView.length > 0 ? `${filtered.length - approvedInView.length} pending/rejected` : ""}
               </span>
             </div>
@@ -573,7 +573,7 @@ function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queue
           <div className="flex items-center justify-end gap-1 text-xs font-medium text-[#e3b341]">
             <AlertTriangle size={11} /> {(minViews - views).toLocaleString()} more
           </div>
-          <div className="text-[10px] text-[#484f58]">views needed</div>
+          <div className="text-[10px] text-[var(--text-dim)]">views needed</div>
         </div>
       );
     }
@@ -581,14 +581,14 @@ function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queue
       return (
         <div className="text-right flex-shrink-0">
           <div className="text-sm font-mono font-bold text-[#FF6B00]">₹{earnings.toFixed(0)}</div>
-          <div className="text-[10px] text-[#484f58]">earned</div>
+          <div className="text-[10px] text-[var(--text-dim)]">earned</div>
         </div>
       );
     }
     return (
       <div className="text-right flex-shrink-0">
-        <div className="text-sm font-mono font-bold text-[#484f58]">₹0</div>
-        <div className="text-[10px] text-[#484f58]">set views</div>
+        <div className="text-sm font-mono font-bold text-[var(--text-dim)]">₹0</div>
+        <div className="text-[10px] text-[var(--text-dim)]">set views</div>
       </div>
     );
   };
@@ -606,7 +606,7 @@ function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queue
     if (sub.ext_status === "skipped") {
       return (
         <button onClick={(e) => setExtStatus(e, "not_submitted")} disabled={extSaving} title="Skipped — tap to undo"
-          className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 sm:px-2 sm:py-1 rounded-full font-medium bg-[#21262d] text-[#8b949e] border border-[#30363d] hover:bg-[#30363d] transition-colors flex-shrink-0">
+          className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 sm:px-2 sm:py-1 rounded-full font-medium bg-[var(--border)] text-[var(--text-muted)] border border-[var(--border-strong)] hover:bg-[var(--border-strong)] transition-colors flex-shrink-0">
           <SkipForward size={12} className="sm:w-2.5 sm:h-2.5" /> <span className="hidden sm:inline">Skipped </span><RotateCcw size={9} className="opacity-40" />
         </button>
       );
@@ -625,8 +625,8 @@ function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queue
         isSelected
           ? "bg-[#FF6B00]/5 border-[#FF6B00]/40"
           : queueMode
-            ? "bg-[#111] border-[#FF6B00]/20 hover:border-[#FF6B00]/50"
-            : "bg-[#111] border-[#1E1E1E] hover:border-[#FF6B00]/40"
+            ? "bg-[var(--surface)] border-[#FF6B00]/20 hover:border-[#FF6B00]/50"
+            : "bg-[var(--surface)] border-[var(--border)] hover:border-[#FF6B00]/40"
       }`}>
 
       {/* Checkbox — all non-rejected rows are selectable for bulk actions */}
@@ -636,25 +636,25 @@ function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queue
           style={{ color: isSelected ? "#FF6B00" : undefined }}>
           {isSelected
             ? <CheckSquare size={16} className="text-[#FF6B00]" />
-            : <Square size={16} className="text-[#484f58] hover:text-[#FF6B00]" />}
+            : <Square size={16} className="text-[var(--text-dim)] hover:text-[#FF6B00]" />}
         </div>
       ) : (
         <div className="flex-shrink-0">{statusIcon[sub.status]}</div>
       )}
 
       <div className="flex-1 min-w-0">
-        <div className="text-sm font-medium text-white group-hover:text-[#FF6B00] transition-colors truncate">
+        <div className="text-sm font-medium text-[var(--text-strong)] group-hover:text-[#FF6B00] transition-colors truncate">
           {sub.title || "Untitled Video"}
         </div>
-        <div className="text-xs text-[#555] flex items-center gap-1.5 flex-wrap">
+        <div className="text-xs text-[var(--text-dim)] flex items-center gap-1.5 flex-wrap">
           <span>{sub.clipper_name}</span>
           {sub.ig_account && <span className="text-[#E1306C]/70 font-mono">@{sub.ig_account}</span>}
           <span>·</span>
-          <span className="text-[#666]">{sub.campaign_name}</span>
+          <span className="text-[var(--text-dim)]">{sub.campaign_name}</span>
           {sub.submitted_at && (
             <>
               <span>·</span>
-              <span className="text-[#666] inline-flex items-center gap-1"><Clock size={10} /> {formatDateTime(sub.submitted_at)}</span>
+              <span className="text-[var(--text-dim)] inline-flex items-center gap-1"><Clock size={10} /> {formatDateTime(sub.submitted_at)}</span>
             </>
           )}
         </div>
@@ -670,18 +670,18 @@ function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queue
             onChange={(e) => setViewVal(e.target.value)}
             onBlur={saveViews}
             onKeyDown={handleKeyDown}
-            className="w-24 text-right text-sm font-mono bg-[#0d1117] border border-[#FF6B00]/50 rounded px-2 py-1 text-white outline-none"
+            className="w-24 text-right text-sm font-mono bg-[var(--bg)] border border-[#FF6B00]/50 rounded px-2 py-1 text-[var(--text-strong)] outline-none"
             disabled={saving}
           />
         ) : (
           <button onClick={startEdit}
-            className="flex items-center gap-1 text-sm font-mono font-bold text-white hover:text-[#FF6B00] transition-colors group/views">
-            <Eye size={13} className="text-[#555]" />
+            className="flex items-center gap-1 text-sm font-mono font-bold text-[var(--text-strong)] hover:text-[#FF6B00] transition-colors group/views">
+            <Eye size={13} className="text-[var(--text-dim)]" />
             {Number(sub.views).toLocaleString()}
-            <Pencil size={10} className="text-[#555] opacity-0 group-hover/views:opacity-100 transition-opacity" />
+            <Pencil size={10} className="text-[var(--text-dim)] opacity-0 group-hover/views:opacity-100 transition-opacity" />
           </button>
         )}
-        <div className="text-xs text-[#555]">views</div>
+        <div className="text-xs text-[var(--text-dim)]">views</div>
       </div>
 
       {extBadge()}
@@ -692,7 +692,7 @@ function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queue
         <a href={sub.video_url} target="_blank" rel="noreferrer"
           onClick={(e) => e.stopPropagation()}
           title="Open video"
-          className="flex-shrink-0 p-1.5 rounded-lg text-[#484f58] hover:text-white hover:bg-[#21262d] transition-all sm:opacity-0 sm:group-hover:opacity-100">
+          className="flex-shrink-0 p-1.5 rounded-lg text-[var(--text-dim)] hover:text-[var(--text-strong)] hover:bg-[var(--border)] transition-all sm:opacity-0 sm:group-hover:opacity-100">
           <ExternalLink size={14} />
         </a>
       )}
@@ -701,7 +701,7 @@ function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queue
       <button
         onClick={(e) => { e.stopPropagation(); onClick(); }}
         title="Review / change status"
-        className="flex-shrink-0 p-1.5 rounded-lg text-[#484f58] hover:text-[#FF6B00] hover:bg-[#FF6B00]/10 transition-all">
+        className="flex-shrink-0 p-1.5 rounded-lg text-[var(--text-dim)] hover:text-[#FF6B00] hover:bg-[#FF6B00]/10 transition-all">
         <Pencil size={14} />
       </button>
     </div>

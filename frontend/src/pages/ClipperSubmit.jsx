@@ -52,8 +52,8 @@ export default function ClipperSubmit() {
   return (
     <div className="max-w-lg">
       <div className="mb-6">
-        <h1 className="text-xl font-bold text-white font-mono">SUBMIT VIDEO</h1>
-        <p className="text-sm text-[#555]">Submit your clip for review and earnings</p>
+        <h1 className="text-xl font-bold text-[var(--text-strong)] font-mono">SUBMIT VIDEO</h1>
+        <p className="text-sm text-[var(--text-dim)]">Submit your clip for review and earnings</p>
       </div>
 
       {success && (
@@ -65,9 +65,9 @@ export default function ClipperSubmit() {
 
       <div className="card space-y-4">
         <div>
-          <label className="text-xs text-[#777] mb-1 block">Campaign *</label>
+          <label className="text-xs text-[var(--text-muted)] mb-1 block">Campaign *</label>
           {campaigns.length === 0 ? (
-            <div className="flex items-center gap-2 p-3 rounded-xl bg-[#0A0A0A] border border-[#1E1E1E] text-sm text-[#555]">
+            <div className="flex items-center gap-2 p-3 rounded-xl bg-[var(--bg)] border border-[var(--border)] text-sm text-[var(--text-dim)]">
               <Info size={14} /> No active campaigns available
             </div>
           ) : (
@@ -85,25 +85,25 @@ export default function ClipperSubmit() {
             <Info size={14} className="text-[#FF6B00] mt-0.5 flex-shrink-0" />
             <div>
               <div className="text-xs text-[#FF6B00] font-medium">{selectedCampaign.name}</div>
-              <div className="text-xs text-[#777] mt-0.5">{selectedCampaign.description || "No description"}</div>
+              <div className="text-xs text-[var(--text-muted)] mt-0.5">{selectedCampaign.description || "No description"}</div>
             </div>
           </div>
         )}
 
         <div>
-          <label className="text-xs text-[#777] mb-1 block">Video Title</label>
+          <label className="text-xs text-[var(--text-muted)] mb-1 block">Video Title</label>
           <input placeholder="Give your video a title..." value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
         </div>
 
         <div>
-          <label className="text-xs text-[#777] mb-1 block">Video URL * (Instagram, TikTok, Drive...)</label>
+          <label className="text-xs text-[var(--text-muted)] mb-1 block">Video URL * (Instagram, TikTok, Drive...)</label>
           <input placeholder="https://instagram.com/reel/..." value={form.video_url} onChange={(e) => setForm({ ...form, video_url: e.target.value })} />
         </div>
 
         <div>
-          <label className="text-xs text-[#777] mb-1 block">Posted from account</label>
+          <label className="text-xs text-[var(--text-muted)] mb-1 block">Posted from account</label>
           {socialAccounts.length === 0 ? (
-            <div className="text-xs text-[#484f58] flex items-center gap-1.5 p-3 rounded-xl bg-[#0A0A0A] border border-[#1E1E1E]">
+            <div className="text-xs text-[var(--text-dim)] flex items-center gap-1.5 p-3 rounded-xl bg-[var(--bg)] border border-[var(--border)]">
               <Info size={12} />
               <span>No accounts linked. <Link to="/settings/social" className="text-[#FF6B00] hover:underline">Add in Social Accounts →</Link></span>
             </div>
@@ -123,13 +123,13 @@ export default function ClipperSubmit() {
         </div>
 
         <div>
-          <label className="text-xs text-[#777] mb-1 block">Current View Count *</label>
+          <label className="text-xs text-[var(--text-muted)] mb-1 block">Current View Count *</label>
           <input type="number" placeholder="e.g. 25000" value={form.views} onChange={(e) => setForm({ ...form, views: e.target.value })} />
         </div>
 
         {estimatedEarnings && (
           <div className="p-3 rounded-xl bg-[#FF6B00]/5 border border-[#FF6B00]/20 flex items-center justify-between">
-            <span className="text-xs text-[#777]">Estimated Earnings</span>
+            <span className="text-xs text-[var(--text-muted)]">Estimated Earnings</span>
             <span className="text-lg font-bold text-[#FF6B00] font-mono">₹{estimatedEarnings}</span>
           </div>
         )}

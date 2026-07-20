@@ -55,7 +55,7 @@ export default function NotificationBell({ align = "right" }) {
   return (
     <div className="relative" ref={ref}>
       <button onClick={() => { setOpen((o) => !o); if (!open) load(); }}
-        className="relative p-2 rounded-lg text-[#8b949e] hover:text-white hover:bg-[#21262d] transition-colors"
+        className="relative p-2 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-strong)] hover:bg-[var(--border)] transition-colors"
         title="Notifications">
         <Bell size={18} />
         {unread > 0 && (
@@ -66,11 +66,11 @@ export default function NotificationBell({ align = "right" }) {
       </button>
 
       {open && (
-        <div className={`absolute ${align === "right" ? "right-0" : "left-0"} top-11 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-[#30363d] bg-[#161b22] shadow-2xl z-50 overflow-hidden`}>
-          <div className="flex items-center justify-between px-4 py-3 border-b border-[#21262d]">
-            <span className="text-sm font-semibold text-white">Notifications</span>
+        <div className={`absolute ${align === "right" ? "right-0" : "left-0"} top-11 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] shadow-2xl z-50 overflow-hidden`}>
+          <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border)]">
+            <span className="text-sm font-semibold text-[var(--text-strong)]">Notifications</span>
             {unread > 0 && (
-              <button onClick={markAllRead} className="text-[11px] text-[#8b949e] hover:text-[#FF6B00] flex items-center gap-1">
+              <button onClick={markAllRead} className="text-[11px] text-[var(--text-muted)] hover:text-[#FF6B00] flex items-center gap-1">
                 <Check size={11} /> Mark all read
               </button>
             )}
@@ -78,17 +78,17 @@ export default function NotificationBell({ align = "right" }) {
 
           <div className="max-h-[60vh] overflow-y-auto">
             {items.length === 0 ? (
-              <div className="text-center py-10 text-[#484f58] text-sm">No notifications yet</div>
+              <div className="text-center py-10 text-[var(--text-dim)] text-sm">No notifications yet</div>
             ) : (
               items.map((n) => (
                 <button key={n.id} onClick={() => openItem(n)}
-                  className={`w-full text-left px-4 py-3 border-b border-[#21262d] last:border-b-0 transition-colors hover:bg-[#1c2128] ${n.read ? "" : "bg-[#FF6B00]/5"}`}>
+                  className={`w-full text-left px-4 py-3 border-b border-[var(--border)] last:border-b-0 transition-colors hover:bg-[var(--surface-3)] ${n.read ? "" : "bg-[#FF6B00]/5"}`}>
                   <div className="flex items-start gap-2">
                     {!n.read && <span className="w-1.5 h-1.5 rounded-full bg-[#FF6B00] mt-1.5 flex-shrink-0" />}
                     <div className={`flex-1 min-w-0 ${n.read ? "pl-3.5" : ""}`}>
-                      <div className="text-sm font-medium text-white">{n.title}</div>
-                      {n.body && <div className="text-xs text-[#8b949e] mt-0.5 break-words">{n.body}</div>}
-                      <div className="text-[10px] text-[#484f58] mt-1">{formatDateTime(n.created_at)}</div>
+                      <div className="text-sm font-medium text-[var(--text-strong)]">{n.title}</div>
+                      {n.body && <div className="text-xs text-[var(--text-muted)] mt-0.5 break-words">{n.body}</div>}
+                      <div className="text-[10px] text-[var(--text-dim)] mt-1">{formatDateTime(n.created_at)}</div>
                     </div>
                   </div>
                 </button>
@@ -98,12 +98,12 @@ export default function NotificationBell({ align = "right" }) {
 
           {!pushGranted && (
             <button onClick={doEnablePush}
-              className="w-full flex items-center justify-center gap-1.5 px-4 py-2.5 border-t border-[#21262d] text-xs font-medium text-[#FF6B00] hover:bg-[#FF6B00]/5 transition-colors">
+              className="w-full flex items-center justify-center gap-1.5 px-4 py-2.5 border-t border-[var(--border)] text-xs font-medium text-[#FF6B00] hover:bg-[#FF6B00]/5 transition-colors">
               <BellRing size={13} /> {pushMsg || "Enable push notifications"}
             </button>
           )}
           {pushGranted && pushMsg && (
-            <div className="px-4 py-2 border-t border-[#21262d] text-[11px] text-[#8b949e] text-center">{pushMsg}</div>
+            <div className="px-4 py-2 border-t border-[var(--border)] text-[11px] text-[var(--text-muted)] text-center">{pushMsg}</div>
           )}
         </div>
       )}

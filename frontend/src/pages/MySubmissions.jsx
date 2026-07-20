@@ -70,7 +70,7 @@ export default function MySubmissions() {
 
       {/* Header row */}
       <div className="flex items-center justify-between mb-4">
-        <div className="text-sm text-[#8b949e]">
+        <div className="text-sm text-[var(--text-muted)]">
           {groups.length} campaign{groups.length !== 1 ? "s" : ""}
         </div>
         <select value={sort} onChange={(e) => setSort(e.target.value)} style={{ width: "auto" }}>
@@ -81,11 +81,11 @@ export default function MySubmissions() {
       </div>
 
       {loading ? (
-        <div className="text-center py-24 text-[#484f58] text-sm animate-pulse">Loading...</div>
+        <div className="text-center py-24 text-[var(--text-dim)] text-sm animate-pulse">Loading...</div>
       ) : groups.length === 0 ? (
         <div className="text-center py-24">
-          <Film size={36} className="mx-auto text-[#30363d] mb-3" />
-          <p className="text-[#8b949e] text-sm">No submissions yet.</p>
+          <Film size={36} className="mx-auto text-[var(--border-strong)] mb-3" />
+          <p className="text-[var(--text-muted)] text-sm">No submissions yet.</p>
           <button onClick={() => navigate("/dashboard")} className="text-[#FF6B00] text-sm hover:underline mt-1">
             Browse opportunities →
           </button>
@@ -114,23 +114,23 @@ function CampaignSummaryCard({ group: g, gradient, onClick }) {
     <div
       onClick={onClick}
       className="rounded-xl cursor-pointer p-4 hover:-translate-y-0.5 transition-transform group"
-      style={{ background: "#161b22", border: "1px solid #21262d" }}
+      style={{ background: "var(--surface)", border: "1px solid var(--border)" }}
     >
       {/* Gradient top strip */}
       <div className="rounded-lg h-2 mb-3" style={{ background: gradient, opacity: 0.8 }} />
 
-      <div className="text-white font-semibold text-sm mb-1 group-hover:text-[#FF9900] transition-colors leading-tight">
+      <div className="text-[var(--text-strong)] font-semibold text-sm mb-1 group-hover:text-[#FF9900] transition-colors leading-tight">
         {g.name}
       </div>
 
       {/* Earned */}
       <div className="flex items-end justify-between mb-2 mt-2">
         <div>
-          <div className="text-xl font-bold text-white font-mono">
+          <div className="text-xl font-bold text-[var(--text-strong)] font-mono">
             ₹{g.totalEarned.toFixed(2)}
           </div>
         </div>
-        <div className="text-xs text-[#484f58] text-right">
+        <div className="text-xs text-[var(--text-dim)] text-right">
           {g.payment_type === "flat" ? `₹${g.flat_rate}/video` : `₹${g.cpm}/1K`}
         </div>
       </div>
@@ -141,7 +141,7 @@ function CampaignSummaryCard({ group: g, gradient, onClick }) {
       </div>
 
       {/* Footer stats */}
-      <div className="flex items-center justify-between text-xs text-[#8b949e] mt-1">
+      <div className="flex items-center justify-between text-xs text-[var(--text-muted)] mt-1">
         <span className="flex items-center gap-1">
           <Eye size={11} />
           {g.totalViews.toLocaleString()} views

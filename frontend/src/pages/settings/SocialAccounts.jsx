@@ -110,8 +110,8 @@ export default function SocialAccounts() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-white mb-1">Social Accounts</h1>
-      <p className="text-sm text-[#8b949e] mb-6">
+      <h1 className="text-2xl font-bold text-[var(--text-strong)] mb-1">Social Accounts</h1>
+      <p className="text-sm text-[var(--text-muted)] mb-6">
         Link your Instagram pages here. Adding a Page Access Token enables automatic view tracking.
       </p>
 
@@ -124,20 +124,20 @@ export default function SocialAccounts() {
       {/* Account list */}
       <div className="space-y-2 mb-4">
         {loading ? (
-          <div className="text-sm text-[#484f58] animate-pulse">Loading...</div>
+          <div className="text-sm text-[var(--text-dim)] animate-pulse">Loading...</div>
         ) : accounts.length === 0 ? (
-          <div className="card text-center py-8 text-[#484f58] text-sm">
+          <div className="card text-center py-8 text-[var(--text-dim)] text-sm">
             No accounts linked yet — add your Instagram page below.
           </div>
         ) : (
           accounts.map((acct) => (
-            <div key={acct.id} className="bg-[#161b22] border border-[#21262d] rounded-xl overflow-hidden">
+            <div key={acct.id} className="bg-[var(--surface)] border border-[var(--border)] rounded-xl overflow-hidden">
               <div className="flex items-center gap-3 p-4">
                 <div className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 bg-[#E1306C]/15 text-[#E1306C]">
                   {IG_ICON}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="text-sm font-semibold text-white flex items-center gap-1.5">
+                  <div className="text-sm font-semibold text-[var(--text-strong)] flex items-center gap-1.5">
                     @{acct.username}
                     {acct.verified ? (
                       <span className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full bg-green-400/10 text-green-400 border border-green-400/20"><ShieldCheck size={9} /> Verified</span>
@@ -145,7 +145,7 @@ export default function SocialAccounts() {
                       <span className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full bg-yellow-400/10 text-yellow-400 border border-yellow-400/20"><ShieldAlert size={9} /> Unverified</span>
                     )}
                   </div>
-                  <div className="text-xs text-[#484f58] mt-0.5">
+                  <div className="text-xs text-[var(--text-dim)] mt-0.5">
                     {!acct.has_token ? (
                       "No token — views tracked manually only"
                     ) : acct.token_expired ? (
@@ -166,16 +166,16 @@ export default function SocialAccounts() {
                 <div className="flex items-center gap-1">
                   {acct.has_token && (
                     <button onClick={() => testAccount(acct.id)} disabled={testing === acct.id}
-                      title="Test this token" className="p-2 text-[#484f58] hover:text-[#FF6B00] hover:bg-[#FF6B00]/10 rounded-lg transition-colors disabled:opacity-50">
+                      title="Test this token" className="p-2 text-[var(--text-dim)] hover:text-[#FF6B00] hover:bg-[#FF6B00]/10 rounded-lg transition-colors disabled:opacity-50">
                       <Activity size={13} className={testing === acct.id ? "animate-pulse" : ""} />
                     </button>
                   )}
                   <button onClick={() => editId === acct.id ? setEditId(null) : openEdit(acct)}
-                    className="p-2 text-[#484f58] hover:text-white hover:bg-[#21262d] rounded-lg transition-colors">
+                    className="p-2 text-[var(--text-dim)] hover:text-[var(--text-strong)] hover:bg-[var(--border)] rounded-lg transition-colors">
                     <Pencil size={13} />
                   </button>
                   <button onClick={() => handleDelete(acct.id, acct.username)}
-                    className="p-2 text-[#484f58] hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors">
+                    className="p-2 text-[var(--text-dim)] hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors">
                     <Trash2 size={13} />
                   </button>
                 </div>
@@ -192,14 +192,14 @@ export default function SocialAccounts() {
 
               {/* Ownership verification — required before you can submit from this account */}
               {!acct.verified && (
-                <div className="border-t border-[#21262d] p-4 bg-[#0d1117] space-y-2.5">
-                  <div className="text-xs text-[#8b949e] leading-relaxed">
-                    To prove you own <span className="text-white font-medium">@{acct.username}</span>, add this code anywhere in the account's Instagram <span className="text-white">bio</span>, then tap Verify:
+                <div className="border-t border-[var(--border)] p-4 bg-[var(--bg)] space-y-2.5">
+                  <div className="text-xs text-[var(--text-muted)] leading-relaxed">
+                    To prove you own <span className="text-[var(--text-strong)] font-medium">@{acct.username}</span>, add this code anywhere in the account's Instagram <span className="text-[var(--text-strong)]">bio</span>, then tap Verify:
                   </div>
                   <div className="flex items-center gap-2">
-                    <code className="flex-1 text-sm font-mono text-[#FF6B00] bg-[#161b22] border border-[#30363d] rounded-lg px-3 py-2 select-all">{acct.verify_code || "—"}</code>
+                    <code className="flex-1 text-sm font-mono text-[#FF6B00] bg-[var(--surface)] border border-[var(--border-strong)] rounded-lg px-3 py-2 select-all">{acct.verify_code || "—"}</code>
                     <button onClick={() => copyCode(acct.id, acct.verify_code)}
-                      className="flex items-center gap-1 text-xs px-2.5 py-2 rounded-lg border border-[#30363d] text-[#8b949e] hover:text-white hover:border-[#555] transition-colors">
+                      className="flex items-center gap-1 text-xs px-2.5 py-2 rounded-lg border border-[var(--border-strong)] text-[var(--text-muted)] hover:text-[var(--text-strong)] hover:border-[var(--text-dim)] transition-colors">
                       {copied === acct.id ? <><CheckCircle size={12} className="text-green-400" /> Copied</> : <><Copy size={12} /> Copy</>}
                     </button>
                   </div>
@@ -208,7 +208,7 @@ export default function SocialAccounts() {
                       className="btn-primary text-sm py-1.5 flex items-center gap-1.5 disabled:opacity-50">
                       <ShieldCheck size={13} /> {verifying === acct.id ? "Checking bio..." : "Verify"}
                     </button>
-                    <span className="text-[10px] text-[#484f58]">You can remove the code after it verifies.</span>
+                    <span className="text-[10px] text-[var(--text-dim)]">You can remove the code after it verifies.</span>
                   </div>
                   {verifyResults[acct.id] && (
                     <div className={`text-xs flex items-start gap-1.5 ${verifyResults[acct.id].ok ? "text-green-400" : "text-red-400"}`}>
@@ -221,20 +221,20 @@ export default function SocialAccounts() {
 
               {/* Inline token editor */}
               {editId === acct.id && (
-                <div className="border-t border-[#21262d] p-4 bg-[#0d1117] space-y-3">
+                <div className="border-t border-[var(--border)] p-4 bg-[var(--bg)] space-y-3">
                   <div>
-                    <label className="text-xs text-[#484f58] mb-1 block">
+                    <label className="text-xs text-[var(--text-dim)] mb-1 block">
                       Page Access Token
-                      <span className="ml-1 text-[#333]">(leave blank to keep existing)</span>
+                      <span className="ml-1 text-[var(--border-strong)]">(leave blank to keep existing)</span>
                     </label>
                     <input type="password" value={editForm.access_token}
                       onChange={(e) => setEditForm({ ...editForm, access_token: e.target.value })}
                       placeholder="EAAxxxxxxx..." className="w-full" />
                   </div>
                   <div>
-                    <label className="text-xs text-[#484f58] mb-1 block">
+                    <label className="text-xs text-[var(--text-dim)] mb-1 block">
                       Instagram Business Account ID
-                      <span className="ml-1 text-[#333]">(numeric ID from Graph API)</span>
+                      <span className="ml-1 text-[var(--border-strong)]">(numeric ID from Graph API)</span>
                     </label>
                     <input value={editForm.ig_user_id}
                       onChange={(e) => setEditForm({ ...editForm, ig_user_id: e.target.value })}
@@ -245,7 +245,7 @@ export default function SocialAccounts() {
                       className="btn-primary text-sm">{saving ? "Saving..." : "Save Token"}</button>
                     <button onClick={() => setEditId(null)} className="btn-ghost text-sm">Cancel</button>
                     <a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noreferrer"
-                      className="ml-auto flex items-center gap-1 text-xs text-[#484f58] hover:text-[#FF6B00] transition-colors">
+                      className="ml-auto flex items-center gap-1 text-xs text-[var(--text-dim)] hover:text-[#FF6B00] transition-colors">
                       <ExternalLink size={11} /> Graph API Explorer
                     </a>
                   </div>
@@ -259,26 +259,26 @@ export default function SocialAccounts() {
       {/* Add account button / form */}
       {!showAdd ? (
         <button onClick={() => { setShowAdd(true); setError(""); }}
-          className="flex items-center gap-2 w-full py-3 rounded-xl border border-dashed border-[#30363d] text-[#484f58] hover:border-[#FF6B00]/40 hover:text-[#FF6B00] transition-colors text-sm justify-center">
+          className="flex items-center gap-2 w-full py-3 rounded-xl border border-dashed border-[var(--border-strong)] text-[var(--text-dim)] hover:border-[#FF6B00]/40 hover:text-[#FF6B00] transition-colors text-sm justify-center">
           <Plus size={14} /> Add Instagram Account
         </button>
       ) : (
-        <div className="bg-[#161b22] border border-[#FF6B00]/30 rounded-xl p-4 space-y-3">
+        <div className="bg-[var(--surface)] border border-[#FF6B00]/30 rounded-xl p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-sm font-semibold text-white">Add Instagram Account</span>
+            <span className="text-sm font-semibold text-[var(--text-strong)]">Add Instagram Account</span>
             <button onClick={() => { setShowAdd(false); setForm(emptyForm); setError(""); }}
-              className="text-[#484f58] hover:text-white"><X size={14} /></button>
+              className="text-[var(--text-dim)] hover:text-[var(--text-strong)]"><X size={14} /></button>
           </div>
 
           <div>
-            <label className="text-xs text-[#484f58] mb-1 block">Instagram Username *</label>
+            <label className="text-xs text-[var(--text-dim)] mb-1 block">Instagram Username *</label>
             <input value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })}
               placeholder="@yourpagename" className="w-full" />
           </div>
 
           <div>
-            <label className="text-xs text-[#484f58] mb-1 block">
-              Page Access Token <span className="text-[#333]">(optional — enables auto view tracking)</span>
+            <label className="text-xs text-[var(--text-dim)] mb-1 block">
+              Page Access Token <span className="text-[var(--border-strong)]">(optional — enables auto view tracking)</span>
             </label>
             <input type="password" value={form.access_token}
               onChange={(e) => setForm({ ...form, access_token: e.target.value })}
@@ -287,8 +287,8 @@ export default function SocialAccounts() {
 
           {form.access_token && (
             <div>
-              <label className="text-xs text-[#484f58] mb-1 block">
-                Instagram Business Account ID <span className="text-[#333]">(required with token)</span>
+              <label className="text-xs text-[var(--text-dim)] mb-1 block">
+                Instagram Business Account ID <span className="text-[var(--border-strong)]">(required with token)</span>
               </label>
               <input value={form.ig_user_id}
                 onChange={(e) => setForm({ ...form, ig_user_id: e.target.value })}
@@ -303,7 +303,7 @@ export default function SocialAccounts() {
             <button onClick={() => { setShowAdd(false); setForm(emptyForm); setError(""); }}
               className="btn-ghost text-sm">Cancel</button>
             <a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noreferrer"
-              className="ml-auto flex items-center gap-1 text-xs text-[#484f58] hover:text-[#FF6B00] transition-colors">
+              className="ml-auto flex items-center gap-1 text-xs text-[var(--text-dim)] hover:text-[#FF6B00] transition-colors">
               <ExternalLink size={11} /> How to get token
             </a>
           </div>
@@ -313,15 +313,15 @@ export default function SocialAccounts() {
       {/* Info box — Graph API setup */}
       <div className="mt-6 rounded-xl p-4 border border-blue-900/40 bg-[#0d1b2a]">
         <div className="text-blue-400 text-xs font-semibold mb-2">Enable automatic view tracking (Meta Graph API)</div>
-        <ol className="space-y-1 text-xs text-[#8b949e] list-decimal list-inside">
-          <li>The Instagram account must be a <span className="text-white">Professional</span> (Business/Creator) account you control, linked to a Facebook Page.</li>
-          <li>Create a Meta app at developers.facebook.com and add the <span className="text-white">Instagram Graph API</span> product.</li>
-          <li>Copy the account's <span className="text-white">Instagram Business Account ID</span> (a numeric ID).</li>
-          <li>In the Graph API Explorer, generate a <span className="text-white">User token</span> with these permissions:
-            <span className="text-[#8b949e]"> instagram_basic, instagram_manage_insights, pages_show_list, pages_read_engagement, business_management</span>.</li>
+        <ol className="space-y-1 text-xs text-[var(--text-muted)] list-decimal list-inside">
+          <li>The Instagram account must be a <span className="text-[var(--text-strong)]">Professional</span> (Business/Creator) account you control, linked to a Facebook Page.</li>
+          <li>Create a Meta app at developers.facebook.com and add the <span className="text-[var(--text-strong)]">Instagram Graph API</span> product.</li>
+          <li>Copy the account's <span className="text-[var(--text-strong)]">Instagram Business Account ID</span> (a numeric ID).</li>
+          <li>In the Graph API Explorer, generate a <span className="text-[var(--text-strong)]">User token</span> with these permissions:
+            <span className="text-[var(--text-muted)]"> instagram_basic, instagram_manage_insights, pages_show_list, pages_read_engagement, business_management</span>.</li>
           <li>Paste the token + ID above and Save — we automatically upgrade it to a ~60-day long-lived token and warn you before it expires.</li>
         </ol>
-        <div className="text-[10px] text-[#484f58] mt-2">
+        <div className="text-[10px] text-[var(--text-dim)] mt-2">
           Only Professional accounts you control can be auto-tracked — the Graph API can't read views on arbitrary public reels. Without a token, the admin enters views manually.
         </div>
       </div>

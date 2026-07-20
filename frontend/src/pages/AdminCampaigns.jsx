@@ -219,8 +219,8 @@ export default function AdminCampaigns() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
-          <h1 className="text-xl font-bold text-white font-mono">CAMPAIGNS</h1>
-          <p className="text-sm text-[#555]">Manage campaigns for your clippers</p>
+          <h1 className="text-xl font-bold text-[var(--text-strong)] font-mono">CAMPAIGNS</h1>
+          <p className="text-sm text-[var(--text-dim)]">Manage campaigns for your clippers</p>
         </div>
         <button className="btn-primary flex items-center gap-2 shrink-0"
           onClick={() => { setEditing(null); setForm(EMPTY_FORM); setShowForm(true); }}>
@@ -231,22 +231,22 @@ export default function AdminCampaigns() {
       {/* Form */}
       {showForm && (
         <div className="card mb-4 border-[#FF6B00]/20">
-          <h2 className="text-sm font-bold text-white mb-4">{editing ? "Edit Campaign" : "New Campaign"}</h2>
+          <h2 className="text-sm font-bold text-[var(--text-strong)] mb-4">{editing ? "Edit Campaign" : "New Campaign"}</h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
             {/* Name */}
             <div>
-              <label className="text-xs text-[#777] mb-1 block">Campaign Name *</label>
+              <label className="text-xs text-[var(--text-muted)] mb-1 block">Campaign Name *</label>
               <input placeholder="e.g. June Reels Push" value={form.name} onChange={(e) => f("name", e.target.value)} />
             </div>
 
             {/* Cover image */}
             <div>
-              <label className="text-xs text-[#777] mb-1 block">Cover Image <span className="text-[#444]">(optional, up to 10 MB — auto-compressed)</span></label>
+              <label className="text-xs text-[var(--text-muted)] mb-1 block">Cover Image <span className="text-[var(--border-strong)]">(optional, up to 10 MB — auto-compressed)</span></label>
               <input type="hidden" ref={imgRef} />
               <div className="flex gap-2 items-center">
                 <button type="button" onClick={() => { const el = document.getElementById("cover-img-input"); el && el.click(); }}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#30363d] bg-[#0d1117] text-xs text-[#8b949e] hover:border-[#555] transition-all">
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] text-xs text-[var(--text-muted)] hover:border-[var(--text-dim)] transition-all">
                   <ImageIcon size={13} /> Upload Image
                 </button>
                 <input id="cover-img-input" type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
@@ -261,13 +261,13 @@ export default function AdminCampaigns() {
 
             {/* Description */}
             <div className="sm:col-span-2">
-              <label className="text-xs text-[#777] mb-1 block">Description <span className="text-[#444]">(optional)</span></label>
+              <label className="text-xs text-[var(--text-muted)] mb-1 block">Description <span className="text-[var(--border-strong)]">(optional)</span></label>
               <input placeholder="Details about this campaign..." value={form.description} onChange={(e) => f("description", e.target.value)} />
             </div>
 
             {/* Join type */}
             <div className="sm:col-span-2">
-              <label className="text-xs text-[#777] mb-2 block">Campaign Access</label>
+              <label className="text-xs text-[var(--text-muted)] mb-2 block">Campaign Access</label>
               <div className="flex gap-2">
                 {[
                   { value: "open", label: "Open", desc: "Anyone can submit clips" },
@@ -277,10 +277,10 @@ export default function AdminCampaigns() {
                     className={`flex-1 p-2.5 rounded-lg text-left text-xs border transition-all ${
                       form.join_type === value
                         ? "bg-[#FF6B00]/10 border-[#FF6B00] text-[#FF6B00]"
-                        : "bg-[#0d1117] border-[#30363d] text-[#8b949e] hover:border-[#555]"
+                        : "bg-[var(--bg)] border-[var(--border-strong)] text-[var(--text-muted)] hover:border-[var(--text-dim)]"
                     }`}>
                     <div className="font-medium mb-0.5">{label}</div>
-                    <div className={`text-[10px] leading-tight ${form.join_type === value ? "text-[#FF6B00]/70" : "text-[#555]"}`}>{desc}</div>
+                    <div className={`text-[10px] leading-tight ${form.join_type === value ? "text-[#FF6B00]/70" : "text-[var(--text-dim)]"}`}>{desc}</div>
                   </button>
                 ))}
               </div>
@@ -288,13 +288,13 @@ export default function AdminCampaigns() {
 
             {/* Payment type toggle */}
             <div className="sm:col-span-2">
-              <label className="text-xs text-[#777] mb-2 block">Payment Type *</label>
+              <label className="text-xs text-[var(--text-muted)] mb-2 block">Payment Type *</label>
               <div className="flex gap-2">
                 <button type="button" onClick={() => f("payment_type", "cpm")}
                   className={`flex-1 py-2.5 rounded-lg text-sm font-medium transition-all border ${
                     form.payment_type === "cpm"
                       ? "bg-[#FF6B00]/10 border-[#FF6B00] text-[#FF6B00]"
-                      : "bg-[#0d1117] border-[#30363d] text-[#8b949e] hover:border-[#555]"
+                      : "bg-[var(--bg)] border-[var(--border-strong)] text-[var(--text-muted)] hover:border-[var(--text-dim)]"
                   }`}>
                   CPM — per 1,000 views
                 </button>
@@ -302,7 +302,7 @@ export default function AdminCampaigns() {
                   className={`flex-1 py-2.5 rounded-lg text-sm font-medium transition-all border ${
                     form.payment_type === "flat"
                       ? "bg-[#FF6B00]/10 border-[#FF6B00] text-[#FF6B00]"
-                      : "bg-[#0d1117] border-[#30363d] text-[#8b949e] hover:border-[#555]"
+                      : "bg-[var(--bg)] border-[var(--border-strong)] text-[var(--text-muted)] hover:border-[var(--text-dim)]"
                   }`}>
                   Flat Rate — per video
                 </button>
@@ -312,45 +312,45 @@ export default function AdminCampaigns() {
             {/* Rate field */}
             {form.payment_type === "cpm" ? (
               <div>
-                <label className="text-xs text-[#777] mb-1 block">CPM Rate (₹ per 1,000 views) *</label>
+                <label className="text-xs text-[var(--text-muted)] mb-1 block">CPM Rate (₹ per 1,000 views) *</label>
                 <input type="number" placeholder="e.g. 50" value={form.cpm} onChange={(e) => f("cpm", e.target.value)} />
               </div>
             ) : (
               <div>
-                <label className="text-xs text-[#777] mb-1 block">Flat Rate (₹ per approved video) *</label>
+                <label className="text-xs text-[var(--text-muted)] mb-1 block">Flat Rate (₹ per approved video) *</label>
                 <input type="number" placeholder="e.g. 10" value={form.flat_rate} onChange={(e) => f("flat_rate", e.target.value)} />
               </div>
             )}
 
             {/* Min views */}
             <div>
-              <label className="text-xs text-[#777] mb-1 block">Min Views per Clip</label>
+              <label className="text-xs text-[var(--text-muted)] mb-1 block">Min Views per Clip</label>
               <input type="number" placeholder="e.g. 500 (0 = no minimum)" value={form.min_views} onChange={(e) => f("min_views", e.target.value)} />
             </div>
 
             {/* Max payout */}
             <div>
-              <label className="text-xs text-[#777] mb-1 block">Max Payout Cap (₹)</label>
+              <label className="text-xs text-[var(--text-muted)] mb-1 block">Max Payout Cap (₹)</label>
               <input type="number" placeholder="e.g. 5000 (0 = no cap)" value={form.max_payout} onChange={(e) => f("max_payout", e.target.value)} />
             </div>
 
             {/* Auto-close deadline */}
             <div>
-              <label className="text-xs text-[#777] mb-1 block">Auto-close after <span className="text-[#444]">(days, 0 = never)</span></label>
+              <label className="text-xs text-[var(--text-muted)] mb-1 block">Auto-close after <span className="text-[var(--border-strong)]">(days, 0 = never)</span></label>
               <input type="number" placeholder="e.g. 30" value={form.duration_days} onChange={(e) => f("duration_days", e.target.value)} />
-              <p className="text-[10px] text-[#555] mt-1">Closes this many days after the campaign was created. Clippers see a countdown.</p>
+              <p className="text-[10px] text-[var(--text-dim)] mt-1">Closes this many days after the campaign was created. Clippers see a countdown.</p>
             </div>
 
             {/* Max clips per clipper per day */}
             <div>
-              <label className="text-xs text-[#777] mb-1 block">Max clips per clipper/day <span className="text-[#444]">(0 = default 20)</span></label>
+              <label className="text-xs text-[var(--text-muted)] mb-1 block">Max clips per clipper/day <span className="text-[var(--border-strong)]">(0 = default 20)</span></label>
               <input type="number" placeholder="e.g. 20" value={form.max_per_day} onChange={(e) => f("max_per_day", e.target.value)} />
-              <p className="text-[10px] text-[#555] mt-1">Hard cap — a clipper can't submit more than this to this campaign per day.</p>
+              <p className="text-[10px] text-[var(--text-dim)] mt-1">Hard cap — a clipper can't submit more than this to this campaign per day.</p>
             </div>
 
             {/* Status */}
             <div>
-              <label className="text-xs text-[#777] mb-1 block">Status</label>
+              <label className="text-xs text-[var(--text-muted)] mb-1 block">Status</label>
               <select value={form.status} onChange={(e) => f("status", e.target.value)}>
                 <option value="active">Active</option>
                 <option value="paused">Paused</option>
@@ -360,7 +360,7 @@ export default function AdminCampaigns() {
 
             {/* Clip approval mode — 2 options only */}
             <div className="sm:col-span-2">
-              <label className="text-xs text-[#777] mb-2 block">Clip Approval Mode *</label>
+              <label className="text-xs text-[var(--text-muted)] mb-2 block">Clip Approval Mode *</label>
               <div className="grid grid-cols-2 gap-2">
                 {[
                   { value: "manual", label: "Manual Review", desc: "Admin approves each clip" },
@@ -370,10 +370,10 @@ export default function AdminCampaigns() {
                     className={`p-2.5 rounded-lg text-left text-xs border transition-all ${
                       form.approval_type === value
                         ? "bg-[#FF6B00]/10 border-[#FF6B00] text-[#FF6B00]"
-                        : "bg-[#0d1117] border-[#30363d] text-[#8b949e] hover:border-[#555]"
+                        : "bg-[var(--bg)] border-[var(--border-strong)] text-[var(--text-muted)] hover:border-[var(--text-dim)]"
                     }`}>
                     <div className="font-medium mb-0.5">{label}</div>
-                    <div className={`text-[10px] leading-tight ${form.approval_type === value ? "text-[#FF6B00]/70" : "text-[#555]"}`}>{desc}</div>
+                    <div className={`text-[10px] leading-tight ${form.approval_type === value ? "text-[#FF6B00]/70" : "text-[var(--text-dim)]"}`}>{desc}</div>
                   </button>
                 ))}
               </div>
@@ -381,60 +381,60 @@ export default function AdminCampaigns() {
           </div>
 
           {/* Volume-based pricing (optional) — works for CPM and Flat Rate */}
-          <div className="border-t border-[#1E1E1E] pt-3 mb-3">
-            <p className="text-xs font-semibold text-white mb-1">Volume-based pricing <span className="text-[#444] font-normal">(optional — leave blank/0 to disable)</span></p>
-            <p className="text-[10px] text-[#555] mb-3 leading-relaxed">
+          <div className="border-t border-[var(--border)] pt-3 mb-3">
+            <p className="text-xs font-semibold text-white mb-1">Volume-based pricing <span className="text-[var(--border-strong)] font-normal">(optional — leave blank/0 to disable)</span></p>
+            <p className="text-[10px] text-[var(--text-dim)] mb-3 leading-relaxed">
               Rewards clippers by volume. Counts only approved clips that meet Min Views, by submission date (IST).
               These rates are applied when you close/settle the campaign.
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-xs text-[#777] mb-1 block">Daily quota <span className="text-[#444]">(clips/day)</span></label>
+                <label className="text-xs text-[var(--text-muted)] mb-1 block">Daily quota <span className="text-[var(--border-strong)]">(clips/day)</span></label>
                 <input type="number" placeholder="e.g. 20 (0 = off)" value={form.daily_quota} onChange={(e) => f("daily_quota", e.target.value)} />
               </div>
               <div>
-                <label className="text-xs text-[#777] mb-1 block">
+                <label className="text-xs text-[var(--text-muted)] mb-1 block">
                   {form.payment_type === "flat" ? "Low rate" : "Low CPM"}{" "}
-                  <span className="text-[#444]">({form.payment_type === "flat" ? "₹ per video" : "₹ per 1K views"}, under daily quota)</span>
+                  <span className="text-[var(--border-strong)]">({form.payment_type === "flat" ? "₹ per video" : "₹ per 1K views"}, under daily quota)</span>
                 </label>
                 <input type="number" placeholder="e.g. 5" value={form.low_cpm} onChange={(e) => f("low_cpm", e.target.value)} />
               </div>
               <div>
-                <label className="text-xs text-[#777] mb-1 block">Monthly quota <span className="text-[#444]">(clips/month)</span></label>
+                <label className="text-xs text-[var(--text-muted)] mb-1 block">Monthly quota <span className="text-[var(--border-strong)]">(clips/month)</span></label>
                 <input type="number" placeholder="e.g. 600 (0 = off)" value={form.monthly_quota} onChange={(e) => f("monthly_quota", e.target.value)} />
               </div>
               <div>
-                <label className="text-xs text-[#777] mb-1 block">Monthly bonus <span className="text-[#444]">(₹ flat, when quota reached)</span></label>
+                <label className="text-xs text-[var(--text-muted)] mb-1 block">Monthly bonus <span className="text-[var(--border-strong)]">(₹ flat, when quota reached)</span></label>
                 <input type="number" placeholder="e.g. 2000" value={form.monthly_bonus} onChange={(e) => f("monthly_bonus", e.target.value)} />
               </div>
             </div>
-            <div className="text-[10px] text-[#555] mt-2 leading-relaxed">
+            <div className="text-[10px] text-[var(--text-dim)] mt-2 leading-relaxed">
               On a day a clipper hits the daily quota, all that day's clips earn the {form.payment_type === "flat" ? `full rate (₹${form.flat_rate || "—"}/video)` : `default CPM (₹${form.cpm || "—"})`}; below it, all earn the low {form.payment_type === "flat" ? "rate" : "CPM"}. Hitting the monthly quota adds the flat bonus once.
             </div>
           </div>
 
           {/* Content Resources */}
-          <div className="border-t border-[#1E1E1E] pt-3 mb-3">
-            <p className="text-xs font-semibold text-white mb-3">Content Resources <span className="text-[#444] font-normal">(shown to clippers)</span></p>
+          <div className="border-t border-[var(--border)] pt-3 mb-3">
+            <p className="text-xs font-semibold text-[var(--text-strong)] mb-3">Content Resources <span className="text-[var(--border-strong)] font-normal">(shown to clippers)</span></p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {/* Drive link */}
               <div>
-                <label className="text-xs text-[#777] mb-1 flex items-center gap-1 block"><HardDrive size={11} /> Google Drive Link</label>
+                <label className="text-xs text-[var(--text-muted)] mb-1 flex items-center gap-1 block"><HardDrive size={11} /> Google Drive Link</label>
                 <input placeholder="https://drive.google.com/..." value={form.drive_link} onChange={(e) => f("drive_link", e.target.value)} />
               </div>
 
               {/* Audio link */}
               <div>
-                <label className="text-xs text-[#777] mb-1 flex items-center gap-1 block"><Music size={11} /> Audio / Music Link</label>
+                <label className="text-xs text-[var(--text-muted)] mb-1 flex items-center gap-1 block"><Music size={11} /> Audio / Music Link</label>
                 <input placeholder="Instagram audio, Spotify..." value={form.audio_link} onChange={(e) => f("audio_link", e.target.value)} />
               </div>
 
               {/* Logo upload */}
               <div>
-                <label className="text-xs text-[#777] mb-1 block">Campaign Logo <span className="text-[#444]">(optional)</span></label>
+                <label className="text-xs text-[var(--text-muted)] mb-1 block">Campaign Logo <span className="text-[var(--border-strong)]">(optional)</span></label>
                 <div className="flex gap-2 items-center">
                   <button type="button" onClick={() => { const el = document.getElementById("logo-img-input"); el && el.click(); }}
-                    className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#30363d] bg-[#0d1117] text-xs text-[#8b949e] hover:border-[#555] transition-all">
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] text-xs text-[var(--text-muted)] hover:border-[var(--text-dim)] transition-all">
                     <ImageIcon size={13} /> Upload Logo
                   </button>
                   <input id="logo-img-input" type="file" accept="image/*" className="hidden" onChange={handleLogoUpload} />
@@ -444,72 +444,72 @@ export default function AdminCampaigns() {
                   )}
                 </div>
                 {form.logo_image && (
-                  <img src={form.logo_image} alt="logo" className="mt-2 h-10 w-10 rounded-lg object-contain bg-[#0d1117] border border-[#1E1E1E]" onError={(e) => (e.target.style.display = "none")} />
+                  <img src={form.logo_image} alt="logo" className="mt-2 h-10 w-10 rounded-lg object-contain bg-[var(--bg)] border border-[var(--border)]" onError={(e) => (e.target.style.display = "none")} />
                 )}
               </div>
 
               {/* Content notes */}
               <div>
-                <label className="text-xs text-[#777] mb-1 flex items-center gap-1 block"><LinkIcon size={11} /> Additional Links / Notes</label>
+                <label className="text-xs text-[var(--text-muted)] mb-1 flex items-center gap-1 block"><LinkIcon size={11} /> Additional Links / Notes</label>
                 <textarea
                   rows={3}
                   placeholder={"Extra links, hashtags, posting instructions..."}
                   value={form.content_notes}
                   onChange={(e) => f("content_notes", e.target.value)}
                   className="w-full resize-none text-sm"
-                  style={{ background: "var(--input-bg, #0d1117)", border: "1px solid #30363d", borderRadius: "0.5rem", padding: "0.5rem 0.75rem", color: "#c9d1d9", outline: "none" }}
+                  style={{ background: "var(--input-bg, var(--bg))", border: "1px solid var(--border-strong)", borderRadius: "0.5rem", padding: "0.5rem 0.75rem", color: "var(--text)", outline: "none" }}
                 />
               </div>
 
               {/* Text on Screen / Caption Script */}
               <div className="sm:col-span-2">
-                <label className="text-xs text-[#777] mb-1 flex items-center gap-1 block"><Type size={11} /> Text on Screen <span className="text-[#444] font-normal ml-1">(on-screen text clippers must add to videos)</span></label>
+                <label className="text-xs text-[var(--text-muted)] mb-1 flex items-center gap-1 block"><Type size={11} /> Text on Screen <span className="text-[var(--border-strong)] font-normal ml-1">(on-screen text clippers must add to videos)</span></label>
                 <textarea
                   rows={4}
                   placeholder={"e.g. Nitro Circus Summer U.S. Tour"}
                   value={form.screen_text}
                   onChange={(e) => f("screen_text", e.target.value)}
                   className="w-full resize-none text-sm font-mono"
-                  style={{ background: "var(--input-bg, #0d1117)", border: "1px solid #30363d", borderRadius: "0.5rem", padding: "0.5rem 0.75rem", color: "#c9d1d9", outline: "none" }}
+                  style={{ background: "var(--input-bg, var(--bg))", border: "1px solid var(--border-strong)", borderRadius: "0.5rem", padding: "0.5rem 0.75rem", color: "var(--text)", outline: "none" }}
                 />
               </div>
 
               {/* Tags */}
               <div className="sm:col-span-2">
-                <label className="text-xs text-[#777] mb-1 flex items-center gap-1 block"><Hash size={11} /> Tags <span className="text-[#444] font-normal ml-1">(one per line — accounts clippers must tag)</span></label>
+                <label className="text-xs text-[var(--text-muted)] mb-1 flex items-center gap-1 block"><Hash size={11} /> Tags <span className="text-[var(--border-strong)] font-normal ml-1">(one per line — accounts clippers must tag)</span></label>
                 <textarea
                   rows={3}
                   placeholder={"Instagram: @nitrocircus\nTikTok: @nitrocircus"}
                   value={form.tags}
                   onChange={(e) => f("tags", e.target.value)}
                   className="w-full resize-none text-sm"
-                  style={{ background: "var(--input-bg, #0d1117)", border: "1px solid #30363d", borderRadius: "0.5rem", padding: "0.5rem 0.75rem", color: "#c9d1d9", outline: "none" }}
+                  style={{ background: "var(--input-bg, var(--bg))", border: "1px solid var(--border-strong)", borderRadius: "0.5rem", padding: "0.5rem 0.75rem", color: "var(--text)", outline: "none" }}
                 />
               </div>
 
               {/* Captions */}
               <div className="sm:col-span-2">
-                <label className="text-xs text-[#777] mb-1 flex items-center gap-1 block"><MessageSquare size={11} /> Captions <span className="text-[#444] font-normal ml-1">(one rule per line)</span></label>
+                <label className="text-xs text-[var(--text-muted)] mb-1 flex items-center gap-1 block"><MessageSquare size={11} /> Captions <span className="text-[var(--border-strong)] font-normal ml-1">(one rule per line)</span></label>
                 <textarea
                   rows={3}
                   placeholder={"MUST reference that tickets are on sale now\nCANNOT mention competitor names"}
                   value={form.captions}
                   onChange={(e) => f("captions", e.target.value)}
                   className="w-full resize-none text-sm"
-                  style={{ background: "var(--input-bg, #0d1117)", border: "1px solid #30363d", borderRadius: "0.5rem", padding: "0.5rem 0.75rem", color: "#c9d1d9", outline: "none" }}
+                  style={{ background: "var(--input-bg, var(--bg))", border: "1px solid var(--border-strong)", borderRadius: "0.5rem", padding: "0.5rem 0.75rem", color: "var(--text)", outline: "none" }}
                 />
               </div>
 
               {/* Video Guidelines */}
               <div className="sm:col-span-2">
-                <label className="text-xs text-[#777] mb-1 flex items-center gap-1 block"><ListChecks size={11} /> Video Guidelines <span className="text-[#444] font-normal ml-1">(one rule per line)</span></label>
+                <label className="text-xs text-[var(--text-muted)] mb-1 flex items-center gap-1 block"><ListChecks size={11} /> Video Guidelines <span className="text-[var(--border-strong)] font-normal ml-1">(one rule per line)</span></label>
                 <textarea
                   rows={4}
                   placeholder={"Video MUST be from the approved clips\n10 seconds or longer\nContent must be positive"}
                   value={form.video_guidelines}
                   onChange={(e) => f("video_guidelines", e.target.value)}
                   className="w-full resize-none text-sm"
-                  style={{ background: "var(--input-bg, #0d1117)", border: "1px solid #30363d", borderRadius: "0.5rem", padding: "0.5rem 0.75rem", color: "#c9d1d9", outline: "none" }}
+                  style={{ background: "var(--input-bg, var(--bg))", border: "1px solid var(--border-strong)", borderRadius: "0.5rem", padding: "0.5rem 0.75rem", color: "var(--text)", outline: "none" }}
                 />
               </div>
             </div>
@@ -518,7 +518,7 @@ export default function AdminCampaigns() {
           {/* Preview cover image */}
           {form.cover_image && (
             <div className="mb-3">
-              <div className="text-xs text-[#555] mb-1">Cover preview:</div>
+              <div className="text-xs text-[var(--text-dim)] mb-1">Cover preview:</div>
               <img src={form.cover_image} alt="cover" className="h-16 rounded-lg object-cover w-full" onError={(e) => (e.target.style.display = "none")} />
             </div>
           )}
@@ -531,11 +531,11 @@ export default function AdminCampaigns() {
       )}
 
       {loading ? (
-        <div className="text-center py-16 text-[#555] text-sm animate-pulse">Loading...</div>
+        <div className="text-center py-16 text-[var(--text-dim)] text-sm animate-pulse">Loading...</div>
       ) : campaigns.length === 0 ? (
         <div className="text-center py-16">
-          <Megaphone size={32} className="mx-auto text-[#333] mb-3" />
-          <p className="text-[#555] text-sm">No campaigns yet. Create your first one!</p>
+          <Megaphone size={32} className="mx-auto text-[var(--border-strong)] mb-3" />
+          <p className="text-[var(--text-dim)] text-sm">No campaigns yet. Create your first one!</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -547,7 +547,7 @@ export default function AdminCampaigns() {
             const trackingOff = Number(c.tracking_enabled) === 0;
             const dleft = daysLeft(c.created_at, c.duration_days);
             return (
-            <div key={c.id} className="rounded-2xl overflow-hidden border border-[#21262d] bg-[#161b22] hover:border-[#333] transition-all flex flex-col">
+            <div key={c.id} className="rounded-2xl overflow-hidden border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] transition-all flex flex-col">
               {/* Clipper-style visual banner */}
               <div className="relative" style={{ minHeight: 160 }}>
                 {c.cover_image ? (
@@ -571,7 +571,7 @@ export default function AdminCampaigns() {
                   <span className={`text-[10px] px-2 py-0.5 rounded-full border ${
                     c.status === "active"
                       ? "bg-green-900/60 text-green-300 border-green-700/40"
-                      : "bg-[#21262d] text-[#8b949e] border-[#30363d]"
+                      : "bg-[var(--border)] text-[var(--text-muted)] border-[var(--border-strong)]"
                   }`}>{c.status}</span>
                   {trackingOff && (
                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-yellow-900/60 text-yellow-300 border border-yellow-700/40">Tracking off</span>
@@ -588,8 +588,8 @@ export default function AdminCampaigns() {
 
                 {/* Title + rate + progress */}
                 <div className="absolute bottom-0 left-0 right-0 p-3.5">
-                  <div className="text-white font-bold text-base leading-tight">{c.name}</div>
-                  <div className="text-[#FF9900] text-xs font-semibold mt-0.5 mb-2">{rateLabel}</div>
+                  <div className="text-white font-bold text-base leading-tight" style={{ textShadow: "0 1px 3px rgba(0,0,0,0.4)" }}>{c.name}</div>
+                  <div className="text-[#FFb865] text-xs font-semibold mt-0.5 mb-2">{rateLabel}</div>
                   <div className="h-1.5 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.15)" }}>
                     <div className="h-full rounded-full" style={{ width: `${progress}%`, background: "linear-gradient(90deg,#FF6B00,#FF9900)" }} />
                   </div>
@@ -602,7 +602,7 @@ export default function AdminCampaigns() {
 
               {/* Admin controls */}
               <div className="p-3.5 flex flex-col flex-1">
-                {c.description && <p className="text-xs text-[#555] mb-3 line-clamp-2">{c.description}</p>}
+                {c.description && <p className="text-xs text-[var(--text-dim)] mb-3 line-clamp-2">{c.description}</p>}
 
                 <div className="grid grid-cols-3 gap-2 mb-3">
                   <Stat label="Submissions" value={c.total_submissions || 0} />
@@ -616,53 +616,53 @@ export default function AdminCampaigns() {
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${
                       trackingOff
                         ? "text-green-400 border-green-400/30 hover:bg-green-400/10"
-                        : "text-[#8b949e] border-[#30363d] hover:text-yellow-400 hover:border-yellow-400/30 hover:bg-yellow-400/10"
+                        : "text-[var(--text-muted)] border-[var(--border-strong)] hover:text-yellow-400 hover:border-yellow-400/30 hover:bg-yellow-400/10"
                     }`}
                     title={trackingOff ? "Resume view tracking" : "Stop view tracking (freezes payouts)"}>
                     {trackingOff ? <><Radio size={13} /> Resume</> : <><PauseCircle size={13} /> Stop tracking</>}
                   </button>
                   <button onClick={() => startEdit(c)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-[#8b949e] hover:text-white hover:bg-[#21262d] border border-[#30363d] hover:border-[#555] transition-all">
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-strong)] hover:bg-[var(--border)] border border-[var(--border-strong)] hover:border-[var(--text-dim)] transition-all">
                     <Pencil size={13} /> Edit
                   </button>
                   <button onClick={() => handleDelete(c.id)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-[#8b949e] hover:text-red-400 hover:bg-red-400/10 border border-[#30363d] hover:border-red-400/30 transition-all">
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-[var(--text-muted)] hover:text-red-400 hover:bg-red-400/10 border border-[var(--border-strong)] hover:border-red-400/30 transition-all">
                     <Trash2 size={13} /> Delete
                   </button>
                 </div>
 
                 <button onClick={() => navigate(`/admin/submissions?campaign=${encodeURIComponent(c.name)}`)}
-                  className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-[#8b949e] hover:text-white bg-[#0d1117] hover:bg-[#21262d] border border-[#30363d] hover:border-[#555] transition-all">
+                  className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-strong)] bg-[var(--bg)] hover:bg-[var(--border)] border border-[var(--border-strong)] hover:border-[var(--text-dim)] transition-all">
                   <Video size={13} /> View submissions
                   {Number(c.total_submissions) > 0 && <span className="text-[#FF6B00] font-mono">({c.total_submissions})</span>}
                 </button>
 
                 {/* Payout preview (effective earnings incl. volume rules) */}
                 <button onClick={() => toggleEarnings(c.id)}
-                  className="mt-2 w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-[#8b949e] hover:text-[#FF6B00] bg-[#0d1117] hover:bg-[#FF6B00]/5 border border-[#30363d] hover:border-[#FF6B00]/40 transition-all">
+                  className="mt-2 w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-[var(--text-muted)] hover:text-[#FF6B00] bg-[var(--bg)] hover:bg-[#FF6B00]/5 border border-[var(--border-strong)] hover:border-[#FF6B00]/40 transition-all">
                   <Wallet size={13} /> Payout preview
                   {earningsPanel === c.id ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
                 </button>
                 {earningsPanel === c.id && (
-                  <div className="mt-2 rounded-lg border border-[#21262d] bg-[#0d1117] p-3">
+                  <div className="mt-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3">
                     {!earningsMap[c.id] ? (
-                      <div className="text-xs text-[#555] animate-pulse py-2 text-center">Calculating…</div>
+                      <div className="text-xs text-[var(--text-dim)] animate-pulse py-2 text-center">Calculating…</div>
                     ) : earningsMap[c.id].rows.length === 0 ? (
-                      <div className="text-xs text-[#555] py-2 text-center">No payable clips yet.</div>
+                      <div className="text-xs text-[var(--text-dim)] py-2 text-center">No payable clips yet.</div>
                     ) : (
                       <>
                         <div className="flex items-center justify-between mb-2">
-                          <span className="text-[10px] uppercase tracking-wider text-[#484f58]">Per clipper (effective)</span>
+                          <span className="text-[10px] uppercase tracking-wider text-[var(--text-dim)]">Per clipper (effective)</span>
                           {earningsMap[c.id].tiered
                             ? <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[#FF6B00]/10 text-[#FF6B00] border border-[#FF6B00]/20">volume rules on</span>
-                            : <span className="text-[9px] text-[#555]">flat rate</span>}
+                            : <span className="text-[9px] text-[var(--text-dim)]">flat rate</span>}
                         </div>
                         <div className="space-y-1.5">
                           {earningsMap[c.id].rows.map((r) => (
                             <div key={r.clipper_id} className="flex items-center justify-between gap-2 text-xs">
                               <div className="min-w-0">
-                                <div className="text-white truncate">{r.clipper_name}</div>
-                                <div className="text-[10px] text-[#555]">
+                                <div className="text-[var(--text-strong)] truncate">{r.clipper_name}</div>
+                                <div className="text-[10px] text-[var(--text-dim)]">
                                   {r.qualifying} clip{r.qualifying !== 1 ? "s" : ""} · {Number(r.views).toLocaleString()} views
                                   {r.bonus > 0 && <span className="text-[#FF6B00]"> · +₹{r.bonus.toFixed(0)} bonus</span>}
                                 </div>
@@ -671,13 +671,13 @@ export default function AdminCampaigns() {
                             </div>
                           ))}
                         </div>
-                        <div className="mt-2 pt-2 border-t border-[#21262d] flex items-center justify-between text-xs">
-                          <span className="text-[#555]">Total</span>
-                          <span className="font-mono font-bold text-white">
+                        <div className="mt-2 pt-2 border-t border-[var(--border)] flex items-center justify-between text-xs">
+                          <span className="text-[var(--text-dim)]">Total</span>
+                          <span className="font-mono font-bold text-[var(--text-strong)]">
                             ₹{earningsMap[c.id].rows.reduce((a, r) => a + Number(r.total), 0).toFixed(2)}
                           </span>
                         </div>
-                        <div className="text-[10px] text-[#484f58] mt-2">These become the payouts when you close / stop tracking.</div>
+                        <div className="text-[10px] text-[var(--text-dim)] mt-2">These become the payouts when you close / stop tracking.</div>
                       </>
                     )}
                   </div>
@@ -691,9 +691,9 @@ export default function AdminCampaigns() {
                 const pending = Number(qs.pending_ext);
                 const pct = total > 0 ? Math.round((done / total) * 100) : 0;
                 return (
-                  <div className="mt-3 pt-3 border-t border-[#1E1E1E]">
+                  <div className="mt-3 pt-3 border-t border-[var(--border)]">
                     <div className="flex items-center justify-between mb-1.5">
-                      <div className="flex items-center gap-1.5 text-xs text-[#555]">
+                      <div className="flex items-center gap-1.5 text-xs text-[var(--text-dim)]">
                         <Upload size={11} />
                         <span>External submissions</span>
                       </div>
@@ -705,10 +705,10 @@ export default function AdminCampaigns() {
                             {pending} pending
                           </button>
                         )}
-                        {Number(qs.skipped) > 0 && <span className="text-[#555]">{qs.skipped} skipped</span>}
+                        {Number(qs.skipped) > 0 && <span className="text-[var(--text-dim)]">{qs.skipped} skipped</span>}
                       </div>
                     </div>
-                    <div className="h-1.5 rounded-full bg-[#1E1E1E] overflow-hidden">
+                    <div className="h-1.5 rounded-full bg-[var(--border)] overflow-hidden">
                       <div className="h-full rounded-full bg-green-500 transition-all"
                         style={{ width: `${pct}%` }} />
                     </div>
@@ -719,11 +719,11 @@ export default function AdminCampaigns() {
               <div className="mt-2 flex items-center justify-between">
                 <div className="text-xs text-[#FF6B00] font-mono">
                   Total Paid Out: ₹{parseFloat(c.total_earned || 0).toFixed(2)}
-                  {c.min_views > 0 && <span className="text-[#555] ml-3">· Min {c.min_views.toLocaleString()} views</span>}
+                  {c.min_views > 0 && <span className="text-[var(--text-dim)] ml-3">· Min {c.min_views.toLocaleString()} views</span>}
                 </div>
                 {c.join_type === "approval" && (
                   <button onClick={() => toggleMembers(c.id)}
-                    className="flex items-center gap-1 text-xs text-[#8b949e] hover:text-white transition-colors">
+                    className="flex items-center gap-1 text-xs text-[var(--text-muted)] hover:text-[var(--text-strong)] transition-colors">
                     <Users size={12} /> Applicants
                     {membersPanel === c.id ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
                   </button>
@@ -732,18 +732,18 @@ export default function AdminCampaigns() {
 
               {/* Applicants panel */}
               {membersPanel === c.id && (
-                <div className="mt-3 border-t border-[#1E1E1E] pt-3">
+                <div className="mt-3 border-t border-[var(--border)] pt-3">
                   {!membersMap[c.id] ? (
-                    <div className="text-xs text-[#555] animate-pulse py-2">Loading...</div>
+                    <div className="text-xs text-[var(--text-dim)] animate-pulse py-2">Loading...</div>
                   ) : membersMap[c.id].length === 0 ? (
-                    <div className="text-xs text-[#555] py-2">No applicants yet.</div>
+                    <div className="text-xs text-[var(--text-dim)] py-2">No applicants yet.</div>
                   ) : (
                     <div className="space-y-2">
                       {membersMap[c.id].map((m) => (
                         <div key={m.id} className="flex items-center justify-between gap-2">
                           <div className="flex-1 min-w-0">
-                            <div className="text-xs text-white truncate">{m.name}</div>
-                            <div className="text-[10px] text-[#555] truncate">{m.email}</div>
+                            <div className="text-xs text-[var(--text-strong)] truncate">{m.name}</div>
+                            <div className="text-[10px] text-[var(--text-dim)] truncate">{m.email}</div>
                           </div>
                           <span className={`text-[10px] px-1.5 py-0.5 rounded-full shrink-0 ${
                             m.status === "approved" ? "bg-green-900/30 text-green-400 border border-green-700/30"
@@ -780,9 +780,9 @@ export default function AdminCampaigns() {
 
 function Stat({ label, value }) {
   return (
-    <div className="bg-[#0A0A0A] rounded-lg p-2.5 border border-[#1E1E1E]">
-      <div className="text-sm font-bold text-white font-mono">{value}</div>
-      <div className="text-xs text-[#555]">{label}</div>
+    <div className="bg-[var(--bg)] rounded-lg p-2.5 border border-[var(--border)]">
+      <div className="text-sm font-bold text-[var(--text-strong)] font-mono">{value}</div>
+      <div className="text-xs text-[var(--text-dim)]">{label}</div>
     </div>
   );
 }

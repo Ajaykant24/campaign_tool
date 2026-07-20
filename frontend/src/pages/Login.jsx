@@ -27,7 +27,7 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center" style={{ background: "#0d1117" }}>
+    <div className="min-h-screen flex items-center justify-center" style={{ background: "var(--bg)" }}>
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] rounded-full"
           style={{ background: "radial-gradient(circle, rgba(255,107,0,0.06) 0%, transparent 70%)" }} />
@@ -40,12 +40,12 @@ export default function Login() {
             style={{ boxShadow: "0 0 30px rgba(255,107,0,0.4)" }}>
             C
           </div>
-          <h1 className="text-2xl font-bold text-white">Campaign</h1>
-          <p className="text-sm text-[#484f58] mt-1">Content Clipping Platform</p>
+          <h1 className="text-2xl font-bold text-[var(--text-strong)]">Campaign</h1>
+          <p className="text-sm text-[var(--text-dim)] mt-1">Content Clipping Platform</p>
         </div>
 
-        <div className="card" style={{ borderColor: "#21262d" }}>
-          <h2 className="text-base font-semibold text-white mb-5">Sign in to your account</h2>
+        <div className="card" style={{ borderColor: "var(--border)" }}>
+          <h2 className="text-base font-semibold text-[var(--text-strong)] mb-5">Sign in to your account</h2>
 
           {error && (
             <div className="mb-4 p-3 rounded-lg bg-red-900/20 border border-red-800/30 text-red-400 text-sm">{error}</div>
@@ -53,7 +53,7 @@ export default function Login() {
 
           <div className="space-y-3">
             <div>
-              <label className="text-xs text-[#8b949e] mb-1.5 block">Email</label>
+              <label className="text-xs text-[var(--text-muted)] mb-1.5 block">Email</label>
               <input
                 type="email"
                 placeholder="your@email.com"
@@ -63,7 +63,7 @@ export default function Login() {
               />
             </div>
             <div>
-              <label className="text-xs text-[#8b949e] mb-1.5 block">Password</label>
+              <label className="text-xs text-[var(--text-muted)] mb-1.5 block">Password</label>
               <input
                 type="password"
                 placeholder="••••••••"
@@ -78,7 +78,7 @@ export default function Login() {
             {loading ? "Signing in..." : "Sign In"}
           </button>
 
-          <p className="text-center text-xs text-[#484f58] mt-4">
+          <p className="text-center text-xs text-[var(--text-dim)] mt-4">
             No account?{" "}
             <Link to="/register" className="text-[#FF6B00] hover:underline">Register here</Link>
           </p>

@@ -63,9 +63,9 @@ export default function AdminBackup() {
     <div className="max-w-2xl">
       <div className="flex items-center gap-2 mb-1">
         <Database size={22} className="text-[#FF6B00]" />
-        <h1 className="text-2xl font-bold text-white">Backups</h1>
+        <h1 className="text-2xl font-bold text-[var(--text-strong)]">Backups</h1>
       </div>
-      <p className="text-sm text-[#8b949e] mb-6">
+      <p className="text-sm text-[var(--text-muted)] mb-6">
         Your database is backed up daily as an encrypted snapshot to a private branch. Run one now, download a copy, or restore.
       </p>
 
@@ -76,16 +76,16 @@ export default function AdminBackup() {
       )}
 
       {/* Status card */}
-      <div className="bg-[#161b22] border border-[#21262d] rounded-xl p-4 mb-4">
+      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-4 mb-4">
         {loading ? (
-          <div className="text-sm text-[#484f58] animate-pulse">Loading…</div>
+          <div className="text-sm text-[var(--text-dim)] animate-pulse">Loading…</div>
         ) : !configured ? (
           <div className="flex items-start gap-2 text-sm text-yellow-400">
             <AlertTriangle size={15} className="mt-0.5 flex-shrink-0" />
             <div>
               <div className="font-medium">Backups aren’t configured yet.</div>
-              <div className="text-[#8b949e] mt-1">
-                Add <code className="text-white">BACKUP_GITHUB_TOKEN</code> and <code className="text-white">BACKUP_SECRET</code> in Vercel → Environment Variables, then redeploy.
+              <div className="text-[var(--text-muted)] mt-1">
+                Add <code className="text-[var(--text-strong)]">BACKUP_GITHUB_TOKEN</code> and <code className="text-[var(--text-strong)]">BACKUP_SECRET</code> in Vercel → Environment Variables, then redeploy.
               </div>
             </div>
           </div>
@@ -95,19 +95,19 @@ export default function AdminBackup() {
               <ShieldCheck size={15} /> Backups are on
             </div>
             {last ? (
-              <div className="text-xs text-[#8b949e] space-y-1">
+              <div className="text-xs text-[var(--text-muted)] space-y-1">
                 <div className="flex items-center gap-1.5">
-                  <Clock size={12} /> Last backup: <span className="text-white">{formatDateTime(last.at)}</span>
+                  <Clock size={12} /> Last backup: <span className="text-[var(--text-strong)]">{formatDateTime(last.at)}</span>
                   {last.ok ? <span className="text-green-400">· success</span> : <span className="text-red-400">· failed{last.error ? `: ${last.error}` : ""}</span>}
                 </div>
                 {last.ok && last.counts && (
-                  <div className="text-[#484f58]">
+                  <div className="text-[var(--text-dim)]">
                     {Object.entries(last.counts).filter(([, n]) => n > 0).map(([t, n]) => `${t}: ${n}`).join(" · ")}
                   </div>
                 )}
               </div>
             ) : (
-              <div className="text-xs text-[#484f58]">No backup has run yet — click “Back up now”.</div>
+              <div className="text-xs text-[var(--text-dim)]">No backup has run yet — click “Back up now”.</div>
             )}
           </div>
         )}
@@ -130,8 +130,8 @@ export default function AdminBackup() {
         <div className="flex items-center gap-1.5 text-sm font-semibold text-red-400 mb-1">
           <RotateCcw size={15} /> Restore from latest backup
         </div>
-        <p className="text-xs text-[#8b949e] mb-3">
-          This <span className="text-red-400 font-medium">overwrites all current data</span> with the most recent snapshot. Only use this to recover from real data loss. Type <code className="text-white">RESTORE</code> to enable the button.
+        <p className="text-xs text-[var(--text-muted)] mb-3">
+          This <span className="text-red-400 font-medium">overwrites all current data</span> with the most recent snapshot. Only use this to recover from real data loss. Type <code className="text-[var(--text-strong)]">RESTORE</code> to enable the button.
         </p>
         <div className="flex flex-wrap gap-2 items-center">
           <input value={confirmText} onChange={(e) => setConfirmText(e.target.value)}

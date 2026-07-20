@@ -90,7 +90,7 @@ export default function CampaignDetail() {
     }
   };
 
-  if (loading) return <div className="flex items-center justify-center py-32 text-[#484f58] text-sm animate-pulse">Loading...</div>;
+  if (loading) return <div className="flex items-center justify-center py-32 text-[var(--text-dim)] text-sm animate-pulse">Loading...</div>;
   if (!campaign) return null;
 
   const approved = submissions.filter((s) => s.status === "approved");
@@ -165,7 +165,7 @@ export default function CampaignDetail() {
       {/* ── Hero card ── */}
       <div
         className="rounded-2xl overflow-hidden mb-4 relative"
-        style={{ background: "linear-gradient(145deg, #1a0a2e 0%, #0d1117 55%, #0a1628 100%)" }}
+        style={{ background: "linear-gradient(140deg, #ff7a1a 0%, #ec5f00 55%, #c94f00 100%)" }}
       >
         {campaign.cover_image && (
           <>
@@ -181,7 +181,7 @@ export default function CampaignDetail() {
 
         <div className="relative z-10 p-5">
           {/* Back link */}
-          <Link to="/dashboard" className="inline-flex items-center gap-1 text-xs text-white/50 hover:text-white/80 mb-4 transition-colors">
+          <Link to="/dashboard" className="inline-flex items-center gap-1 text-xs text-white/50 hover:text-[var(--text-strong)]/80 mb-4 transition-colors">
             <ArrowLeft size={13} /> Back to Opportunities
           </Link>
 
@@ -199,7 +199,7 @@ export default function CampaignDetail() {
           )}
 
           {/* Title + rate */}
-          <h1 className="text-2xl font-bold text-white leading-tight mb-1">{campaign.name}</h1>
+          <h1 className="text-2xl font-bold text-[var(--text-strong)] leading-tight mb-1">{campaign.name}</h1>
           <div className="flex items-center gap-2 mb-4 flex-wrap">
             <p className="text-[#FF6B00] font-semibold text-sm">
               {campaign.payment_type === "flat" ? `₹${campaign.flat_rate} / video` : `₹${campaign.cpm} / 1K views`}
@@ -219,15 +219,15 @@ export default function CampaignDetail() {
           <div className="grid grid-cols-3 gap-2 mb-4">
             <div className="bg-white/5 border border-white/10 rounded-xl p-3">
               <div className="text-[9px] text-white/40 uppercase tracking-wider mb-1">MAX PAYOUT</div>
-              <div className="text-sm font-bold text-white">{maxPayout > 0 ? `₹${maxPayout.toLocaleString()}` : "—"}</div>
+              <div className="text-sm font-bold text-[var(--text-strong)]">{maxPayout > 0 ? `₹${maxPayout.toLocaleString()}` : "—"}</div>
             </div>
             <div className="bg-white/5 border border-white/10 rounded-xl p-3">
               <div className="text-[9px] text-white/40 uppercase tracking-wider mb-1">MIN VIEWS</div>
-              <div className="text-sm font-bold text-white">{campaign.min_views > 0 ? campaign.min_views.toLocaleString() : "—"}</div>
+              <div className="text-sm font-bold text-[var(--text-strong)]">{campaign.min_views > 0 ? campaign.min_views.toLocaleString() : "—"}</div>
             </div>
             <div className="bg-white/5 border border-white/10 rounded-xl p-3">
               <div className="text-[9px] text-white/40 uppercase tracking-wider mb-1">CLIPPERS</div>
-              <div className="text-sm font-bold text-white">{campaign.total_clippers || 0}</div>
+              <div className="text-sm font-bold text-[var(--text-strong)]">{campaign.total_clippers || 0}</div>
             </div>
           </div>
 
@@ -249,10 +249,10 @@ export default function CampaignDetail() {
       {showSubmit && canSubmit && (
         <div className="card mb-4">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-base font-semibold text-white">Submit a Clip</h2>
+            <h2 className="text-base font-semibold text-[var(--text-strong)]">Submit a Clip</h2>
             <button
               onClick={() => { setShowSubmit(false); setSubmitError(""); setSubmitSuccess(""); }}
-              className="text-xs text-[#484f58] hover:text-white transition-colors"
+              className="text-xs text-[var(--text-dim)] hover:text-[var(--text-strong)] transition-colors"
             >
               Cancel
             </button>
@@ -280,10 +280,10 @@ export default function CampaignDetail() {
 
           <div className="space-y-3">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-[#8b949e]">
-                Up to {dailyCap} clips/day · <span className={remainingToday > 0 ? "text-white" : "text-red-400"}>{remainingToday} left today</span>
+              <span className="text-[var(--text-muted)]">
+                Up to {dailyCap} clips/day · <span className={remainingToday > 0 ? "text-[var(--text-strong)]" : "text-red-400"}>{remainingToday} left today</span>
               </span>
-              <span className="text-[#484f58]">{readyCount} ready</span>
+              <span className="text-[var(--text-dim)]">{readyCount} ready</span>
             </div>
 
             {urls.map((u, i) => (
@@ -296,7 +296,7 @@ export default function CampaignDetail() {
                 />
                 {urls.length > 1 && (
                   <button onClick={() => removeUrl(i)} title="Remove"
-                    className="p-2 text-[#484f58] hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors flex-shrink-0">
+                    className="p-2 text-[var(--text-dim)] hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors flex-shrink-0">
                     <X size={15} />
                   </button>
                 )}
@@ -306,20 +306,20 @@ export default function CampaignDetail() {
             <button
               onClick={addUrl}
               disabled={urls.length >= Math.max(1, remainingToday)}
-              className="flex items-center gap-2 w-full py-2.5 rounded-xl border border-dashed border-[#30363d] text-[#484f58] hover:border-[#FF6B00]/40 hover:text-[#FF6B00] transition-colors text-sm justify-center disabled:opacity-40 disabled:cursor-not-allowed">
+              className="flex items-center gap-2 w-full py-2.5 rounded-xl border border-dashed border-[var(--border-strong)] text-[var(--text-dim)] hover:border-[#FF6B00]/40 hover:text-[#FF6B00] transition-colors text-sm justify-center disabled:opacity-40 disabled:cursor-not-allowed">
               <Plus size={14} /> Add another clip
             </button>
 
-            <p className="text-[10px] text-[#484f58]">Paste your clip links — no title needed. Views are tracked automatically.</p>
+            <p className="text-[10px] text-[var(--text-dim)]">Paste your clip links — no title needed. Views are tracked automatically.</p>
 
             {skippedList.length > 0 && (
-              <div className="p-3 rounded-lg bg-[#161b22] border border-[#21262d] text-xs space-y-1.5">
-                <div className="text-[#8b949e]">Skipped ({skippedList.length}):</div>
+              <div className="p-3 rounded-lg bg-[var(--surface)] border border-[var(--border)] text-xs space-y-1.5">
+                <div className="text-[var(--text-muted)]">Skipped ({skippedList.length}):</div>
                 {skippedList.map((s, i) => (
-                  <div key={i} className="flex items-center gap-2 text-[#484f58]">
+                  <div key={i} className="flex items-center gap-2 text-[var(--text-dim)]">
                     <X size={11} className="text-red-400 flex-shrink-0" />
                     <span className="truncate flex-1 font-mono">{s.url}</span>
-                    <span className="text-[#8b949e] flex-shrink-0">{s.reason}</span>
+                    <span className="text-[var(--text-muted)] flex-shrink-0">{s.reason}</span>
                   </div>
                 ))}
               </div>
@@ -337,7 +337,7 @@ export default function CampaignDetail() {
       {/* ── Your Performance (only when you have submissions) ── */}
       {submissions.length > 0 && (
         <div className="card mb-4">
-          <div className="text-xs font-semibold text-[#484f58] uppercase tracking-wider mb-3">Your Performance</div>
+          <div className="text-xs font-semibold text-[var(--text-dim)] uppercase tracking-wider mb-3">Your Performance</div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <PerfStat label="Views" value={totalViews.toLocaleString()} />
             <PerfStat label="Earned" value={`₹${totalEarned.toFixed(2)}`} accent />
@@ -351,7 +351,7 @@ export default function CampaignDetail() {
             />
           </div>
           {myRank > 1 && leaderboard[myRank - 2] && (
-            <div className="mt-3 text-[11px] text-[#484f58]">
+            <div className="mt-3 text-[11px] text-[var(--text-dim)]">
               {(parseInt(leaderboard[myRank - 2].total_views || 0) - totalViews + 1).toLocaleString()} more views to reach #{myRank - 1}
             </div>
           )}
@@ -359,13 +359,13 @@ export default function CampaignDetail() {
       )}
 
       {/* ── Tabs ── */}
-      <div className="flex gap-1 mb-4 border-b border-[#21262d]">
+      <div className="flex gap-1 mb-4 border-b border-[var(--border)]">
         {["Details", "Leaderboard"].map((s) => (
           <button
             key={s}
             onClick={() => setActiveSection(s)}
             className={`px-4 py-2.5 text-sm font-medium transition-all border-b-2 -mb-px ${
-              activeSection === s ? "text-white border-[#FF6B00]" : "text-[#8b949e] border-transparent hover:text-white"
+              activeSection === s ? "text-[var(--text-strong)] border-[#FF6B00]" : "text-[var(--text-muted)] border-transparent hover:text-[var(--text-strong)]"
             }`}
           >
             {s}
@@ -378,17 +378,17 @@ export default function CampaignDetail() {
         <div className="space-y-4">
           {/* Campaign description */}
           {campaign.description && (
-            <p className="text-sm text-[#8b949e] leading-relaxed px-1">{campaign.description}</p>
+            <p className="text-sm text-[var(--text-muted)] leading-relaxed px-1">{campaign.description}</p>
           )}
 
           {/* Submit prompt / submitted clips */}
           {submissions.length === 0 ? (
-            <div className="rounded-2xl p-5 border border-[#21262d]" style={{ background: "rgba(255,255,255,0.02)" }}>
-              <Film size={22} className="text-[#484f58] mb-2" />
+            <div className="rounded-2xl p-5 border border-[var(--border)]" style={{ background: "rgba(255,255,255,0.02)" }}>
+              <Film size={22} className="text-[var(--text-dim)] mb-2" />
               {canSubmit ? (
                 <>
-                  <p className="text-white font-semibold text-sm">Submit your first clip to start earning!</p>
-                  <p className="text-[#484f58] text-xs mt-1 mb-3">Your stats will appear here once you have views.</p>
+                  <p className="text-[var(--text-strong)] font-semibold text-sm">Submit your first clip to start earning!</p>
+                  <p className="text-[var(--text-dim)] text-xs mt-1 mb-3">Your stats will appear here once you have views.</p>
                   {campaign.min_views > 0 && (
                     <p className="text-[#e3b341] text-xs mb-3 flex items-center gap-1">
                       <AlertTriangle size={11} /> Min. {campaign.min_views.toLocaleString()} views required per clip
@@ -400,18 +400,18 @@ export default function CampaignDetail() {
                 </>
               ) : membership === "pending" ? (
                 <>
-                  <p className="text-white font-semibold text-sm">Your application is pending review</p>
-                  <p className="text-[#484f58] text-xs mt-1">Once the admin approves you, you'll be able to submit clips.</p>
+                  <p className="text-[var(--text-strong)] font-semibold text-sm">Your application is pending review</p>
+                  <p className="text-[var(--text-dim)] text-xs mt-1">Once the admin approves you, you'll be able to submit clips.</p>
                 </>
               ) : membership === "rejected" ? (
                 <>
-                  <p className="text-white font-semibold text-sm">Your application was not approved</p>
-                  <p className="text-[#484f58] text-xs mt-1">Contact the admin if you think this is a mistake.</p>
+                  <p className="text-[var(--text-strong)] font-semibold text-sm">Your application was not approved</p>
+                  <p className="text-[var(--text-dim)] text-xs mt-1">Contact the admin if you think this is a mistake.</p>
                 </>
               ) : (
                 <>
-                  <p className="text-white font-semibold text-sm">This campaign requires an application</p>
-                  <p className="text-[#484f58] text-xs mt-1 mb-3">Apply to join and start earning once approved.</p>
+                  <p className="text-[var(--text-strong)] font-semibold text-sm">This campaign requires an application</p>
+                  <p className="text-[var(--text-dim)] text-xs mt-1 mb-3">Apply to join and start earning once approved.</p>
                   <button className="btn-primary" onClick={handleApply} disabled={applying}>
                     {applying ? <><Loader size={14} className="animate-spin" /> Applying...</> : <><Send size={14} /> Apply to Join</>}
                   </button>
@@ -420,8 +420,8 @@ export default function CampaignDetail() {
             </div>
           ) : (
             <div className="card p-0 overflow-hidden">
-              <div className="flex items-center justify-between px-4 py-3 border-b border-[#21262d]">
-                <span className="text-sm font-semibold text-white">Submitted Clips</span>
+              <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border)]">
+                <span className="text-sm font-semibold text-[var(--text-strong)]">Submitted Clips</span>
                 <div className="flex gap-1">
                   {STATUS_TABS.map((t) => (
                     <button key={t} onClick={() => setFilter(t)} className={`tab-pill ${filter === t ? "active" : ""}`}>{t}</button>
@@ -429,7 +429,7 @@ export default function CampaignDetail() {
                 </div>
               </div>
               {filteredSubs.length === 0
-                ? <div className="py-10 text-center text-[#484f58] text-sm">No clips with this status</div>
+                ? <div className="py-10 text-center text-[var(--text-dim)] text-sm">No clips with this status</div>
                 : filteredSubs.map((sub) => <ClipRow key={sub.id} sub={sub} />)
               }
             </div>
@@ -437,10 +437,10 @@ export default function CampaignDetail() {
 
           {/* Locked resources (approval campaign, not approved) */}
           {isApprovalCampaign && !resourcesVisible && (campaign.content_notes || campaign.drive_link || campaign.audio_link || campaign.screen_text || campaign.logo_image) && (
-            <div className="card border-[#30363d] text-center py-7">
-              <Lock size={28} className="mx-auto text-[#484f58] mb-3" />
-              <p className="text-white font-medium text-sm mb-1">Campaign Resources Locked</p>
-              <p className="text-[#484f58] text-xs leading-relaxed max-w-xs mx-auto">
+            <div className="card border-[var(--border-strong)] text-center py-7">
+              <Lock size={28} className="mx-auto text-[var(--text-dim)] mb-3" />
+              <p className="text-[var(--text-strong)] font-medium text-sm mb-1">Campaign Resources Locked</p>
+              <p className="text-[var(--text-dim)] text-xs leading-relaxed max-w-xs mx-auto">
                 Drive files, audio tracks, guidelines, and posting scripts unlock once you're approved.
               </p>
               {membership === null && (
@@ -454,8 +454,8 @@ export default function CampaignDetail() {
           {/* Campaign Guidelines */}
           {resourcesVisible && campaign.content_notes && (
             <div className="card">
-              <h3 className="text-sm font-bold text-white mb-3">🔥 Campaign Guidelines</h3>
-              <div className="text-sm text-[#8b949e] whitespace-pre-wrap leading-relaxed">{campaign.content_notes}</div>
+              <h3 className="text-sm font-bold text-[var(--text-strong)] mb-3">🔥 Campaign Guidelines</h3>
+              <div className="text-sm text-[var(--text-muted)] whitespace-pre-wrap leading-relaxed">{campaign.content_notes}</div>
             </div>
           )}
 
@@ -463,15 +463,15 @@ export default function CampaignDetail() {
           {resourcesVisible && campaign.screen_text && (
             <div className="card">
               <div className="flex items-center justify-between mb-3">
-                <h3 className="text-sm font-bold text-white uppercase tracking-wide">Text on Screen</h3>
+                <h3 className="text-sm font-bold text-[var(--text-strong)] uppercase tracking-wide">Text on Screen</h3>
                 <button
                   onClick={handleCopy}
-                  className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg border border-[#30363d] text-[#8b949e] hover:text-white hover:border-[#555] transition-all"
+                  className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg border border-[var(--border-strong)] text-[var(--text-muted)] hover:text-[var(--text-strong)] hover:border-[var(--text-dim)] transition-all"
                 >
                   {copied ? <><CheckIcon size={11} className="text-green-400" /> Copied!</> : <><Copy size={11} /> Copy</>}
                 </button>
               </div>
-              <pre className="text-sm text-[#c9d1d9] font-mono whitespace-pre-wrap leading-relaxed bg-[#0d1117] border border-[#21262d] rounded-xl p-4 overflow-x-auto">{campaign.screen_text}</pre>
+              <pre className="text-sm text-[var(--text)] font-mono whitespace-pre-wrap leading-relaxed bg-[var(--bg)] border border-[var(--border)] rounded-xl p-4 overflow-x-auto">{campaign.screen_text}</pre>
             </div>
           )}
 
@@ -493,17 +493,17 @@ export default function CampaignDetail() {
           {/* Campaign Resources */}
           {resourcesVisible && (campaign.drive_link || campaign.audio_link || campaign.logo_image) && (
             <div className="card">
-              <h3 className="text-sm font-bold text-white mb-3">🔗 Campaign Resources</h3>
+              <h3 className="text-sm font-bold text-[var(--text-strong)] mb-3">🔗 Campaign Resources</h3>
               <div className="space-y-3">
                 {campaign.logo_image && (
-                  <div className="flex items-center gap-3 pb-3 border-b border-[#21262d]">
+                  <div className="flex items-center gap-3 pb-3 border-b border-[var(--border)]">
                     <img
                       src={campaign.logo_image}
                       alt="logo"
-                      className="h-10 w-10 rounded-lg object-contain bg-[#0d1117] border border-[#21262d] flex-shrink-0"
+                      className="h-10 w-10 rounded-lg object-contain bg-[var(--bg)] border border-[var(--border)] flex-shrink-0"
                       onError={(e) => (e.target.style.display = "none")}
                     />
-                    <span className="text-xs text-[#8b949e]">Campaign Logo</span>
+                    <span className="text-xs text-[var(--text-muted)]">Campaign Logo</span>
                   </div>
                 )}
                 {campaign.drive_link && (
@@ -514,10 +514,10 @@ export default function CampaignDetail() {
                     className="flex items-center gap-4 p-4 rounded-xl bg-[#0d1f35] border border-[#1a73e8]/30 hover:border-[#1a73e8]/70 transition-all group"
                   >
                     <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: "linear-gradient(135deg,#1a73e8,#4285f4)" }}>
-                      <HardDrive size={18} className="text-white" />
+                      <HardDrive size={18} className="text-[var(--text-strong)]" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="text-sm font-semibold text-white">Content Drive</div>
+                      <div className="text-sm font-semibold text-[var(--text-strong)]">Content Drive</div>
                       <div className="text-xs text-[#4a8fc4] mt-0.5">Campaign Files &amp; Assets</div>
                     </div>
                     <ExternalLink size={14} className="text-[#4a8fc4] flex-shrink-0 opacity-60 group-hover:opacity-100 transition-opacity" />
@@ -531,10 +531,10 @@ export default function CampaignDetail() {
                     className="flex items-center gap-4 p-4 rounded-xl bg-[#1a0f1f] border border-[#833ab4]/30 hover:border-[#fd1d1d]/50 transition-all group"
                   >
                     <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: "linear-gradient(135deg,#833ab4,#fd1d1d,#fcb045)" }}>
-                      <Music size={18} className="text-white" />
+                      <Music size={18} className="text-[var(--text-strong)]" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="text-sm font-semibold text-white">Instagram Audio</div>
+                      <div className="text-sm font-semibold text-[var(--text-strong)]">Instagram Audio</div>
                       <div className="text-xs text-[#c47ab4] mt-0.5">Campaign Music Track</div>
                     </div>
                     <ExternalLink size={14} className="text-[#c47ab4] flex-shrink-0 opacity-60 group-hover:opacity-100 transition-opacity" />
@@ -550,12 +550,12 @@ export default function CampaignDetail() {
       {activeSection === "Leaderboard" && (
         <div className="card">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold text-white">Leaderboard</h2>
-            <span className="text-xs text-[#484f58]">{leaderboard.length} participant{leaderboard.length !== 1 ? "s" : ""}</span>
+            <h2 className="text-sm font-semibold text-[var(--text-strong)]">Leaderboard</h2>
+            <span className="text-xs text-[var(--text-dim)]">{leaderboard.length} participant{leaderboard.length !== 1 ? "s" : ""}</span>
           </div>
 
           {leaderboard.length === 0 ? (
-            <div className="py-8 text-center text-[#484f58] text-sm">No approved submissions yet.</div>
+            <div className="py-8 text-center text-[var(--text-dim)] text-sm">No approved submissions yet.</div>
           ) : (
             <div className="space-y-2">
               {leaderboard.map((entry, i) => {
@@ -569,32 +569,32 @@ export default function CampaignDetail() {
                   <div
                     key={entry.clipper_id}
                     className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors ${
-                      isMe ? "bg-[#FF6B00]/8 border border-[#FF6B00]/20" : "hover:bg-[#1c2128]"
+                      isMe ? "bg-[#FF6B00]/8 border border-[#FF6B00]/20" : "hover:bg-[var(--surface-3)]"
                     }`}
                   >
                     <div className="w-7 flex-shrink-0 flex items-center justify-center">
                       {rank === 1 ? <Trophy size={16} className="text-yellow-400" />
                         : rank === 2 ? <Trophy size={16} className="text-slate-300" />
                         : rank === 3 ? <Trophy size={16} className="text-amber-600" />
-                        : <span className="text-xs text-[#484f58] font-mono">#{rank}</span>
+                        : <span className="text-xs text-[var(--text-dim)] font-mono">#{rank}</span>
                       }
                     </div>
                     <div
                       className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
-                      style={{ background: isMe ? "linear-gradient(135deg,#FF6B00,#FF9900)" : "linear-gradient(135deg,#21262d,#30363d)", color: isMe ? "white" : "#8b949e" }}
+                      style={{ background: isMe ? "linear-gradient(135deg,#FF6B00,#FF9900)" : "linear-gradient(135deg,var(--border),var(--border-strong))", color: isMe ? "white" : "var(--text-muted)" }}
                     >
                       {entry.name?.[0]?.toUpperCase() || "?"}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <span className={`text-sm font-medium ${isMe ? "text-white" : "text-[#c9d1d9]"}`}>{displayName}</span>
+                        <span className={`text-sm font-medium ${isMe ? "text-[var(--text-strong)]" : "text-[var(--text)]"}`}>{displayName}</span>
                         {isMe && <span className="text-[10px] bg-[#FF6B00] text-white px-1.5 py-0.5 rounded-full font-semibold">YOU</span>}
                       </div>
-                      <div className="text-[10px] text-[#484f58]">{parseInt(entry.clip_count || 0)} clip{entry.clip_count !== 1 ? "s" : ""}</div>
+                      <div className="text-[10px] text-[var(--text-dim)]">{parseInt(entry.clip_count || 0)} clip{entry.clip_count !== 1 ? "s" : ""}</div>
                     </div>
                     <div className="text-right flex-shrink-0">
-                      <div className="text-sm font-mono text-white">{views.toLocaleString()}</div>
-                      <div className="text-[10px] text-[#484f58]">₹{earned.toFixed(0)} earned</div>
+                      <div className="text-sm font-mono text-[var(--text-strong)]">{views.toLocaleString()}</div>
+                      <div className="text-[10px] text-[var(--text-dim)]">₹{earned.toFixed(0)} earned</div>
                     </div>
                   </div>
                 );
@@ -611,11 +611,11 @@ function BulletSection({ title, intro, text }) {
   const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
   return (
     <div className="card">
-      <h3 className="text-sm font-bold text-white mb-3 uppercase tracking-wide">{title}</h3>
-      {intro && <p className="text-sm text-[#8b949e] mb-2">{intro}</p>}
+      <h3 className="text-sm font-bold text-[var(--text-strong)] mb-3 uppercase tracking-wide">{title}</h3>
+      {intro && <p className="text-sm text-[var(--text-muted)] mb-2">{intro}</p>}
       <ul className="space-y-1.5">
         {lines.map((line, i) => (
-          <li key={i} className="flex gap-2 text-sm text-[#8b949e] leading-relaxed">
+          <li key={i} className="flex gap-2 text-sm text-[var(--text-muted)] leading-relaxed">
             <span className="text-[#FF6B00] flex-shrink-0 mt-0.5">•</span>
             <span>{line}</span>
           </li>
@@ -627,9 +627,9 @@ function BulletSection({ title, intro, text }) {
 
 function PerfStat({ label, value, accent }) {
   return (
-    <div className="bg-[#0d1117] rounded-xl px-3 py-2.5 border border-[#21262d]">
-      <div className="text-[10px] text-[#484f58] uppercase tracking-wider mb-1">{label}</div>
-      <div className={`text-base font-bold font-mono ${accent ? "text-[#FF6B00]" : "text-white"}`}>{value}</div>
+    <div className="bg-[var(--bg)] rounded-xl px-3 py-2.5 border border-[var(--border)]">
+      <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider mb-1">{label}</div>
+      <div className={`text-base font-bold font-mono ${accent ? "text-[#FF6B00]" : "text-[var(--text-strong)]"}`}>{value}</div>
     </div>
   );
 }
@@ -659,17 +659,17 @@ function ClipRow({ sub }) {
       {icon[sub.status]}
       <div className="flex-1 min-w-0">
         <a href={sub.video_url} target="_blank" rel="noreferrer"
-          className="text-sm text-[#c9d1d9] hover:text-[#FF6B00] transition-colors inline-flex items-center gap-1">
-          {platform} <ExternalLink size={11} className="text-[#484f58]" />
+          className="text-sm text-[var(--text)] hover:text-[#FF6B00] transition-colors inline-flex items-center gap-1">
+          {platform} <ExternalLink size={11} className="text-[var(--text-dim)]" />
         </a>
         <div className="flex items-center gap-2 mt-0.5 flex-wrap">
           <span className="text-[10px] text-green-500 flex items-center gap-0.5">
             <span className="w-1.5 h-1.5 rounded-full bg-green-500 inline-block animate-pulse" />
             tracking
           </span>
-          {sub.submitted_at && <span className="text-[10px] text-[#484f58]">· {formatDateTime(sub.submitted_at)}</span>}
-          {lastUpdate && <span className="text-[10px] text-[#484f58]">· updated {lastUpdate}</span>}
-          {sub.admin_note && <span className="text-[10px] text-[#484f58] italic">· {sub.admin_note}</span>}
+          {sub.submitted_at && <span className="text-[10px] text-[var(--text-dim)]">· {formatDateTime(sub.submitted_at)}</span>}
+          {lastUpdate && <span className="text-[10px] text-[var(--text-dim)]">· updated {lastUpdate}</span>}
+          {sub.admin_note && <span className="text-[10px] text-[var(--text-dim)] italic">· {sub.admin_note}</span>}
         </div>
       </div>
 
@@ -677,10 +677,10 @@ function ClipRow({ sub }) {
         {needsMore ? (
           <div>
             <div className="text-xs font-medium text-[#e3b341]">{views.toLocaleString()} / {minViews.toLocaleString()}</div>
-            <div className="text-[10px] text-[#484f58]">Need {(minViews - views).toLocaleString()} more</div>
+            <div className="text-[10px] text-[var(--text-dim)]">Need {(minViews - views).toLocaleString()} more</div>
           </div>
         ) : (
-          <div className="text-sm text-[#8b949e] font-mono">{views.toLocaleString()} views</div>
+          <div className="text-sm text-[var(--text-muted)] font-mono">{views.toLocaleString()} views</div>
         )}
       </div>
 
@@ -688,8 +688,8 @@ function ClipRow({ sub }) {
         {sub.status === "approved" && meetsMin
           ? <span className="text-[#FF6B00]">₹{parseFloat(sub.earnings || 0).toFixed(2)}</span>
           : needsMore
-            ? <span className="text-[10px] text-[#484f58] font-normal">min {minViews.toLocaleString()} views</span>
-            : <span className="text-[#484f58]">—</span>
+            ? <span className="text-[10px] text-[var(--text-dim)] font-normal">min {minViews.toLocaleString()} views</span>
+            : <span className="text-[var(--text-dim)]">—</span>
         }
       </div>
     </div>

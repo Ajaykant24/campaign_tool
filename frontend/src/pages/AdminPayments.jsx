@@ -127,25 +127,25 @@ export default function AdminPayments() {
       {/* Status toggle confirmation modal */}
       {confirmRecord && (
         <div className="fixed inset-0 z-50 flex items-center justify-center px-4" style={{ background: "rgba(0,0,0,0.7)" }}>
-          <div className="w-full max-w-sm rounded-2xl border border-[#30363d] p-6" style={{ background: "#161b22" }}>
+          <div className="w-full max-w-sm rounded-2xl border border-[var(--border-strong)] p-6" style={{ background: "var(--surface)" }}>
             <div className="flex items-center gap-3 mb-4">
               <div className="w-10 h-10 rounded-full bg-yellow-400/10 border border-yellow-400/20 flex items-center justify-center flex-shrink-0">
                 <AlertTriangle size={18} className="text-yellow-400" />
               </div>
               <div>
-                <div className="text-sm font-semibold text-white">Mark as {newStatusLabel}?</div>
-                <div className="text-xs text-[#8b949e] mt-0.5">This will update the payment status</div>
+                <div className="text-sm font-semibold text-[var(--text-strong)]">Mark as {newStatusLabel}?</div>
+                <div className="text-xs text-[var(--text-muted)] mt-0.5">This will update the payment status</div>
               </div>
             </div>
 
-            <div className="bg-[#0d1117] rounded-xl p-3 mb-5 border border-[#21262d]">
-              <div className="text-sm font-medium text-white mb-0.5">{confirmRecord.campaign_name}</div>
-              <div className="text-xs text-[#8b949e]">{confirmRecord.clipper_name} · ₹{parseFloat(confirmRecord.earning).toFixed(2)}</div>
+            <div className="bg-[var(--bg)] rounded-xl p-3 mb-5 border border-[var(--border)]">
+              <div className="text-sm font-medium text-[var(--text-strong)] mb-0.5">{confirmRecord.campaign_name}</div>
+              <div className="text-xs text-[var(--text-muted)]">{confirmRecord.clipper_name} · ₹{parseFloat(confirmRecord.earning).toFixed(2)}</div>
               <div className="mt-2 flex items-center gap-2">
                 <span className={`text-xs font-medium ${confirmRecord.status === "completed" ? "text-green-400" : "text-yellow-400"}`}>
                   {confirmRecord.status === "completed" ? "Completed" : "Pending"}
                 </span>
-                <span className="text-[#484f58] text-xs">→</span>
+                <span className="text-[var(--text-dim)] text-xs">→</span>
                 <span className={`text-xs font-medium ${newStatusColor}`}>{newStatusLabel}</span>
               </div>
             </div>
@@ -160,7 +160,7 @@ export default function AdminPayments() {
                 Yes, mark as {newStatusLabel}
               </button>
               <button onClick={() => setConfirmRecord(null)}
-                className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-[#8b949e] hover:text-white bg-[#21262d] hover:bg-[#30363d] transition-colors">
+                className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--text-strong)] bg-[var(--border)] hover:bg-[var(--border-strong)] transition-colors">
                 Cancel
               </button>
             </div>
@@ -170,8 +170,8 @@ export default function AdminPayments() {
 
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-white">Payments</h1>
-          <p className="text-sm text-[#8b949e] mt-0.5">Manage payment records for clippers</p>
+          <h1 className="text-2xl font-bold text-[var(--text-strong)]">Payments</h1>
+          <p className="text-sm text-[var(--text-muted)] mt-0.5">Manage payment records for clippers</p>
         </div>
         <button onClick={openAdd} className="btn-primary flex items-center gap-2">
           <Plus size={16} /> Add Record
@@ -181,11 +181,11 @@ export default function AdminPayments() {
       {/* Summary */}
       <div className="grid grid-cols-2 gap-4 mb-4">
         <div className="card">
-          <div className="text-xs text-[#8b949e] uppercase tracking-wider mb-1">Pending</div>
+          <div className="text-xs text-[var(--text-muted)] uppercase tracking-wider mb-1">Pending</div>
           <div className="text-2xl font-bold text-[#e3b341] font-mono">₹{totalPending.toFixed(2)}</div>
         </div>
         <div className="card">
-          <div className="text-xs text-[#8b949e] uppercase tracking-wider mb-1">Completed</div>
+          <div className="text-xs text-[var(--text-muted)] uppercase tracking-wider mb-1">Completed</div>
           <div className="text-2xl font-bold text-green-400 font-mono">₹{totalCompleted.toFixed(2)}</div>
         </div>
       </div>
@@ -193,7 +193,7 @@ export default function AdminPayments() {
       {/* Filter */}
       <div className="mb-4">
         <select value={filterClipperId} onChange={handleFilterChange}
-          className="w-full sm:w-64 bg-[#161b22] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white">
+          className="w-full sm:w-64 bg-[var(--surface)] border border-[var(--border-strong)] rounded-lg px-3 py-2 text-sm text-[var(--text-strong)]">
           <option value="">All clippers</option>
           {users.map((u) => (
             <option key={u.id} value={u.id}>{u.name} ({u.email})</option>
@@ -205,8 +205,8 @@ export default function AdminPayments() {
       {showForm && (
         <div className="card mb-6 border border-[#FF6B00]/30">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold text-white">{editId ? "Edit Record" : "Add Payment Record"}</h2>
-            <button onClick={closeForm} className="text-[#8b949e] hover:text-white"><X size={16} /></button>
+            <h2 className="text-sm font-semibold text-[var(--text-strong)]">{editId ? "Edit Record" : "Add Payment Record"}</h2>
+            <button onClick={closeForm} className="text-[var(--text-muted)] hover:text-[var(--text-strong)]"><X size={16} /></button>
           </div>
           {editId && editSource === "auto" && (
             <div className="info-banner mb-3">
@@ -217,9 +217,9 @@ export default function AdminPayments() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {!editId && (
               <div>
-                <label className="block text-xs text-[#8b949e] mb-1">Clipper</label>
+                <label className="block text-xs text-[var(--text-muted)] mb-1">Clipper</label>
                 <select name="clipper_id" value={form.clipper_id} onChange={handleFormChange}
-                  className="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white">
+                  className="w-full bg-[var(--bg)] border border-[var(--border-strong)] rounded-lg px-3 py-2 text-sm text-[var(--text-strong)]">
                   <option value="">Select clipper...</option>
                   {users.map((u) => (
                     <option key={u.id} value={u.id}>{u.name} ({u.email})</option>
@@ -228,9 +228,9 @@ export default function AdminPayments() {
               </div>
             )}
             <div>
-              <label className="block text-xs text-[#8b949e] mb-1">Campaign</label>
+              <label className="block text-xs text-[var(--text-muted)] mb-1">Campaign</label>
               <select value={form.campaign_id || ""} onChange={handleCampaignChange}
-                className="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white">
+                className="w-full bg-[var(--bg)] border border-[var(--border-strong)] rounded-lg px-3 py-2 text-sm text-[var(--text-strong)]">
                 <option value="">Custom / other…</option>
                 {campaigns.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
@@ -242,22 +242,22 @@ export default function AdminPayments() {
               )}
             </div>
             <div>
-              <label className="block text-xs text-[#8b949e] mb-1">Views</label>
+              <label className="block text-xs text-[var(--text-muted)] mb-1">Views</label>
               <input name="views" type="number" value={form.views} onChange={handleFormChange}
                 placeholder="0" className="w-full" />
             </div>
             <div>
-              <label className="block text-xs text-[#8b949e] mb-1">CPM (₹)</label>
+              <label className="block text-xs text-[var(--text-muted)] mb-1">CPM (₹)</label>
               <input name="cpm" type="number" step="0.01" value={form.cpm} onChange={handleFormChange}
                 placeholder="0.00" className="w-full" />
             </div>
             <div>
-              <label className="block text-xs text-[#8b949e] mb-1">Earning (₹) — auto or override</label>
+              <label className="block text-xs text-[var(--text-muted)] mb-1">Earning (₹) — auto or override</label>
               <input name="earning" type="number" step="0.01" value={form.earning} onChange={handleFormChange}
                 placeholder="0.00" className="w-full" />
             </div>
             <div>
-              <label className="block text-xs text-[#8b949e] mb-1">Note (optional)</label>
+              <label className="block text-xs text-[var(--text-muted)] mb-1">Note (optional)</label>
               <input name="note" value={form.note} onChange={handleFormChange}
                 placeholder="Any notes..." className="w-full" />
             </div>
@@ -271,52 +271,52 @@ export default function AdminPayments() {
         </div>
       )}
 
-      <h2 className="text-sm font-semibold text-[#8b949e] mb-3">Payment Records</h2>
+      <h2 className="text-sm font-semibold text-[var(--text-muted)] mb-3">Payment Records</h2>
 
       {/* Table */}
       <div className="card overflow-x-auto">
         {loading ? (
-          <div className="text-[#484f58] text-sm animate-pulse py-8 text-center">Loading...</div>
+          <div className="text-[var(--text-dim)] text-sm animate-pulse py-8 text-center">Loading...</div>
         ) : records.length === 0 ? (
-          <div className="text-center py-12 text-[#484f58] text-sm">No payment records found.</div>
+          <div className="text-center py-12 text-[var(--text-dim)] text-sm">No payment records found.</div>
         ) : (
           <table className="w-full text-sm min-w-[760px]">
             <thead>
-              <tr className="border-b border-[#21262d]">
-                <th className="text-left text-xs text-[#484f58] uppercase tracking-wider pb-3 font-medium pr-4">Clipper</th>
-                <th className="text-left text-xs text-[#484f58] uppercase tracking-wider pb-3 font-medium pr-4">Campaign</th>
-                <th className="text-left text-xs text-[#484f58] uppercase tracking-wider pb-3 font-medium pr-4">Source</th>
-                <th className="text-right text-xs text-[#484f58] uppercase tracking-wider pb-3 font-medium pr-4">Clips</th>
-                <th className="text-right text-xs text-[#484f58] uppercase tracking-wider pb-3 font-medium pr-4">Views</th>
-                <th className="text-right text-xs text-[#484f58] uppercase tracking-wider pb-3 font-medium pr-4">CPM</th>
-                <th className="text-right text-xs text-[#484f58] uppercase tracking-wider pb-3 font-medium pr-4">Earning</th>
-                <th className="text-center text-xs text-[#484f58] uppercase tracking-wider pb-3 font-medium pr-4">Status</th>
-                <th className="text-right text-xs text-[#484f58] uppercase tracking-wider pb-3 font-medium">Actions</th>
+              <tr className="border-b border-[var(--border)]">
+                <th className="text-left text-xs text-[var(--text-dim)] uppercase tracking-wider pb-3 font-medium pr-4">Clipper</th>
+                <th className="text-left text-xs text-[var(--text-dim)] uppercase tracking-wider pb-3 font-medium pr-4">Campaign</th>
+                <th className="text-left text-xs text-[var(--text-dim)] uppercase tracking-wider pb-3 font-medium pr-4">Source</th>
+                <th className="text-right text-xs text-[var(--text-dim)] uppercase tracking-wider pb-3 font-medium pr-4">Clips</th>
+                <th className="text-right text-xs text-[var(--text-dim)] uppercase tracking-wider pb-3 font-medium pr-4">Views</th>
+                <th className="text-right text-xs text-[var(--text-dim)] uppercase tracking-wider pb-3 font-medium pr-4">CPM</th>
+                <th className="text-right text-xs text-[var(--text-dim)] uppercase tracking-wider pb-3 font-medium pr-4">Earning</th>
+                <th className="text-center text-xs text-[var(--text-dim)] uppercase tracking-wider pb-3 font-medium pr-4">Status</th>
+                <th className="text-right text-xs text-[var(--text-dim)] uppercase tracking-wider pb-3 font-medium">Actions</th>
               </tr>
             </thead>
             <tbody>
               {records.map((r) => (
-                <tr key={r.id} className="border-b border-[#21262d] last:border-0">
+                <tr key={r.id} className="border-b border-[var(--border)] last:border-0">
                   <td className="py-3 pr-4">
-                    <div className="text-[#c9d1d9] text-xs font-medium">{r.clipper_name}</div>
-                    <div className="text-[#484f58] text-xs">{r.clipper_email}</div>
+                    <div className="text-[var(--text)] text-xs font-medium">{r.clipper_name}</div>
+                    <div className="text-[var(--text-dim)] text-xs">{r.clipper_email}</div>
                   </td>
-                  <td className="py-3 pr-4 text-[#c9d1d9] text-xs max-w-[160px] truncate">{r.campaign_name}</td>
+                  <td className="py-3 pr-4 text-[var(--text)] text-xs max-w-[160px] truncate">{r.campaign_name}</td>
                   <td className="py-3 pr-4">
                     {r.source === "auto" ? (
                       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-[#FF6B00]/10 text-[#FF6B00]">
                         <Zap size={9} /> Auto
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-[#21262d] text-[#8b949e]">
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-[var(--border)] text-[var(--text-muted)]">
                         <Hand size={9} /> Manual
                       </span>
                     )}
                   </td>
-                  <td className="py-3 pr-4 text-right text-[#8b949e] text-xs font-mono">{r.source === "auto" ? Number(r.clips || 0) : "—"}</td>
-                  <td className="py-3 pr-4 text-right text-[#8b949e] text-xs font-mono">{Number(r.views).toLocaleString()}</td>
-                  <td className="py-3 pr-4 text-right text-[#8b949e] text-xs font-mono">₹{parseFloat(r.cpm).toFixed(2)}</td>
-                  <td className="py-3 pr-4 text-right font-bold font-mono text-white text-xs">₹{parseFloat(r.earning).toFixed(2)}</td>
+                  <td className="py-3 pr-4 text-right text-[var(--text-muted)] text-xs font-mono">{r.source === "auto" ? Number(r.clips || 0) : "—"}</td>
+                  <td className="py-3 pr-4 text-right text-[var(--text-muted)] text-xs font-mono">{Number(r.views).toLocaleString()}</td>
+                  <td className="py-3 pr-4 text-right text-[var(--text-muted)] text-xs font-mono">₹{parseFloat(r.cpm).toFixed(2)}</td>
+                  <td className="py-3 pr-4 text-right font-bold font-mono text-[var(--text-strong)] text-xs">₹{parseFloat(r.earning).toFixed(2)}</td>
                   <td className="py-3 pr-4 text-center">
                     <button onClick={() => setConfirmRecord(r)}
                       className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium transition-colors ${
@@ -331,11 +331,11 @@ export default function AdminPayments() {
                   <td className="py-3 text-right">
                     <div className="flex items-center justify-end gap-1">
                       <button onClick={() => openEdit(r)}
-                        className="p-1.5 text-[#8b949e] hover:text-white hover:bg-[#21262d] rounded-lg transition-colors">
+                        className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-strong)] hover:bg-[var(--border)] rounded-lg transition-colors">
                         <Pencil size={13} />
                       </button>
                       <button onClick={() => handleDelete(r.id)}
-                        className="p-1.5 text-[#8b949e] hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors">
+                        className="p-1.5 text-[var(--text-muted)] hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors">
                         <Trash2 size={13} />
                       </button>
                     </div>

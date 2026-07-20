@@ -5,6 +5,16 @@
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#FF6B00" />
+    <script>
+      // Set the theme before first paint to avoid a flash. Saved choice wins,
+      // else the device's system preference; default is light (white + orange).
+      (function () {
+        try {
+          var t = localStorage.getItem('ct_theme') || 'light';
+          document.documentElement.setAttribute('data-theme', t);
+        } catch (e) { document.documentElement.setAttribute('data-theme', 'light'); }
+      })();
+    </script>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />

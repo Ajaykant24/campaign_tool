@@ -17,15 +17,15 @@ export default function AdminDashboard() {
 
   if (loading) return (
     <div className="flex items-center justify-center h-64">
-      <div className="text-[#555] text-sm animate-pulse">Loading stats...</div>
+      <div className="text-[var(--text-dim)] text-sm animate-pulse">Loading stats...</div>
     </div>
   );
 
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-xl font-bold text-white font-mono">DASHBOARD</h1>
-        <p className="text-sm text-[#555]">Overview of all campaigns and submissions</p>
+        <h1 className="text-xl font-bold text-[var(--text-strong)] font-mono">DASHBOARD</h1>
+        <p className="text-sm text-[var(--text-dim)]">Overview of all campaigns and submissions</p>
       </div>
 
       {/* Top stats */}
@@ -40,24 +40,24 @@ export default function AdminDashboard() {
       <div className="card">
         <div className="flex items-center gap-2 mb-4">
           <TrendingUp size={16} className="text-[#FF6B00]" />
-          <h2 className="text-sm font-bold text-white">Top Clippers</h2>
+          <h2 className="text-sm font-bold text-[var(--text-strong)]">Top Clippers</h2>
         </div>
 
         {stats?.topClippers?.length === 0 ? (
-          <div className="text-center py-8 text-[#555] text-sm">No approved submissions yet</div>
+          <div className="text-center py-8 text-[var(--text-dim)] text-sm">No approved submissions yet</div>
         ) : (
           <div className="space-y-2">
             {stats?.topClippers?.map((c, i) => (
-              <div key={i} className="flex items-center gap-3 p-3 rounded-xl bg-[#0A0A0A] border border-[#1E1E1E]">
+              <div key={i} className="flex items-center gap-3 p-3 rounded-xl bg-[var(--bg)] border border-[var(--border)]">
                 <div className="w-7 h-7 rounded-lg bg-[#FF6B00]/10 flex items-center justify-center text-[#FF6B00] text-xs font-mono font-bold">
                   #{i + 1}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium text-white truncate">{c.name}</div>
-                  <div className="text-xs text-[#555]">{c.submission_count} videos</div>
+                  <div className="text-sm font-medium text-[var(--text-strong)] truncate">{c.name}</div>
+                  <div className="text-xs text-[var(--text-dim)]">{c.submission_count} videos</div>
                 </div>
                 <div className="text-right">
-                  <div className="text-sm font-mono font-bold text-white">{Number(c.total_views).toLocaleString()}</div>
+                  <div className="text-sm font-mono font-bold text-[var(--text-strong)]">{Number(c.total_views).toLocaleString()}</div>
                   <div className="text-xs text-[#FF6B00]">₹{Number(c.total_earned).toFixed(2)}</div>
                 </div>
               </div>
@@ -82,8 +82,8 @@ function StatCard({ icon, label, value, color }) {
       <div className={`w-8 h-8 rounded-lg flex items-center justify-center mb-3 ${colors[color]}`}>
         {icon}
       </div>
-      <div className="text-xl font-bold text-white font-mono">{value}</div>
-      <div className="text-xs text-[#555] mt-0.5">{label}</div>
+      <div className="text-xl font-bold text-[var(--text-strong)] font-mono">{value}</div>
+      <div className="text-xs text-[var(--text-dim)] mt-0.5">{label}</div>
     </div>
   );
 }

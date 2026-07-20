@@ -25,8 +25,8 @@ export default function SettingsOverview() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-white mb-1">Settings</h1>
-      <p className="text-sm text-[#8b949e] mb-5">Manage your account preferences and integrations</p>
+      <h1 className="text-2xl font-bold text-[var(--text-strong)] mb-1">Settings</h1>
+      <p className="text-sm text-[var(--text-muted)] mb-5">Manage your account preferences and integrations</p>
 
       {/* Stat cards */}
       <div className="grid grid-cols-3 gap-3 mb-6">
@@ -57,10 +57,10 @@ export default function SettingsOverview() {
               <Icon size={18} className="text-[#FF6B00]" />
             </div>
             <div className="flex-1 min-w-0">
-              <div className="text-sm font-semibold text-white group-hover:text-[#FF9900] transition-colors">{label}</div>
-              <div className="text-xs text-[#8b949e] mt-0.5">{desc}</div>
+              <div className="text-sm font-semibold text-[var(--text-strong)] group-hover:text-[#FF9900] transition-colors">{label}</div>
+              <div className="text-xs text-[var(--text-muted)] mt-0.5">{desc}</div>
             </div>
-            <ChevronRight size={16} className="text-[#484f58] flex-shrink-0" />
+            <ChevronRight size={16} className="text-[var(--text-dim)] flex-shrink-0" />
           </button>
         ))}
       </div>
@@ -71,8 +71,8 @@ export default function SettingsOverview() {
 function StatCard({ icon, label, value, accent }) {
   return (
     <div className="stat-card">
-      <div className="flex items-center gap-1.5 mb-2">{icon}<span className="text-[10px] text-[#484f58] uppercase tracking-wider">{label}</span></div>
-      <div className={`text-lg font-bold font-mono ${accent ? "text-[#FF6B00]" : "text-white"}`}>{value}</div>
+      <div className="flex items-center gap-1.5 mb-2">{icon}<span className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider">{label}</span></div>
+      <div className={`text-lg font-bold font-mono ${accent ? "text-[#FF6B00]" : "text-[var(--text-strong)]"}`}>{value}</div>
     </div>
   );
 }

@@ -19,12 +19,12 @@ export default function AccountInfo() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-white mb-1">Account Info</h1>
-      <p className="text-sm text-[#8b949e] mb-6">View and manage your account information</p>
+      <h1 className="text-2xl font-bold text-[var(--text-strong)] mb-1">Account Info</h1>
+      <p className="text-sm text-[var(--text-muted)] mb-6">View and manage your account information</p>
 
       {/* Basic info */}
       <div className="card mb-4">
-        <h2 className="text-sm font-semibold text-white mb-4">Basic Information</h2>
+        <h2 className="text-sm font-semibold text-[var(--text-strong)] mb-4">Basic Information</h2>
         <div className="grid grid-cols-2 gap-x-8 gap-y-4">
           <InfoField label="Username" value={user.name} />
           <InfoField label="Email" value={user.email} />
@@ -35,9 +35,9 @@ export default function AccountInfo() {
 
       {/* Stats */}
       <div className="card">
-        <h2 className="text-sm font-semibold text-white mb-4">Statistics</h2>
+        <h2 className="text-sm font-semibold text-[var(--text-strong)] mb-4">Statistics</h2>
         {loading ? (
-          <div className="text-center py-6 text-[#484f58] text-sm animate-pulse">Loading...</div>
+          <div className="text-center py-6 text-[var(--text-dim)] text-sm animate-pulse">Loading...</div>
         ) : (
           <div className="grid grid-cols-3 gap-4 text-center">
             <StatCell value={submissions.length} label="Total Submissions" color="text-[#FF6B00]" />
@@ -53,8 +53,8 @@ export default function AccountInfo() {
 function InfoField({ label, value, highlight }) {
   return (
     <div>
-      <div className="text-xs text-[#484f58] mb-1">{label}</div>
-      <div className={`text-sm font-medium ${highlight ? "text-[#FF6B00]" : "text-white"}`}>{value}</div>
+      <div className="text-xs text-[var(--text-dim)] mb-1">{label}</div>
+      <div className={`text-sm font-medium ${highlight ? "text-[#FF6B00]" : "text-[var(--text-strong)]"}`}>{value}</div>
     </div>
   );
 }
@@ -63,7 +63,7 @@ function StatCell({ value, label, color }) {
   return (
     <div>
       <div className={`text-2xl font-bold font-mono mb-1 ${color}`}>{value}</div>
-      <div className="text-xs text-[#8b949e]">{label}</div>
+      <div className="text-xs text-[var(--text-muted)]">{label}</div>
     </div>
   );
 }

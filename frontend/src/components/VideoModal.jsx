@@ -58,24 +58,24 @@ export default function VideoModal({ submission, onClose, onReviewed, onViewsUpd
         className={`absolute inset-0 bg-black/80 backdrop-blur-sm transition-opacity duration-200 ${shown ? "opacity-100" : "opacity-0"}`} />
 
       {/* Sheet — slides up from the bottom */}
-      <div className={`relative w-full sm:max-w-2xl bg-[#111] border border-[#1E1E1E] rounded-t-2xl sm:rounded-2xl max-h-[92vh] overflow-y-auto transition-transform duration-300 ease-out ${shown ? "translate-y-0" : "translate-y-full"}`}>
+      <div className={`relative w-full sm:max-w-2xl bg-[var(--surface)] border border-[var(--border)] rounded-t-2xl sm:rounded-2xl max-h-[92vh] overflow-y-auto transition-transform duration-300 ease-out ${shown ? "translate-y-0" : "translate-y-full"}`}>
         {/* Drag handle (mobile) */}
         <div className="sm:hidden flex justify-center pt-2.5 pb-1">
-          <div className="w-10 h-1 rounded-full bg-[#333]" />
+          <div className="w-10 h-1 rounded-full bg-[var(--border-strong)]" />
         </div>
 
         {/* Header */}
-        <div className="flex items-start justify-between px-5 pt-3 pb-4 border-b border-[#1E1E1E] sticky top-0 bg-[#111] z-10">
+        <div className="flex items-start justify-between px-5 pt-3 pb-4 border-b border-[var(--border)] sticky top-0 bg-[var(--surface)] z-10">
           <div className="min-w-0">
-            <h2 className="font-bold text-white truncate">{submission.title || "Untitled Video"}</h2>
-            <p className="text-sm text-[#777] truncate">by {submission.clipper_name} · {submission.campaign_name}</p>
+            <h2 className="font-bold text-[var(--text-strong)] truncate">{submission.title || "Untitled Video"}</h2>
+            <p className="text-sm text-[var(--text-muted)] truncate">by {submission.clipper_name} · {submission.campaign_name}</p>
             {submission.submitted_at && (
-              <p className="text-xs text-[#555] mt-0.5 inline-flex items-center gap-1">
+              <p className="text-xs text-[var(--text-dim)] mt-0.5 inline-flex items-center gap-1">
                 <Clock size={11} /> {formatDateTime(submission.submitted_at)}
               </p>
             )}
           </div>
-          <button onClick={close} className="text-[#777] hover:text-white transition-colors flex-shrink-0 p-1 -mr-1">
+          <button onClick={close} className="text-[var(--text-muted)] hover:text-[var(--text-strong)] transition-colors flex-shrink-0 p-1 -mr-1">
             <X size={20} />
           </button>
         </div>
@@ -83,7 +83,7 @@ export default function VideoModal({ submission, onClose, onReviewed, onViewsUpd
         <div className="p-5 space-y-4">
           {/* Views — right at the top so it's always reachable, no scrolling */}
           <div>
-            <label className="text-xs text-[#777] mb-1.5 block">Views — enter the real count</label>
+            <label className="text-xs text-[var(--text-muted)] mb-1.5 block">Views — enter the real count</label>
             <div className="flex gap-2">
               <div className="flex-1">
                 <input
@@ -102,31 +102,31 @@ export default function VideoModal({ submission, onClose, onReviewed, onViewsUpd
 
           {/* Open video */}
           <a href={submission.video_url} target="_blank" rel="noreferrer"
-            className="flex items-center gap-3 p-3 rounded-xl bg-[#0A0A0A] border border-[#1E1E1E] hover:border-[#FF6B00]/50 transition-colors group">
+            className="flex items-center gap-3 p-3 rounded-xl bg-[var(--bg)] border border-[var(--border)] hover:border-[#FF6B00]/50 transition-colors group">
             <div className="w-9 h-9 rounded-lg bg-[#FF6B00]/10 flex items-center justify-center flex-shrink-0">
               <ExternalLink size={16} className="text-[#FF6B00]" />
             </div>
             <div className="min-w-0">
-              <div className="text-sm font-medium text-white group-hover:text-[#FF6B00] transition-colors">Open video</div>
-              <div className="text-xs text-[#555] truncate">{submission.video_url}</div>
+              <div className="text-sm font-medium text-[var(--text-strong)] group-hover:text-[#FF6B00] transition-colors">Open video</div>
+              <div className="text-xs text-[var(--text-dim)] truncate">{submission.video_url}</div>
             </div>
           </a>
 
           {/* Earnings + status */}
           <div className="grid grid-cols-2 gap-3">
-            <div className="bg-[#0A0A0A] rounded-xl p-3 border border-[#1E1E1E] text-center">
+            <div className="bg-[var(--bg)] rounded-xl p-3 border border-[var(--border)] text-center">
               <div className="text-base font-bold text-[#FF6B00] font-mono">₹{parseFloat(submission.earnings || 0).toFixed(2)}</div>
-              <div className="text-xs text-[#555]">Earnings</div>
+              <div className="text-xs text-[var(--text-dim)]">Earnings</div>
             </div>
-            <div className="bg-[#0A0A0A] rounded-xl p-3 border border-[#1E1E1E] text-center">
+            <div className="bg-[var(--bg)] rounded-xl p-3 border border-[var(--border)] text-center">
               <span className={`text-xs font-medium px-2 py-1 rounded-full ${statusColors[submission.status]}`}>{submission.status}</span>
-              <div className="text-xs text-[#555] mt-1">Status</div>
+              <div className="text-xs text-[var(--text-dim)] mt-1">Status</div>
             </div>
           </div>
 
           {/* Admin note */}
           <div>
-            <label className="text-xs text-[#777] mb-1 block">Note (optional)</label>
+            <label className="text-xs text-[var(--text-muted)] mb-1 block">Note (optional)</label>
             <textarea rows={2} placeholder="Add feedback for the clipper..." value={note}
               onChange={(e) => setNote(e.target.value)} className="resize-none" />
           </div>
