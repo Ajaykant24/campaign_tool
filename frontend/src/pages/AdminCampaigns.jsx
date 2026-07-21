@@ -29,6 +29,7 @@ const EMPTY_FORM = {
   tags: "", captions: "", video_guidelines: "",
   daily_quota: "", low_cpm: "", monthly_quota: "", monthly_bonus: "",
   duration_days: "", max_per_day: "",
+  member_ids: [],
 };
 
 export default function AdminCampaigns() {
@@ -42,6 +43,8 @@ export default function AdminCampaigns() {
   const [membersMap, setMembersMap] = useState({});
   const [earningsPanel, setEarningsPanel] = useState(null);
   const [earningsMap, setEarningsMap] = useState({});
+  const [clippers, setClippers] = useState([]);          // approved clippers, for private/invite pickers
+  const [clipperSearch, setClipperSearch] = useState("");
   const navigate = useNavigate();
 
   useEffect(() => { fetchCampaigns(); }, []);
@@ -56,6 +59,21 @@ export default function AdminCampaigns() {
       setQueueStats(map);
       setCached("admin_queue_stats", map);
     }).catch(() => {});
+    api.get("/users").then((res) => {
+      setClippers(res.data.filter((u) => u.role === "clipper" && u.approved));
+    }).catch(() => {});
+  };
+
+  // Add / remove a clipper on a campaign's member list (private + approval campaigns).
+  const addMember = async (campaignId, clipperId) => {
+    await api.post(`/campaigns/${campaignId}/members`, { clipper_id: clipperId });
+    const res = await api.get(`/campaigns/${campaignId}/members`);
+    setMembersMap((p) => ({ ...p, [campaignId]: res.data }));
+  };
+  const removeMember = async (campaignId, userId) => {
+    await api.delete(`/campaigns/${campaignId}/members/${userId}`);
+    const res = await api.get(`/campaigns/${campaignId}/members`);
+    setMembersMap((p) => ({ ...p, [campaignId]: res.data }));
   };
 
   const handleSave = async () => {
@@ -268,13 +286,14 @@ export default function AdminCampaigns() {
             {/* Join type */}
             <div className="sm:col-span-2">
               <label className="text-xs text-[var(--text-muted)] mb-2 block">Campaign Access</label>
-              <div className="flex gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {[
                   { value: "open", label: "Open", desc: "Anyone can submit clips" },
                   { value: "approval", label: "Application Required", desc: "Clippers must apply & be approved first" },
+                  { value: "private", label: "Private (invite-only)", desc: "Only clippers you select can see & post" },
                 ].map(({ value, label, desc }) => (
                   <button key={value} type="button" onClick={() => f("join_type", value)}
-                    className={`flex-1 p-2.5 rounded-lg text-left text-xs border transition-all ${
+                    className={`p-2.5 rounded-lg text-left text-xs border transition-all ${
                       form.join_type === value
                         ? "bg-[#FF6B00]/10 border-[#FF6B00] text-[#FF6B00]"
                         : "bg-[var(--bg)] border-[var(--border-strong)] text-[var(--text-muted)] hover:border-[var(--text-dim)]"
@@ -284,6 +303,31 @@ export default function AdminCampaigns() {
                   </button>
                 ))}
               </div>
+
+              {/* Private: pick which clippers can access (at create time) */}
+              {form.join_type === "private" && !editing && (
+                <div className="mt-3 p-3 rounded-lg border border-[#FF6B00]/25 bg-[#FF6B00]/5">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-medium text-[var(--text-strong)]">Who can access this campaign</span>
+                    <span className="text-[10px] text-[var(--text-dim)]">{(form.member_ids || []).length} selected</span>
+                  </div>
+                  <input value={clipperSearch} onChange={(e) => setClipperSearch(e.target.value)}
+                    placeholder="Search clippers…" className="w-full text-xs mb-2" />
+                  <div className="max-h-44 overflow-y-auto space-y-1">
+                    {clippers.filter((c) => !clipperSearch || (c.name + c.email).toLowerCase().includes(clipperSearch.toLowerCase())).map((c) => {
+                      const on = (form.member_ids || []).includes(c.id);
+                      return (
+                        <label key={c.id} className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-[var(--surface-2)] cursor-pointer">
+                          <input type="checkbox" checked={on} className="w-4 h-4 accent-[#FF6B00]"
+                            onChange={() => f("member_ids", on ? (form.member_ids || []).filter((x) => x !== c.id) : [...(form.member_ids || []), c.id])} />
+                          <span className="text-xs text-[var(--text)] truncate">{c.name} <span className="text-[var(--text-dim)]">· {c.email}</span></span>
+                        </label>
+                      );
+                    })}
+                    {clippers.length === 0 && <div className="text-[10px] text-[var(--text-dim)] py-2">No approved clippers to choose from yet.</div>}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Payment type toggle */}
@@ -721,22 +765,37 @@ export default function AdminCampaigns() {
                   Total Paid Out: ₹{parseFloat(c.total_earned || 0).toFixed(2)}
                   {c.min_views > 0 && <span className="text-[var(--text-dim)] ml-3">· Min {c.min_views.toLocaleString()} views</span>}
                 </div>
-                {c.join_type === "approval" && (
+                {(c.join_type === "approval" || c.join_type === "private") && (
                   <button onClick={() => toggleMembers(c.id)}
                     className="flex items-center gap-1 text-xs text-[var(--text-muted)] hover:text-[var(--text-strong)] transition-colors">
-                    <Users size={12} /> Applicants
+                    <Users size={12} /> {c.join_type === "private" ? "Clippers" : "Applicants"}
                     {membersPanel === c.id ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
                   </button>
                 )}
               </div>
 
-              {/* Applicants panel */}
+              {/* Members panel — applicants (approval) + invited clippers (private) */}
               {membersPanel === c.id && (
                 <div className="mt-3 border-t border-[var(--border)] pt-3">
+                  {/* Add a clipper directly (approved) */}
+                  {(() => {
+                    const existing = new Set((membersMap[c.id] || []).map((m) => m.user_id));
+                    const options = clippers.filter((cl) => !existing.has(cl.id));
+                    return (
+                      <div className="mb-3">
+                        <select value="" onChange={(e) => { if (e.target.value) addMember(c.id, parseInt(e.target.value)); }}
+                          className="w-full text-xs">
+                          <option value="">+ Add a clipper…</option>
+                          {options.map((cl) => <option key={cl.id} value={cl.id}>{cl.name} ({cl.email})</option>)}
+                        </select>
+                      </div>
+                    );
+                  })()}
+
                   {!membersMap[c.id] ? (
                     <div className="text-xs text-[var(--text-dim)] animate-pulse py-2">Loading...</div>
                   ) : membersMap[c.id].length === 0 ? (
-                    <div className="text-xs text-[var(--text-dim)] py-2">No applicants yet.</div>
+                    <div className="text-xs text-[var(--text-dim)] py-2">No clippers yet — add one above.</div>
                   ) : (
                     <div className="space-y-2">
                       {membersMap[c.id].map((m) => (
@@ -749,19 +808,25 @@ export default function AdminCampaigns() {
                             m.status === "approved" ? "bg-green-900/30 text-green-400 border border-green-700/30"
                             : m.status === "rejected" ? "bg-red-900/30 text-red-400 border border-red-700/30"
                             : "bg-yellow-900/30 text-yellow-400 border border-yellow-700/30"
-                          }`}>{m.status}</span>
-                          {m.status === "pending" && (
-                            <div className="flex gap-1 shrink-0">
-                              <button onClick={() => handleMemberAction(c.id, m.user_id, "approved")}
-                                className="p-1 rounded bg-green-900/30 hover:bg-green-900/50 text-green-400 transition-colors">
-                                <Check size={12} />
-                              </button>
-                              <button onClick={() => handleMemberAction(c.id, m.user_id, "rejected")}
-                                className="p-1 rounded bg-red-900/30 hover:bg-red-900/50 text-red-400 transition-colors">
-                                <X size={12} />
-                              </button>
-                            </div>
-                          )}
+                          }`}>{m.status === "approved" ? (c.join_type === "private" ? "added" : "approved") : m.status}</span>
+                          <div className="flex gap-1 shrink-0">
+                            {m.status === "pending" && (
+                              <>
+                                <button onClick={() => handleMemberAction(c.id, m.user_id, "approved")}
+                                  className="p-1 rounded bg-green-900/30 hover:bg-green-900/50 text-green-400 transition-colors" title="Approve">
+                                  <Check size={12} />
+                                </button>
+                                <button onClick={() => handleMemberAction(c.id, m.user_id, "rejected")}
+                                  className="p-1 rounded bg-red-900/30 hover:bg-red-900/50 text-red-400 transition-colors" title="Reject">
+                                  <X size={12} />
+                                </button>
+                              </>
+                            )}
+                            <button onClick={() => removeMember(c.id, m.user_id)}
+                              className="p-1 rounded bg-[var(--surface-2)] hover:bg-red-500/15 text-[var(--text-dim)] hover:text-red-500 transition-colors" title="Remove">
+                              <Trash2 size={12} />
+                            </button>
+                          </div>
                         </div>
                       ))}
                     </div>

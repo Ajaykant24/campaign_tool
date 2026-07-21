@@ -56,7 +56,11 @@ router.get("/", authMiddleware, async (req, res) => {
       ORDER BY c.created_at DESC`,
     args: [req.user.id],
   });
-  res.json(result.rows);
+  // Private (invite-only) campaigns are hidden from clippers who aren't approved members.
+  const rows = isAdmin
+    ? result.rows
+    : result.rows.filter((r) => r.join_type !== "private" || r.my_membership === "approved");
+  res.json(rows);
 });
 
 // Single campaign with aggregated stats + this user's membership.
@@ -83,7 +87,12 @@ router.get("/:id", authMiddleware, async (req, res) => {
     args: [req.user.id, req.params.id],
   });
   if (!result.rows.length) return res.status(404).json({ error: "Campaign not found" });
-  res.json(result.rows[0]);
+  const camp = result.rows[0];
+  // A private campaign is invisible to any clipper who isn't an approved member.
+  if (!isStaff(req) && camp.join_type === "private" && camp.my_membership !== "approved") {
+    return res.status(404).json({ error: "Campaign not found" });
+  }
+  res.json(camp);
 });
 
 // Submissions for one campaign (clippers see their own, admins see all).
@@ -161,6 +170,19 @@ router.post("/", authMiddleware, requirePermission("campaigns"), async (req, res
     ],
   });
   const newCampaignId = Number(result.lastInsertRowid);
+  // Private campaign: seed the selected clippers as approved members.
+  if (join_type === "private" && Array.isArray(req.body.member_ids)) {
+    for (const cid of req.body.member_ids) {
+      try {
+        await db.execute({
+          sql: `INSERT INTO campaign_members (campaign_id, clipper_id, status, reviewed_at)
+                VALUES (?, ?, 'approved', CURRENT_TIMESTAMP)
+                ON CONFLICT(campaign_id, clipper_id) DO UPDATE SET status='approved', reviewed_at=CURRENT_TIMESTAMP`,
+          args: [newCampaignId, parseInt(cid)],
+        });
+      } catch (_) {}
+    }
+  }
   await insertNotify(newCampaignId);
   res.json({ id: newCampaignId, message: "Campaign created" });
 });
@@ -254,6 +276,7 @@ router.post("/:id/apply", authMiddleware, async (req, res) => {
   const campRes = await db.execute({ sql: "SELECT join_type, status FROM campaigns WHERE id = ?", args: [req.params.id] });
   if (!campRes.rows.length) return res.status(404).json({ error: "Campaign not found" });
   if (campRes.rows[0].status !== "active") return res.status(400).json({ error: "Campaign is not active" });
+  if (campRes.rows[0].join_type === "private") return res.status(403).json({ error: "This campaign is invite-only" });
   if (campRes.rows[0].join_type !== "approval") return res.status(400).json({ error: "This campaign is open — no application needed" });
   try {
     await db.execute({
@@ -371,6 +394,36 @@ router.patch("/:id/members/:userId", authMiddleware, requirePermission("campaign
     });
   } catch (_) {}
   res.json({ message: `Member ${status}` });
+});
+
+// Admin: add a clipper directly as an approved member (invite to a private/approval campaign).
+router.post("/:id/members", authMiddleware, requirePermission("campaigns"), async (req, res) => {
+  const { clipper_id } = req.body;
+  if (!clipper_id) return res.status(400).json({ error: "clipper_id required" });
+  const u = await db.execute({ sql: "SELECT role FROM users WHERE id = ?", args: [clipper_id] });
+  if (!u.rows.length || u.rows[0].role !== "clipper") return res.status(400).json({ error: "That user is not a clipper" });
+  await db.execute({
+    sql: `INSERT INTO campaign_members (campaign_id, clipper_id, status, reviewed_at)
+          VALUES (?, ?, 'approved', CURRENT_TIMESTAMP)
+          ON CONFLICT(campaign_id, clipper_id) DO UPDATE SET status='approved', reviewed_at=CURRENT_TIMESTAMP`,
+    args: [req.params.id, clipper_id],
+  });
+  try {
+    const c = await db.execute({ sql: "SELECT name FROM campaigns WHERE id = ?", args: [req.params.id] });
+    await createNotification(clipper_id, {
+      type: "application",
+      title: "You've been added to a campaign 🎉",
+      body: `You can now post to ${c.rows[0]?.name || "a campaign"}`,
+      link: `/dashboard/campaign/${req.params.id}`,
+    });
+  } catch (_) {}
+  res.json({ message: "Clipper added" });
+});
+
+// Admin: remove a member (revoke access to a private campaign / remove an applicant).
+router.delete("/:id/members/:userId", authMiddleware, requirePermission("campaigns"), async (req, res) => {
+  await db.execute({ sql: "DELETE FROM campaign_members WHERE campaign_id = ? AND clipper_id = ?", args: [req.params.id, req.params.userId] });
+  res.json({ message: "Member removed" });
 });
 
 module.exports = router;

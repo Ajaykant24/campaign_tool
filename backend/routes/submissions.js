@@ -155,7 +155,7 @@ router.post("/", authMiddleware, async (req, res) => {
     return res.status(404).json({ error: "Campaign not found or inactive" });
 
   // Block submission if campaign requires membership approval and clipper isn't approved
-  if (campRes.rows[0].join_type === "approval") {
+  if (["approval", "private"].includes(campRes.rows[0].join_type)) {
     const memberRes = await db.execute({
       sql: "SELECT status FROM campaign_members WHERE campaign_id = ? AND clipper_id = ?",
       args: [campaign_id, req.user.id],
@@ -237,7 +237,7 @@ router.post("/bulk", authMiddleware, async (req, res) => {
   const campaign = campRes.rows[0];
 
   // Membership-approval gate (once).
-  if (campaign.join_type === "approval") {
+  if (["approval", "private"].includes(campaign.join_type)) {
     const memberRes = await db.execute({ sql: "SELECT status FROM campaign_members WHERE campaign_id = ? AND clipper_id = ?", args: [campaign_id, req.user.id] });
     if (!memberRes.rows.length || memberRes.rows[0].status !== "approved")
       return res.status(403).json({ error: "You must be an approved member of this campaign to submit clips" });
