@@ -4,7 +4,7 @@ const { db } = require("../db");
 const { authMiddleware, adminOnly, requireStaff, requirePermission } = require("../middleware/auth");
 const isStaff = (req) => req.user.role === "admin" || req.user.role === "moderator";
 const { settleCampaignPayments } = require("../services/paymentSync");
-const { computeCampaignEarnings } = require("../services/earnings");
+const { computeCampaignEarnings, applyTieredEarnings } = require("../services/earnings");
 const { createNotification, notifyRole } = require("../services/notify");
 
 // Auto-close any active campaign whose deadline (created_at + duration_days) has
@@ -103,6 +103,7 @@ router.get("/:id/submissions", authMiddleware, async (req, res) => {
       s.last_view_update, s.ext_status, s.payment_status, s.paid_at, s.clipper_id, s.campaign_id, s.social_account_id,
       u.name as clipper_name, u.email as clipper_email,
       c.name as campaign_name, c.cpm, c.flat_rate, c.payment_type, c.min_views, c.status as campaign_status,
+      c.daily_quota, c.low_cpm, c.monthly_quota, c.monthly_bonus,
       ROUND(CASE
         WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
         WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END, 2) as earnings,
@@ -116,7 +117,8 @@ router.get("/:id/submissions", authMiddleware, async (req, res) => {
   if (!isStaff(req)) { sql += " AND s.clipper_id = ?"; args.push(req.user.id); }
   sql += " ORDER BY s.submitted_at DESC";
   const result = await db.execute({ sql, args });
-  res.json(result.rows);
+  // Override flat earnings with the correct tiered per-clip rate (daily quota / low CPM).
+  res.json(applyTieredEarnings(result.rows));
 });
 
 router.post("/", authMiddleware, requirePermission("campaigns"), async (req, res) => {
@@ -329,7 +331,21 @@ router.get("/:id/leaderboard", authMiddleware, async (req, res) => {
           ORDER BY total_views DESC`,
     args: [req.params.id],
   });
-  res.json(result.rows);
+  const rows = result.rows;
+  // Tiered campaigns: replace the flat total_earned with the correct tiered total.
+  const camp = await db.execute({
+    sql: "SELECT cpm, flat_rate, payment_type, min_views, daily_quota, low_cpm, monthly_quota, monthly_bonus FROM campaigns WHERE id = ?",
+    args: [req.params.id],
+  });
+  if (camp.rows.length && Number(camp.rows[0].daily_quota) > 0) {
+    const clips = await db.execute({
+      sql: "SELECT id, clipper_id, views, status, submitted_at FROM submissions WHERE campaign_id = ? AND status = 'approved'",
+      args: [req.params.id],
+    });
+    const { byClipper } = computeCampaignEarnings(camp.rows[0], clips.rows);
+    rows.forEach((r) => { r.total_earned = byClipper[r.clipper_id] ? byClipper[r.clipper_id].total : 0; });
+  }
+  res.json(rows);
 });
 
 // Admin: payout preview honoring volume rules (tiered CPM + monthly bonus).

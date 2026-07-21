@@ -6,6 +6,7 @@ const isStaff = (req) => req.user.role === "admin" || req.user.role === "moderat
 const { fetchViews } = require("../services/viewFetcher");
 const { trackSubmission } = require("../services/viewTracker");
 const { resyncIfSettled } = require("../services/paymentSync");
+const { applyTieredEarnings } = require("../services/earnings");
 const { createNotification, notifyRole } = require("../services/notify");
 
 // Resolve a submission's campaign id and, if that campaign was already settled
@@ -85,6 +86,7 @@ router.get("/", authMiddleware, async (req, res) => {
       s.last_view_update, s.ext_status, s.payment_status, s.paid_at, s.clipper_id, s.campaign_id, s.social_account_id,
       u.name as clipper_name, u.email as clipper_email,
       c.name as campaign_name, c.cpm, c.flat_rate, c.payment_type, c.min_views, c.status as campaign_status,
+      c.daily_quota, c.low_cpm, c.monthly_quota, c.monthly_bonus,
       ROUND(CASE
         WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
         WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END, 2) as earnings,
@@ -102,7 +104,8 @@ router.get("/", authMiddleware, async (req, res) => {
   else if (sort === "earnings_desc") sql += " ORDER BY earnings DESC";
   else sql += " ORDER BY s.submitted_at DESC";
   const result = await db.execute({ sql, args });
-  res.json(result.rows);
+  // Correct the flat earnings with the tiered per-clip rate for daily-quota campaigns.
+  res.json(applyTieredEarnings(result.rows));
 });
 
 // Get single submission

@@ -127,4 +127,39 @@ function computeCampaignEarnings(campaign, clips) {
   return { perClip, byClipper };
 }
 
-module.exports = { computeCampaignEarnings };
+/**
+ * Override the flat `earnings` field on a set of submission rows with the
+ * correct TIERED per-clip earnings, for campaigns that use a daily-quota tier.
+ * Rows must carry the campaign's tier fields (cpm, flat_rate, payment_type,
+ * min_views, daily_quota, low_cpm, monthly_quota, monthly_bonus) plus
+ * id, clipper_id, campaign_id, views, status, submitted_at.
+ *
+ * Non-tiered campaigns are left untouched (their flat SQL earnings are right).
+ * Rows must include ALL of a clipper's clips for a campaign for the daily-quota
+ * count to be correct — which the per-campaign and per-clipper list queries do.
+ */
+function applyTieredEarnings(rows) {
+  const byCamp = {};
+  for (const r of rows) (byCamp[r.campaign_id] = byCamp[r.campaign_id] || []).push(r);
+  for (const cid of Object.keys(byCamp)) {
+    const group = byCamp[cid];
+    const c0 = group[0];
+    if (!(Number(c0.daily_quota) > 0)) continue; // not tiered → keep flat SQL earnings
+    const campaign = {
+      cpm: c0.cpm, flat_rate: c0.flat_rate, payment_type: c0.payment_type, min_views: c0.min_views,
+      daily_quota: c0.daily_quota, low_cpm: c0.low_cpm, monthly_quota: c0.monthly_quota, monthly_bonus: c0.monthly_bonus,
+    };
+    const { perClip } = computeCampaignEarnings(
+      campaign,
+      group.map((r) => ({ id: r.id, clipper_id: r.clipper_id, views: r.views, status: r.status, submitted_at: r.submitted_at }))
+    );
+    for (const r of group) {
+      if (perClip[r.id] !== undefined) r.earnings = perClip[r.id];
+      else if (r.status === "approved") r.earnings = 0; // approved but below min → 0
+      // pending/rejected keep their flat projection
+    }
+  }
+  return rows;
+}
+
+module.exports = { computeCampaignEarnings, applyTieredEarnings };
