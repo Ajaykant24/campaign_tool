@@ -162,7 +162,7 @@ function UserCard({ user, onClick, onToggle, onDelete, onResetPassword }) {
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-sm font-semibold text-white truncate">{user.name}</span>
+            <span className="text-sm font-semibold text-[var(--text-strong)] truncate">{user.name}</span>
             {isAdmin && (
               <span className="flex items-center gap-0.5 text-[10px] bg-[#FF6B00]/20 text-[#FF6B00] px-1.5 py-0.5 rounded font-mono">
                 <ShieldCheck size={9} /> ADMIN

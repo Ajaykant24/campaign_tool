@@ -382,7 +382,7 @@ export default function AdminCampaigns() {
 
           {/* Volume-based pricing (optional) — works for CPM and Flat Rate */}
           <div className="border-t border-[var(--border)] pt-3 mb-3">
-            <p className="text-xs font-semibold text-white mb-1">Volume-based pricing <span className="text-[var(--border-strong)] font-normal">(optional — leave blank/0 to disable)</span></p>
+            <p className="text-xs font-semibold text-[var(--text-strong)] mb-1">Volume-based pricing <span className="text-[var(--text-dim)] font-normal">(optional — leave blank/0 to disable)</span></p>
             <p className="text-[10px] text-[var(--text-dim)] mb-3 leading-relaxed">
               Rewards clippers by volume. Counts only approved clips that meet Min Views, by submission date (IST).
               These rates are applied when you close/settle the campaign.

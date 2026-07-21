@@ -199,9 +199,9 @@ export default function CampaignDetail() {
           )}
 
           {/* Title + rate */}
-          <h1 className="text-2xl font-bold text-[var(--text-strong)] leading-tight mb-1">{campaign.name}</h1>
+          <h1 className="text-2xl font-bold text-white leading-tight mb-1">{campaign.name}</h1>
           <div className="flex items-center gap-2 mb-4 flex-wrap">
-            <p className="text-[#FF6B00] font-semibold text-sm">
+            <p className="text-white font-semibold text-sm">
               {campaign.payment_type === "flat" ? `₹${campaign.flat_rate} / video` : `₹${campaign.cpm} / 1K views`}
             </p>
             {(() => {
@@ -219,15 +219,15 @@ export default function CampaignDetail() {
           <div className="grid grid-cols-3 gap-2 mb-4">
             <div className="bg-white/5 border border-white/10 rounded-xl p-3">
               <div className="text-[9px] text-white/40 uppercase tracking-wider mb-1">MAX PAYOUT</div>
-              <div className="text-sm font-bold text-[var(--text-strong)]">{maxPayout > 0 ? `₹${maxPayout.toLocaleString()}` : "—"}</div>
+              <div className="text-sm font-bold text-white">{maxPayout > 0 ? `₹${maxPayout.toLocaleString()}` : "—"}</div>
             </div>
             <div className="bg-white/5 border border-white/10 rounded-xl p-3">
               <div className="text-[9px] text-white/40 uppercase tracking-wider mb-1">MIN VIEWS</div>
-              <div className="text-sm font-bold text-[var(--text-strong)]">{campaign.min_views > 0 ? campaign.min_views.toLocaleString() : "—"}</div>
+              <div className="text-sm font-bold text-white">{campaign.min_views > 0 ? campaign.min_views.toLocaleString() : "—"}</div>
             </div>
             <div className="bg-white/5 border border-white/10 rounded-xl p-3">
               <div className="text-[9px] text-white/40 uppercase tracking-wider mb-1">CLIPPERS</div>
-              <div className="text-sm font-bold text-[var(--text-strong)]">{campaign.total_clippers || 0}</div>
+              <div className="text-sm font-bold text-white">{campaign.total_clippers || 0}</div>
             </div>
           </div>
 
