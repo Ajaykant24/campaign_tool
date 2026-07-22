@@ -28,7 +28,7 @@ const EMPTY_FORM = {
   drive_link: "", audio_link: "", logo_image: "", content_notes: "", screen_text: "",
   tags: "", captions: "", video_guidelines: "",
   daily_quota: "", low_cpm: "", monthly_quota: "", monthly_bonus: "",
-  duration_days: "", max_per_day: "",
+  duration_days: "", max_per_day: "", max_post_age_days: "",
   member_ids: [],
 };
 
@@ -147,6 +147,7 @@ export default function AdminCampaigns() {
       monthly_bonus: c.monthly_bonus || "",
       duration_days: c.duration_days || "",
       max_per_day: c.max_per_day || "",
+      max_post_age_days: c.max_post_age_days || "",
     });
     setShowForm(true);
   };
@@ -390,6 +391,13 @@ export default function AdminCampaigns() {
               <label className="text-xs text-[var(--text-muted)] mb-1 block">Max clips per clipper/day <span className="text-[var(--border-strong)]">(0 = default 20)</span></label>
               <input type="number" placeholder="e.g. 20" value={form.max_per_day} onChange={(e) => f("max_per_day", e.target.value)} />
               <p className="text-[10px] text-[var(--text-dim)] mt-1">Hard cap — a clipper can't submit more than this to this campaign per day.</p>
+            </div>
+
+            {/* Submission freshness deadline */}
+            <div>
+              <label className="text-xs text-[var(--text-muted)] mb-1 block">Submission deadline <span className="text-[var(--border-strong)]">(days, 0 = no deadline)</span></label>
+              <input type="number" placeholder="e.g. 2" value={form.max_post_age_days} onChange={(e) => f("max_post_age_days", e.target.value)} />
+              <p className="text-[10px] text-[var(--text-dim)] mt-1">Rejects clips posted more than this many days ago. Instagram post dates are checked automatically; for other platforms the clipper enters the date.</p>
             </div>
 
             {/* Status */}

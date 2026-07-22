@@ -108,6 +108,35 @@ async function fetchInstagramViewsViaGraph(accessToken, igUserId, videoUrl) {
   }
 }
 
+// ─── Instagram post-date map (shortcode → ISO timestamp) via Graph API ────────
+// Pages through the account's recent media once and returns a { shortcode:
+// timestamp } map. Used to auto-verify a clip's original post date at submit
+// time (the campaign "freshness deadline"). One fetch covers a whole bulk
+// submission since every clip is from the same connected account.
+async function fetchInstagramMediaMap(accessToken, igUserId, maxPages = 5) {
+  const map = {};
+  if (!accessToken || !igUserId) return { map, error: "Missing token/account", tokenInvalid: false };
+  try {
+    let apiUrl = `https://graph.facebook.com/v22.0/${igUserId}/media?fields=id,permalink,timestamp&limit=100&access_token=${accessToken}`;
+    for (let page = 0; page < maxPages && apiUrl; page++) {
+      const { status, body } = await httpsGet(apiUrl, { "Accept": "application/json" });
+      if (status !== 200) {
+        const parsed = (() => { try { return JSON.parse(body)?.error; } catch { return null; } })();
+        return { map, error: parsed?.message || `Graph API HTTP ${status}`, tokenInvalid: isTokenError(parsed) };
+      }
+      const data = JSON.parse(body);
+      for (const item of (data?.data || [])) {
+        const sc = extractInstagramShortcode(item.permalink || "");
+        if (sc && item.timestamp) map[sc] = item.timestamp;
+      }
+      apiUrl = data?.paging?.next || null;
+    }
+    return { map, error: null, tokenInvalid: false };
+  } catch (e) {
+    return { map, error: e.message, tokenInvalid: false };
+  }
+}
+
 // ─── Verify a Graph API token + IG account ID work ───────────────────────────
 // Cheap call used by the "Test" button so admins get instant feedback that a
 // token is valid and has the right permissions, instead of silent failure.
@@ -367,4 +396,4 @@ async function fetchViews(videoUrl, socialAccount = null) {
   };
 }
 
-module.exports = { fetchViews, detectPlatform, testGraphToken, fetchInstagramBio, exchangeForLongLivedToken };
+module.exports = { fetchViews, detectPlatform, extractInstagramShortcode, fetchInstagramMediaMap, testGraphToken, fetchInstagramBio, exchangeForLongLivedToken };

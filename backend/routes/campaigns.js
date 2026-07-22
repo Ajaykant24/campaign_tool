@@ -38,7 +38,7 @@ router.get("/", authMiddleware, async (req, res) => {
         c.drive_link, c.audio_link, c.logo_image, c.content_notes, c.screen_text,
         c.tags, c.captions, c.video_guidelines,
         c.daily_quota, c.low_cpm, c.monthly_quota, c.monthly_bonus,
-        c.duration_days, c.max_per_day,
+        c.duration_days, c.max_per_day, c.max_post_age_days,
         COUNT(s.id) as total_submissions,
         SUM(CASE WHEN s.status='approved' THEN 1 ELSE 0 END) as approved_count,
         SUM(CASE WHEN s.status='approved' THEN s.views ELSE 0 END) as total_views,
@@ -99,7 +99,7 @@ router.get("/:id", authMiddleware, async (req, res) => {
 // Lets the detail page avoid downloading the entire submissions table.
 router.get("/:id/submissions", authMiddleware, async (req, res) => {
   let sql = `
-    SELECT s.id, s.video_url, s.title, s.views, s.status, s.admin_note, s.submitted_at, s.reviewed_at,
+    SELECT s.id, s.video_url, s.title, s.views, s.status, s.admin_note, s.submitted_at, s.reviewed_at, s.posted_at,
       s.last_view_update, s.ext_status, s.payment_status, s.paid_at, s.clipper_id, s.campaign_id, s.social_account_id,
       u.name as clipper_name, u.email as clipper_email,
       c.name as campaign_name, c.cpm, c.flat_rate, c.payment_type, c.min_views, c.status as campaign_status,
@@ -122,7 +122,7 @@ router.get("/:id/submissions", authMiddleware, async (req, res) => {
 });
 
 router.post("/", authMiddleware, requirePermission("campaigns"), async (req, res) => {
-  const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text, tags, captions, video_guidelines, daily_quota, low_cpm, monthly_quota, monthly_bonus, duration_days, max_per_day } = req.body;
+  const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text, tags, captions, video_guidelines, daily_quota, low_cpm, monthly_quota, monthly_bonus, duration_days, max_per_day, max_post_age_days } = req.body;
   if (!name) return res.status(400).json({ error: "Campaign name required" });
   if (payment_type === "flat" && !flat_rate) return res.status(400).json({ error: "Flat rate required" });
   if (payment_type !== "flat" && !cpm) return res.status(400).json({ error: "CPM rate required" });
@@ -140,8 +140,8 @@ router.post("/", authMiddleware, requirePermission("campaigns"), async (req, res
   };
 
   const result = await db.execute({
-    sql: `INSERT INTO campaigns (name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text, tags, captions, video_guidelines, daily_quota, low_cpm, monthly_quota, monthly_bonus, duration_days, max_per_day, created_by)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT INTO campaigns (name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text, tags, captions, video_guidelines, daily_quota, low_cpm, monthly_quota, monthly_bonus, duration_days, max_per_day, max_post_age_days, created_by)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       name,
       description || "",
@@ -168,6 +168,7 @@ router.post("/", authMiddleware, requirePermission("campaigns"), async (req, res
       parseFloat(monthly_bonus || 0),
       parseInt(duration_days || 0),
       parseInt(max_per_day || 0),
+      parseInt(max_post_age_days || 0),
       req.user.id,
     ],
   });
@@ -190,7 +191,7 @@ router.post("/", authMiddleware, requirePermission("campaigns"), async (req, res
 });
 
 router.patch("/:id", authMiddleware, requirePermission("campaigns"), async (req, res) => {
-  const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text, tags, captions, video_guidelines, daily_quota, low_cpm, monthly_quota, monthly_bonus, duration_days, max_per_day } = req.body;
+  const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text, tags, captions, video_guidelines, daily_quota, low_cpm, monthly_quota, monthly_bonus, duration_days, max_per_day, max_post_age_days } = req.body;
 
   const num = (v) => (v !== undefined && v !== "" && v !== null ? parseFloat(v) : null);
   const int = (v) => (v !== undefined && v !== "" && v !== null ? parseInt(v) : null);
@@ -212,7 +213,8 @@ router.patch("/:id", authMiddleware, requirePermission("campaigns"), async (req,
         video_guidelines=COALESCE(?,video_guidelines),
         daily_quota=COALESCE(?,daily_quota), low_cpm=COALESCE(?,low_cpm),
         monthly_quota=COALESCE(?,monthly_quota), monthly_bonus=COALESCE(?,monthly_bonus),
-        duration_days=COALESCE(?,duration_days), max_per_day=COALESCE(?,max_per_day)
+        duration_days=COALESCE(?,duration_days), max_per_day=COALESCE(?,max_per_day),
+        max_post_age_days=COALESCE(?,max_post_age_days)
         WHERE id=?`,
       args: [
         name || null, description || null,
@@ -232,7 +234,7 @@ router.patch("/:id", authMiddleware, requirePermission("campaigns"), async (req,
         captions !== undefined ? captions : null,
         video_guidelines !== undefined ? video_guidelines : null,
         int(daily_quota), num(low_cpm), int(monthly_quota), num(monthly_bonus),
-        int(duration_days), int(max_per_day),
+        int(duration_days), int(max_per_day), int(max_post_age_days),
         req.params.id,
       ],
     });

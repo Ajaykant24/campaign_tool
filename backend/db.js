@@ -88,11 +88,19 @@ const initDb = async () => {
   // Auto-close deadline (days from creation) + hard per-account daily submission cap
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN duration_days INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN max_per_day INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
+  // Freshness window: reject clips whose original platform post date is older than
+  // this many days (0 = no deadline). Instagram is auto-verified; other platforms
+  // use the post date the clipper enters at submit time.
+  try { await db.execute("ALTER TABLE campaigns ADD COLUMN max_post_age_days INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN last_view_update DATETIME"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN ext_status TEXT NOT NULL DEFAULT 'not_submitted'"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN social_account_id INTEGER"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN payment_status TEXT NOT NULL DEFAULT 'unpaid'"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN paid_at DATETIME"); } catch (_) {}
+  // The clip's original platform post date (ISO). Set at submit time when a
+  // campaign has a freshness deadline — auto-detected for Instagram, or entered
+  // by the clipper for other platforms. NULL when unknown / no deadline.
+  try { await db.execute("ALTER TABLE submissions ADD COLUMN posted_at DATETIME"); } catch (_) {}
   // Payment records: link auto-generated records to a campaign + track origin & clip count
   try { await db.execute("ALTER TABLE payment_records ADD COLUMN campaign_id INTEGER"); } catch (_) {}
   try { await db.execute("ALTER TABLE payment_records ADD COLUMN source TEXT NOT NULL DEFAULT 'manual'"); } catch (_) {}
@@ -213,7 +221,7 @@ const seedAdmin = async () => {
 };
 
 // Bump this whenever initDb() gains a new migration so it re-runs once.
-const SCHEMA_VERSION = 11;
+const SCHEMA_VERSION = 12;
 
 // Run schema init + admin seeding exactly once per process. On a warm DB the
 // fast path is just 2 cheap queries (ensure _meta + read version), so cold

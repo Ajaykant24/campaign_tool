@@ -7,6 +7,7 @@ const { fetchViews } = require("../services/viewFetcher");
 const { trackSubmission } = require("../services/viewTracker");
 const { resyncIfSettled } = require("../services/paymentSync");
 const { applyTieredEarnings } = require("../services/earnings");
+const { buildPostAgeChecker } = require("../services/postAge");
 const { createNotification, notifyRole } = require("../services/notify");
 
 // Resolve a submission's campaign id and, if that campaign was already settled
@@ -82,7 +83,7 @@ router.post("/check-url", authMiddleware, async (req, res) => {
 router.get("/", authMiddleware, async (req, res) => {
   const { status, campaign_id, sort } = req.query;
   let sql = `
-    SELECT s.id, s.video_url, s.title, s.views, s.status, s.admin_note, s.submitted_at, s.reviewed_at,
+    SELECT s.id, s.video_url, s.title, s.views, s.status, s.admin_note, s.submitted_at, s.reviewed_at, s.posted_at,
       s.last_view_update, s.ext_status, s.payment_status, s.paid_at, s.clipper_id, s.campaign_id, s.social_account_id,
       u.name as clipper_name, u.email as clipper_email,
       c.name as campaign_name, c.cpm, c.flat_rate, c.payment_type, c.min_views, c.status as campaign_status,
@@ -143,7 +144,7 @@ async function dailyCap(clipperId, campaignId, campaign) {
 
 // Submit a clip
 router.post("/", authMiddleware, async (req, res) => {
-  const { campaign_id, video_url, title, social_account_id } = req.body;
+  const { campaign_id, video_url, title, social_account_id, posted_at } = req.body;
   if (!campaign_id || !video_url)
     return res.status(400).json({ error: "Campaign and video URL are required" });
 
@@ -197,6 +198,17 @@ router.post("/", authMiddleware, async (req, res) => {
       return res.status(403).json({ error: `@${sa.rows[0].username} isn't verified yet. Verify it in Settings → Social Accounts before submitting from it.` });
   }
 
+  // Freshness deadline: reject a clip posted too long ago (Instagram auto-checked,
+  // other platforms use the clipper-entered date). No-op when the campaign has no
+  // deadline, so ordinary campaigns pay zero overhead.
+  let resolvedPostedAt = null;
+  const ageChecker = await buildPostAgeChecker(campRes.rows[0], social_account_id || null);
+  if (ageChecker) {
+    const verdict = ageChecker.check(cleanUrl, posted_at || null);
+    if (!verdict.ok) return res.status(400).json({ error: verdict.reason });
+    resolvedPostedAt = verdict.postedAt;
+  }
+
   // Per-campaign, per-clipper daily cap (default 20).
   const { cap, remaining } = await dailyCap(req.user.id, campaign_id, campRes.rows[0]);
   if (remaining <= 0) {
@@ -207,8 +219,8 @@ router.post("/", authMiddleware, async (req, res) => {
   const initialStatus = campRes.rows[0].approval_type === "direct" ? "approved" : "pending";
 
   const result = await db.execute({
-    sql: "INSERT INTO submissions (clipper_id, campaign_id, video_url, title, views, status, social_account_id) VALUES (?, ?, ?, ?, 0, ?, ?)",
-    args: [req.user.id, campaign_id, cleanUrl, title || "", initialStatus, social_account_id || null]
+    sql: "INSERT INTO submissions (clipper_id, campaign_id, video_url, title, views, status, social_account_id, posted_at) VALUES (?, ?, ?, ?, 0, ?, ?, ?)",
+    args: [req.user.id, campaign_id, cleanUrl, title || "", initialStatus, social_account_id || null, resolvedPostedAt]
   });
 
   const newId = Number(result.lastInsertRowid);
@@ -231,7 +243,7 @@ router.post("/", authMiddleware, async (req, res) => {
 // Bulk submit — accept many clip URLs at once. Submits every valid URL and
 // reports which were skipped (duplicate / over the daily cap). No title.
 router.post("/bulk", authMiddleware, async (req, res) => {
-  const { campaign_id, video_urls } = req.body;
+  const { campaign_id, video_urls, posted_dates } = req.body;
   if (!campaign_id || !Array.isArray(video_urls) || !video_urls.length)
     return res.status(400).json({ error: "Campaign and at least one video URL are required" });
 
@@ -249,6 +261,12 @@ router.post("/bulk", authMiddleware, async (req, res) => {
   const { cap, remaining } = await dailyCap(req.user.id, campaign_id, campaign);
   const initialStatus = campaign.approval_type === "direct" ? "approved" : "pending";
 
+  // Freshness deadline checker (Instagram media map fetched once for the whole
+  // batch). null when the campaign has no deadline. `posted_dates` maps a URL to
+  // the clipper-entered post date, used for non-Instagram clips.
+  const ageChecker = await buildPostAgeChecker(campaign, null);
+  const manualDate = (url) => (posted_dates && typeof posted_dates === "object" ? posted_dates[url] : null) || null;
+
   const seen = new Set();
   const skipped = [];
   const insertedIds = [];
@@ -265,12 +283,20 @@ router.post("/bulk", authMiddleware, async (req, res) => {
     const dupGlobal = await db.execute({ sql: "SELECT id FROM submissions WHERE clipper_id = ? AND video_url = ?", args: [req.user.id, url] });
     if (dupGlobal.rows.length) { skipped.push({ url, reason: "Already submitted (another campaign)" }); continue; }
 
+    // Freshness deadline — too-old clips are skipped regardless of the daily budget.
+    let postedAt = null;
+    if (ageChecker) {
+      const verdict = ageChecker.check(url, manualDate(url));
+      if (!verdict.ok) { skipped.push({ url, reason: verdict.reason }); continue; }
+      postedAt = verdict.postedAt;
+    }
+
     // Only genuinely-new URLs count against the daily budget.
     if (accepted >= remaining) { skipped.push({ url, reason: "Daily limit reached" }); continue; }
 
     const ins = await db.execute({
-      sql: "INSERT INTO submissions (clipper_id, campaign_id, video_url, title, views, status, social_account_id) VALUES (?, ?, ?, '', 0, ?, NULL)",
-      args: [req.user.id, campaign_id, url, initialStatus],
+      sql: "INSERT INTO submissions (clipper_id, campaign_id, video_url, title, views, status, social_account_id, posted_at) VALUES (?, ?, ?, '', 0, ?, NULL, ?)",
+      args: [req.user.id, campaign_id, url, initialStatus, postedAt],
     });
     const id = Number(ins.lastInsertRowid);
     insertedIds.push(id);

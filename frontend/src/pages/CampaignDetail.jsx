@@ -29,14 +29,20 @@ export default function CampaignDetail() {
   const [copied, setCopied] = useState(false);
   const [showSubmit, setShowSubmit] = useState(false);
   const [urls, setUrls] = useState([""]);
+  const [dates, setDates] = useState([""]); // parallel per-row post date (non-IG, when a deadline is set)
   const [submitting, setSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState("");
   const [submitError, setSubmitError] = useState("");
   const [skippedList, setSkippedList] = useState([]);
 
   const setUrlAt = (i, v) => setUrls((u) => u.map((x, idx) => (idx === i ? v : x)));
-  const addUrl = () => setUrls((u) => [...u, ""]);
-  const removeUrl = (i) => setUrls((u) => (u.length > 1 ? u.filter((_, idx) => idx !== i) : u));
+  const setDateAt = (i, v) => setDates((d) => d.map((x, idx) => (idx === i ? v : x)));
+  const addUrl = () => { setUrls((u) => [...u, ""]); setDates((d) => [...d, ""]); };
+  const removeUrl = (i) => {
+    if (urls.length <= 1) return;
+    setUrls((u) => u.filter((_, idx) => idx !== i));
+    setDates((d) => d.filter((_, idx) => idx !== i));
+  };
 
   const loadData = () =>
     Promise.all([
@@ -70,14 +76,18 @@ export default function CampaignDetail() {
     setSubmitError(""); setSubmitSuccess(""); setSkippedList([]);
     const list = urls.map((u) => u.trim()).filter(Boolean);
     if (!list.length) return setSubmitError("Add at least one video URL");
+    // Post dates the clipper entered (used for the freshness deadline on non-IG clips).
+    const posted_dates = {};
+    urls.forEach((u, i) => { const url = u.trim(); if (url && dates[i]) posted_dates[url] = dates[i]; });
     setSubmitting(true);
     try {
-      const res = await api.post("/submissions/bulk", { campaign_id: parseInt(id), video_urls: list });
+      const res = await api.post("/submissions/bulk", { campaign_id: parseInt(id), video_urls: list, posted_dates });
       const { submitted, skipped } = res.data;
       setSkippedList(skipped || []);
       if (submitted > 0) {
         setSubmitSuccess(`${submitted} clip${submitted !== 1 ? "s" : ""} submitted! Views are tracked automatically.${skipped?.length ? ` ${skipped.length} skipped.` : ""}`);
         setUrls([""]);
+        setDates([""]);
         const subRes = await api.get(`/campaigns/${id}/submissions`);
         setSubmissions(subRes.data);
       } else {
@@ -115,6 +125,12 @@ export default function CampaignDetail() {
   const usedToday = submissions.filter((s) => s.status !== "rejected" && istDayStr(s.submitted_at) === istDayStr(null)).length;
   const remainingToday = Math.max(0, dailyCap - usedToday);
   const readyCount = urls.filter((u) => u.trim()).length;
+
+  // Freshness deadline (days). Instagram is auto-checked server-side; other
+  // platforms need the clipper to enter each clip's post date.
+  const maxPostAge = Number(campaign.max_post_age_days) || 0;
+  const isIG = (u) => /instagram\.com/i.test(u);
+  const todayStr = new Date().toISOString().slice(0, 10);
 
   const handleCopy = () => {
     navigator.clipboard.writeText(campaign.screen_text || "");
@@ -292,22 +308,41 @@ export default function CampaignDetail() {
               <span className="text-[var(--text-dim)]">{readyCount} ready</span>
             </div>
 
-            {urls.map((u, i) => (
-              <div key={i} className="flex items-center gap-2">
-                <input
-                  placeholder="https://www.instagram.com/reel/..."
-                  value={u}
-                  onChange={(e) => setUrlAt(i, e.target.value)}
-                  className="flex-1"
-                />
-                {urls.length > 1 && (
-                  <button onClick={() => removeUrl(i)} title="Remove"
-                    className="p-2 text-[var(--text-dim)] hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors flex-shrink-0">
-                    <X size={15} />
-                  </button>
-                )}
+            {maxPostAge > 0 && (
+              <div className="p-2.5 rounded-lg bg-[#FF6B00]/8 border border-[#FF6B00]/20 text-[11px] text-[var(--text-muted)] flex items-start gap-1.5">
+                <Clock size={12} className="text-[#FF6B00] flex-shrink-0 mt-0.5" />
+                <span>Clips must be posted within the last {maxPostAge} day{maxPostAge !== 1 ? "s" : ""}. Instagram is checked automatically; for other platforms, add each clip's post date below.</span>
               </div>
-            ))}
+            )}
+
+            {urls.map((u, i) => {
+              const needDate = maxPostAge > 0 && u.trim() && !isIG(u);
+              return (
+                <div key={i} className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <input
+                      placeholder="https://www.instagram.com/reel/..."
+                      value={u}
+                      onChange={(e) => setUrlAt(i, e.target.value)}
+                      className="flex-1"
+                    />
+                    {urls.length > 1 && (
+                      <button onClick={() => removeUrl(i)} title="Remove"
+                        className="p-2 text-[var(--text-dim)] hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors flex-shrink-0">
+                        <X size={15} />
+                      </button>
+                    )}
+                  </div>
+                  {needDate && (
+                    <div className="flex items-center gap-2 pl-1">
+                      <span className="text-[10px] text-[var(--text-dim)] whitespace-nowrap">Posted on</span>
+                      <input type="date" max={todayStr} value={dates[i] || ""}
+                        onChange={(e) => setDateAt(i, e.target.value)} className="text-xs flex-1" />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
 
             <button
               onClick={addUrl}
