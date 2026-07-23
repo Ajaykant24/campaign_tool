@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { Outlet, NavLink, useNavigate, Link } from "react-router-dom";
-import { LayoutDashboard, Video, Megaphone, Users, LogOut, Settings, User, Menu, X, CreditCard, AtSign, BarChart2, Database, Sun, Moon } from "lucide-react";
+import { LayoutDashboard, Video, Megaphone, Users, LogOut, Settings, User, Menu, X, CreditCard, AtSign, BarChart2, Database, Sun, Moon, RefreshCw } from "lucide-react";
 import { clearCache } from "../utils/cache";
 import { hasPerm } from "../utils/perms";
 import { getTheme, toggleTheme } from "../utils/theme";
@@ -16,6 +16,27 @@ function ThemeToggle() {
       <span className="w-9 h-9 rounded-lg border border-[var(--border)] flex items-center justify-center text-[var(--text)]">
         {theme === "dark" ? <Moon size={16} /> : <Sun size={16} />}
       </span>
+    </button>
+  );
+}
+
+// Manual refresh — the installed PWA has no pull-to-refresh, so this gives an
+// explicit way to pull fresh data. Clears the in-app (session) cache so no stale
+// list is shown, then hard-reloads. The service worker already bypasses the
+// cache for /api/ calls and is network-first for the shell, so the reload pulls
+// current data from the server.
+function RefreshButton() {
+  const [spinning, setSpinning] = useState(false);
+  const refresh = () => {
+    if (spinning) return;
+    setSpinning(true);
+    clearCache();
+    setTimeout(() => window.location.reload(), 150); // let the spin show first
+  };
+  return (
+    <button onClick={refresh} aria-label="Refresh" title="Refresh data"
+      className="text-[var(--text-muted)] hover:text-[var(--text-strong)] p-1 transition-colors">
+      <RefreshCw size={19} className={spinning ? "animate-spin" : ""} />
     </button>
   );
 }
@@ -129,7 +150,7 @@ function ClipperLayout({ user, logout }) {
           <div className="w-7 h-7 rounded-lg bg-[#FF6B00] flex items-center justify-center text-xs font-bold text-white">C</div>
           <span className="font-bold text-sm text-[var(--text-strong)] tracking-wide">Campaign</span>
         </div>
-        <div className="ml-auto"><NotificationBell /></div>
+        <div className="ml-auto flex items-center gap-1.5"><RefreshButton /><NotificationBell /></div>
       </header>
 
       {/* Backdrop — mobile only */}
@@ -241,7 +262,10 @@ function ClipperLayout({ user, logout }) {
               </NavLink>
             ))}
             </div>
-            <div className="hidden md:block flex-shrink-0"><NotificationBell /></div>
+            <div className="flex items-center gap-1.5 flex-shrink-0">
+              <RefreshButton />
+              <div className="hidden md:block"><NotificationBell /></div>
+            </div>
           </div>
         </div>
 
@@ -278,7 +302,7 @@ function AdminLayout({ user, logout }) {
           <div className="w-7 h-7 rounded-lg bg-[#FF6B00] flex items-center justify-center text-xs font-bold text-white">C</div>
           <span className="font-bold text-sm text-[var(--text-strong)] tracking-wide">Campaign</span>
         </div>
-        <div className="ml-auto"><NotificationBell /></div>
+        <div className="ml-auto flex items-center gap-1.5"><RefreshButton /><NotificationBell /></div>
       </header>
 
       {/* Backdrop (mobile only, when drawer open) */}
@@ -332,8 +356,9 @@ function AdminLayout({ user, logout }) {
         </div>
       </aside>
 
-      {/* Desktop: floating bell (admin main has no header row) */}
-      <div className="hidden md:block fixed top-3 right-4 z-40">
+      {/* Desktop: floating refresh + bell (admin main has no header row) */}
+      <div className="hidden md:flex items-center gap-1.5 fixed top-3 right-4 z-40">
+        <RefreshButton />
         <NotificationBell />
       </div>
 
