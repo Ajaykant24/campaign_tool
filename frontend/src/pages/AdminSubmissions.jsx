@@ -522,6 +522,25 @@ function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queue
   const [extSaving, setExtSaving] = useState(false);
   const inputRef = useRef(null);
 
+  // Tap-vs-scroll guard: on a touch screen, dragging a finger over a row to
+  // scroll would otherwise fire the row's click and open/mark the wrong clip.
+  // Record where the press started and only treat it as a real tap (→ open the
+  // review) when the finger barely moved. A scroll drag moves > threshold and is
+  // ignored, so scrolling never changes which clip is marked reviewed.
+  const downRef = useRef(null);
+  const MOVE_THRESHOLD = 12; // px
+  const handleDown = (e) => { downRef.current = { x: e.clientX, y: e.clientY }; };
+  const handleRowClick = (e) => {
+    const d = downRef.current;
+    downRef.current = null;
+    if (d) {
+      const dx = Math.abs(e.clientX - d.x);
+      const dy = Math.abs(e.clientY - d.y);
+      if (dx > MOVE_THRESHOLD || dy > MOVE_THRESHOLD) return; // was a scroll/drag
+    }
+    onClick();
+  };
+
   const statusIcon = {
     pending: <Clock size={14} className="text-yellow-400" />,
     approved: <CheckCircle size={14} className="text-green-400" />,
@@ -632,10 +651,10 @@ function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queue
   };
 
   return (
-    <div onClick={onClick}
+    <div onPointerDown={handleDown} onClick={handleRowClick}
       className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-all group ${
         lastOpened
-          ? "bg-[#FF6B00]/10 border-[#FF6B00] ring-2 ring-[#FF6B00] ring-offset-2 ring-offset-[var(--bg)]"
+          ? "bg-[#FF6B00]/15 border-2 border-[#FF6B00] ring-4 ring-[#FF6B00]/60 ring-offset-2 ring-offset-[var(--bg)] shadow-lg shadow-[#FF6B00]/20"
           : isSelected
             ? "bg-[#FF6B00]/5 border-[#FF6B00]/40"
             : queueMode
