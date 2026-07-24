@@ -20,6 +20,17 @@ export default function AdminSubmissions() {
   const [campaignFilter, setCampaignFilter] = useState(searchParams.get("campaign") || "all");
   const [clipperFilter, setClipperFilter] = useState("all");
   const [selected, setSelected] = useState(null);
+  // The last clip the admin opened to review — kept highlighted (bold border)
+  // until they open another one, and persisted so it survives a reload / reopen.
+  const [lastOpenedId, setLastOpenedId] = useState(() => {
+    const v = localStorage.getItem("ct_last_reviewed");
+    return v ? Number(v) : null;
+  });
+  const openReview = (sub) => {
+    setSelected(sub);
+    setLastOpenedId(sub.id);
+    try { localStorage.setItem("ct_last_reviewed", String(sub.id)); } catch (_) {}
+  };
   const [syncing, setSyncing] = useState(false);
   const [syncResult, setSyncResult] = useState(null);
   const [skippingAll, setSkippingAll] = useState(false);
@@ -468,11 +479,12 @@ export default function AdminSubmissions() {
               <SubmissionRow
                 key={sub.id}
                 sub={sub}
-                onClick={() => setSelected(sub)}
+                onClick={() => openReview(sub)}
                 onViewsUpdated={onViewsUpdated}
                 onExtStatusUpdated={onExtStatusUpdated}
                 queueMode={activeTab === "queue"}
                 isSelected={selectedIds.has(sub.id)}
+                lastOpened={lastOpenedId === sub.id}
                 onToggleSelect={toggleSelect}
               />
             ))}
@@ -503,7 +515,7 @@ export default function AdminSubmissions() {
   );
 }
 
-function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queueMode, isSelected, onToggleSelect }) {
+function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queueMode, isSelected, lastOpened, onToggleSelect }) {
   const [editing, setEditing] = useState(false);
   const [viewVal, setViewVal] = useState(String(sub.views));
   const [saving, setSaving] = useState(false);
@@ -622,11 +634,13 @@ function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queue
   return (
     <div onClick={onClick}
       className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-all group ${
-        isSelected
-          ? "bg-[#FF6B00]/5 border-[#FF6B00]/40"
-          : queueMode
-            ? "bg-[var(--surface)] border-[#FF6B00]/20 hover:border-[#FF6B00]/50"
-            : "bg-[var(--surface)] border-[var(--border)] hover:border-[#FF6B00]/40"
+        lastOpened
+          ? "bg-[#FF6B00]/10 border-[#FF6B00] ring-2 ring-[#FF6B00] ring-offset-2 ring-offset-[var(--bg)]"
+          : isSelected
+            ? "bg-[#FF6B00]/5 border-[#FF6B00]/40"
+            : queueMode
+              ? "bg-[var(--surface)] border-[#FF6B00]/20 hover:border-[#FF6B00]/50"
+              : "bg-[var(--surface)] border-[var(--border)] hover:border-[#FF6B00]/40"
       }`}>
 
       {/* Checkbox — all non-rejected rows are selectable for bulk actions */}
@@ -643,8 +657,13 @@ function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queue
       )}
 
       <div className="flex-1 min-w-0">
-        <div className="text-sm font-medium text-[var(--text-strong)] group-hover:text-[#FF6B00] transition-colors truncate">
-          {sub.title || "Untitled Video"}
+        <div className="flex items-center gap-1.5 min-w-0">
+          <div className={`text-sm font-medium transition-colors truncate ${lastOpened ? "text-[#FF6B00] font-semibold" : "text-[var(--text-strong)] group-hover:text-[#FF6B00]"}`}>
+            {sub.title || "Untitled Video"}
+          </div>
+          {lastOpened && (
+            <span className="flex-shrink-0 text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-[#FF6B00] text-white">Reviewed</span>
+          )}
         </div>
         <div className="text-xs text-[var(--text-dim)] flex items-center gap-1.5 flex-wrap">
           <span>{sub.clipper_name}</span>
