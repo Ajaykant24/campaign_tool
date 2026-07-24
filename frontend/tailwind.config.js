@@ -1,6 +1,11 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
+  // Only apply hover: styles on devices that truly support hover (desktop mouse).
+  // On touch screens the browser leaves :hover "stuck" on the last-tapped element
+  // until you tap elsewhere, which made a scrolled-past submission row keep an
+  // orange hover-border and look "selected". This scopes hover to real pointers.
+  future: { hoverOnlyWhenSupported: true },
   theme: {
     extend: {
       colors: {

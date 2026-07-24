@@ -654,7 +654,7 @@ function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queue
     <div onPointerDown={handleDown} onClick={handleRowClick}
       className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-all group ${
         lastOpened
-          ? "bg-[#FF6B00]/15 border-2 border-[#FF6B00] ring-4 ring-[#FF6B00]/60 ring-offset-2 ring-offset-[var(--bg)] shadow-lg shadow-[#FF6B00]/20"
+          ? "bg-[#FF6B00]/15 border-2 border-[#FF6B00] ring-4 ring-[#FF6B00] ring-offset-2 ring-offset-[var(--bg)] shadow-lg shadow-[#FF6B00]/30"
           : isSelected
             ? "bg-[#FF6B00]/5 border-[#FF6B00]/40"
             : queueMode
