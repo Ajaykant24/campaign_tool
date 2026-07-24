@@ -20,16 +20,27 @@ export default function AdminSubmissions() {
   const [campaignFilter, setCampaignFilter] = useState(searchParams.get("campaign") || "all");
   const [clipperFilter, setClipperFilter] = useState("all");
   const [selected, setSelected] = useState(null);
-  // The last clip the admin opened to review — kept highlighted (bold border)
-  // until they open another one, and persisted so it survives a reload / reopen.
+  // The clip the admin last tapped the "open video" link for (to go check it on
+  // Instagram/etc) — kept highlighted (bold border) so they can find it again
+  // after scrolling back. Persisted so it survives a reload. It's NOT set by
+  // opening the review sheet — only by the link tap, since that's the actual
+  // "which one was I checking" action. It clears itself automatically once that
+  // clip is approved/rejected, since at that point there's nothing left to
+  // come back to.
   const [lastOpenedId, setLastOpenedId] = useState(() => {
     const v = localStorage.getItem("ct_last_reviewed");
     return v ? Number(v) : null;
   });
-  const openReview = (sub) => {
-    setSelected(sub);
-    setLastOpenedId(sub.id);
-    try { localStorage.setItem("ct_last_reviewed", String(sub.id)); } catch (_) {}
+  const markOpened = (id) => {
+    setLastOpenedId(id);
+    try { localStorage.setItem("ct_last_reviewed", String(id)); } catch (_) {}
+  };
+  const clearOpened = (id) => {
+    setLastOpenedId((prev) => {
+      if (prev !== id) return prev;
+      try { localStorage.removeItem("ct_last_reviewed"); } catch (_) {}
+      return null;
+    });
   };
   const [syncing, setSyncing] = useState(false);
   const [syncResult, setSyncResult] = useState(null);
@@ -113,6 +124,7 @@ export default function AdminSubmissions() {
     try {
       await Promise.all(ids.map((id) => api.patch(`/submissions/${id}/review`, { status: "approved" })));
       setSubmissions((prev) => prev.map((s) => ids.includes(s.id) ? { ...s, status: "approved" } : s));
+      ids.forEach(clearOpened);
     } catch {}
     setBulkSaving(false);
   };
@@ -146,6 +158,7 @@ export default function AdminSubmissions() {
     setSubmissions((prev) =>
       prev.map((s) => s.id === id ? { ...s, status, admin_note: note } : s)
     );
+    clearOpened(id);
   };
 
   const onViewsUpdated = (id, views) => {
@@ -479,7 +492,8 @@ export default function AdminSubmissions() {
               <SubmissionRow
                 key={sub.id}
                 sub={sub}
-                onClick={() => openReview(sub)}
+                onClick={() => setSelected(sub)}
+                onOpenLink={() => markOpened(sub.id)}
                 onViewsUpdated={onViewsUpdated}
                 onExtStatusUpdated={onExtStatusUpdated}
                 queueMode={activeTab === "queue"}
@@ -509,13 +523,14 @@ export default function AdminSubmissions() {
           onClose={() => setSelected(null)}
           onReviewed={onReviewed}
           onViewsUpdated={onViewsUpdated}
+          onOpenLink={() => markOpened(selected.id)}
         />
       )}
     </div>
   );
 }
 
-function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queueMode, isSelected, lastOpened, onToggleSelect }) {
+function SubmissionRow({ sub, onClick, onOpenLink, onViewsUpdated, onExtStatusUpdated, queueMode, isSelected, lastOpened, onToggleSelect }) {
   const [editing, setEditing] = useState(false);
   const [viewVal, setViewVal] = useState(String(sub.views));
   const [saving, setSaving] = useState(false);
@@ -523,10 +538,10 @@ function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queue
   const inputRef = useRef(null);
 
   // Tap-vs-scroll guard: on a touch screen, dragging a finger over a row to
-  // scroll would otherwise fire the row's click and open/mark the wrong clip.
-  // Record where the press started and only treat it as a real tap (→ open the
-  // review) when the finger barely moved. A scroll drag moves > threshold and is
-  // ignored, so scrolling never changes which clip is marked reviewed.
+  // scroll would otherwise fire the row's click and pop open the review sheet
+  // for whatever row the finger passed over. Record where the press started and
+  // only treat it as a real tap (→ open the review sheet) when the finger barely
+  // moved. A scroll drag moves > threshold and is ignored.
   const downRef = useRef(null);
   const MOVE_THRESHOLD = 12; // px
   const handleDown = (e) => { downRef.current = { x: e.clientX, y: e.clientY }; };
@@ -681,7 +696,7 @@ function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queue
             {sub.title || "Untitled Video"}
           </div>
           {lastOpened && (
-            <span className="flex-shrink-0 text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-[#FF6B00] text-white">Reviewed</span>
+            <span className="flex-shrink-0 text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-[#FF6B00] text-white">Checked</span>
           )}
         </div>
         <div className="text-xs text-[var(--text-dim)] flex items-center gap-1.5 flex-wrap">
@@ -725,11 +740,12 @@ function SubmissionRow({ sub, onClick, onViewsUpdated, onExtStatusUpdated, queue
       {extBadge()}
       {rowRight()}
 
-      {/* Open video link */}
+      {/* Open video link — tapping this (not the row) is what marks the clip as
+          "the one I'm checking", so it stays found after scrolling away and back. */}
       {sub.video_url && (
         <a href={sub.video_url} target="_blank" rel="noreferrer"
-          onClick={(e) => e.stopPropagation()}
-          title="Open video"
+          onClick={(e) => { e.stopPropagation(); onOpenLink(); }}
+          title="Open video — marks this clip so you can find it again"
           className="flex-shrink-0 p-1.5 rounded-lg text-[var(--text-dim)] hover:text-[var(--text-strong)] hover:bg-[var(--border)] transition-all sm:opacity-0 sm:group-hover:opacity-100">
           <ExternalLink size={14} />
         </a>

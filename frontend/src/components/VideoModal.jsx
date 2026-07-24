@@ -9,7 +9,7 @@ const statusColors = {
   rejected: "badge-rejected",
 };
 
-export default function VideoModal({ submission, onClose, onReviewed, onViewsUpdated }) {
+export default function VideoModal({ submission, onClose, onReviewed, onViewsUpdated, onOpenLink }) {
   const [note, setNote] = useState(submission.admin_note || "");
   const [manualViews, setManualViews] = useState(submission.views || 0);
   const [loading, setLoading] = useState(false);
@@ -100,8 +100,9 @@ export default function VideoModal({ submission, onClose, onReviewed, onViewsUpd
             </div>
           </div>
 
-          {/* Open video */}
+          {/* Open video — marks this clip so its row is found again after scrolling back */}
           <a href={submission.video_url} target="_blank" rel="noreferrer"
+            onClick={() => onOpenLink && onOpenLink()}
             className="flex items-center gap-3 p-3 rounded-xl bg-[var(--bg)] border border-[var(--border)] hover:border-[#FF6B00]/50 transition-colors group">
             <div className="w-9 h-9 rounded-lg bg-[#FF6B00]/10 flex items-center justify-center flex-shrink-0">
               <ExternalLink size={16} className="text-[#FF6B00]" />
