@@ -166,21 +166,24 @@ function CampaignCard({ campaign: c, gradient, onClick, dim }) {
         )}
       </div>
 
-      {/* Bottom content */}
+      {/* Bottom content — this card's background is always a dark gradient/image
+          regardless of the app's light/dark theme, so its text stays fixed
+          white/light rather than following the theme text tokens (which flip to
+          dark navy in light mode and were unreadable here). */}
       <div className="relative z-10 p-3.5">
-        <div className="text-[var(--text-strong)] font-semibold text-sm leading-tight mb-1 group-hover:text-[#FF9900] transition-colors">
+        <div className="text-white font-semibold text-sm leading-tight mb-1 group-hover:text-[#FF9900] transition-colors" style={{ textShadow: "0 1px 3px rgba(0,0,0,0.5)" }}>
           {c.name}
         </div>
-        <div className="text-[#FF6B00] text-xs font-medium mb-2.5">
+        <div className="text-[#FFB65C] text-xs font-medium mb-2.5">
           {rateLabel}
         </div>
 
         {/* Progress bar */}
-        <div className="progress-bar mb-1.5">
-          <div className="progress-fill" style={{ width: `${progress}%` }} />
+        <div className="h-1.5 rounded-full overflow-hidden mb-1.5" style={{ background: "rgba(255,255,255,0.15)" }}>
+          <div className="h-full rounded-full" style={{ width: `${progress}%`, background: "linear-gradient(90deg,#FF6B00,#FF9900)" }} />
         </div>
 
-        <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)]">
+        <div className="flex items-center justify-between text-[10px] text-white/70">
           <span className="flex items-center gap-1">
             <Eye size={10} />
             {(c.total_views || 0).toLocaleString()} views
