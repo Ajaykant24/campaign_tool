@@ -9,6 +9,7 @@ export default function AdminPayments() {
   const [users, setUsers] = useState([]);
   const [campaigns, setCampaigns] = useState([]);
   const [filterClipperId, setFilterClipperId] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(empty);
@@ -116,8 +117,14 @@ export default function AdminPayments() {
     fetchRecords();
   };
 
-  const totalPending = records.filter((r) => r.status === "pending").reduce((a, r) => a + parseFloat(r.earning), 0);
-  const totalCompleted = records.filter((r) => r.status === "completed").reduce((a, r) => a + parseFloat(r.earning), 0);
+  const pendingRecords = records.filter((r) => r.status === "pending");
+  const completedRecords = records.filter((r) => r.status === "completed");
+  const totalPending = pendingRecords.reduce((a, r) => a + parseFloat(r.earning), 0);
+  const totalCompleted = completedRecords.reduce((a, r) => a + parseFloat(r.earning), 0);
+
+  const filteredRecords = statusFilter === "all" ? records
+    : statusFilter === "pending" ? pendingRecords
+    : completedRecords;
 
   const newStatusLabel = confirmRecord?.status === "completed" ? "Pending" : "Completed";
   const newStatusColor = confirmRecord?.status === "completed" ? "text-yellow-400" : "text-green-400";
@@ -178,20 +185,33 @@ export default function AdminPayments() {
         </button>
       </div>
 
-      {/* Summary */}
+      {/* Summary — tap a card to filter the table by that status */}
       <div className="grid grid-cols-2 gap-4 mb-4">
-        <div className="card">
+        <button onClick={() => setStatusFilter(statusFilter === "pending" ? "all" : "pending")}
+          className={`card text-left transition-all ${statusFilter === "pending" ? "border-[#e3b341]" : "hover:border-[var(--text-dim)]"}`}>
           <div className="text-xs text-[var(--text-muted)] uppercase tracking-wider mb-1">Pending</div>
           <div className="text-2xl font-bold text-[#e3b341] font-mono">₹{totalPending.toFixed(2)}</div>
-        </div>
-        <div className="card">
+        </button>
+        <button onClick={() => setStatusFilter(statusFilter === "completed" ? "all" : "completed")}
+          className={`card text-left transition-all ${statusFilter === "completed" ? "border-green-400" : "hover:border-[var(--text-dim)]"}`}>
           <div className="text-xs text-[var(--text-muted)] uppercase tracking-wider mb-1">Completed</div>
           <div className="text-2xl font-bold text-green-400 font-mono">₹{totalCompleted.toFixed(2)}</div>
-        </div>
+        </button>
       </div>
 
-      {/* Filter */}
-      <div className="mb-4">
+      {/* Filters */}
+      <div className="flex flex-wrap items-center gap-3 mb-4">
+        <div className="flex gap-1 p-1 bg-[var(--surface)] border border-[var(--border)] rounded-xl w-fit">
+          {[
+            { key: "all", label: "All", count: records.length },
+            { key: "pending", label: "Pending", count: pendingRecords.length },
+            { key: "completed", label: "Completed", count: completedRecords.length },
+          ].map((t) => (
+            <button key={t.key} onClick={() => setStatusFilter(t.key)} className={`tab-pill ${statusFilter === t.key ? "active" : ""}`}>
+              {t.label} <span className={statusFilter === t.key ? "opacity-80" : "opacity-50"}>({t.count})</span>
+            </button>
+          ))}
+        </div>
         <select value={filterClipperId} onChange={handleFilterChange}
           className="w-full sm:w-64 bg-[var(--surface)] border border-[var(--border-strong)] rounded-lg px-3 py-2 text-sm text-[var(--text-strong)]">
           <option value="">All clippers</option>
@@ -277,8 +297,10 @@ export default function AdminPayments() {
       <div className="card overflow-x-auto">
         {loading ? (
           <div className="text-[var(--text-dim)] text-sm animate-pulse py-8 text-center">Loading...</div>
-        ) : records.length === 0 ? (
-          <div className="text-center py-12 text-[var(--text-dim)] text-sm">No payment records found.</div>
+        ) : filteredRecords.length === 0 ? (
+          <div className="text-center py-12 text-[var(--text-dim)] text-sm">
+            {records.length === 0 ? "No payment records found." : `No ${statusFilter} records found.`}
+          </div>
         ) : (
           <table className="w-full text-sm min-w-[760px]">
             <thead>
@@ -295,7 +317,7 @@ export default function AdminPayments() {
               </tr>
             </thead>
             <tbody>
-              {records.map((r) => (
+              {filteredRecords.map((r) => (
                 <tr key={r.id} className="border-b border-[var(--border)] last:border-0">
                   <td className="py-3 pr-4">
                     <div className="text-[var(--text)] text-xs font-medium">{r.clipper_name}</div>
