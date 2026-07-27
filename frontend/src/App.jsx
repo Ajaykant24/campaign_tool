@@ -23,13 +23,15 @@ import Layout from "./components/Layout";
 
 const getUser = getStoredUser;
 
-const ProtectedRoute = ({ children, adminOnly = false, clipperOnly = false }) => {
+const ProtectedRoute = ({ children, adminOnly = false }) => {
   const user = getUser();
   if (!user) return <Navigate to="/login" replace />;
   if (adminOnly && !isStaff(user)) return <Navigate to="/dashboard" replace />;
-  // Staff (admin/moderator) belong in the admin panel — keep them out of the
-  // clipper panel and its settings entirely.
-  if (clipperOnly && isStaff(user)) return <Navigate to="/admin" replace />;
+  // Note: the clipper panel does NOT block staff (admin/moderator). A moderator
+  // is often also a clipper — their own submissions/earnings still exist, they
+  // just weren't reachable before. They land in /admin by default but can
+  // switch into the clipper panel via the "Switch to Clipper" button without
+  // losing anything.
   return children;
 };
 
@@ -53,13 +55,15 @@ function AppRoutes() {
       api.post("/auth/refresh").then((res) => {
         localStorage.setItem("ct_token", res.data.token);
         localStorage.setItem("ct_user", JSON.stringify(res.data.user));
-        // If the role changed since last session (e.g. promoted to moderator),
-        // move them into the right panel: staff → admin, clipper → dashboard.
+        // A demoted user (moderator/admin → plain clipper) shouldn't linger in
+        // the admin panel — move them out. Staff, however, are free to be in
+        // either panel (they switch intentionally via the "Switch to
+        // Clipper"/"Switch to Admin" button), so they're never force-moved out
+        // of /dashboard anymore.
         const u = res.data.user;
         const staff = u && (u.role === "admin" || u.role === "moderator");
         const path = window.location.pathname;
-        if (staff && path.startsWith("/dashboard")) navigate("/admin", { replace: true });
-        else if (!staff && path.startsWith("/admin")) navigate("/dashboard", { replace: true });
+        if (!staff && path.startsWith("/admin")) navigate("/dashboard", { replace: true });
       }).catch(() => {});
     }
 
@@ -85,9 +89,11 @@ function AppRoutes() {
         <Route path="backup" element={<RequirePerm perm="backup"><AdminBackup /></RequirePerm>} />
       </Route>
 
-      {/* Clipper Routes */}
+      {/* Clipper Routes — open to staff too (see ProtectedRoute) so a
+          moderator/admin who is also a clipper can switch in and manage their
+          own submissions/earnings without losing anything. */}
       <Route path="/dashboard" element={
-        <ProtectedRoute clipperOnly>
+        <ProtectedRoute>
           <Layout role="clipper" />
         </ProtectedRoute>
       }>

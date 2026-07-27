@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import api from "../utils/api";
 import { clearCache } from "../utils/cache";
+import { isStaff } from "../utils/perms";
 
 export default function Login() {
   const [form, setForm] = useState({ email: "", password: "" });
@@ -18,7 +19,7 @@ export default function Login() {
       clearCache(); // drop any previous user's cached lists
       localStorage.setItem("ct_token", res.data.token);
       localStorage.setItem("ct_user", JSON.stringify(res.data.user));
-      navigate(res.data.user.role === "admin" ? "/admin" : "/dashboard", { replace: true });
+      navigate(isStaff(res.data.user) ? "/admin" : "/dashboard", { replace: true });
     } catch (err) {
       setError(err.response?.data?.error || "Login failed");
     } finally {

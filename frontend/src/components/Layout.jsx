@@ -1,8 +1,8 @@
 import { useState, useRef, useEffect } from "react";
 import { Outlet, NavLink, useNavigate, Link } from "react-router-dom";
-import { LayoutDashboard, Video, Megaphone, Users, LogOut, Settings, User, Menu, X, CreditCard, AtSign, BarChart2, Database, Sun, Moon, RefreshCw } from "lucide-react";
+import { LayoutDashboard, Video, Megaphone, Users, LogOut, Settings, User, Menu, X, CreditCard, AtSign, BarChart2, Database, Sun, Moon, RefreshCw, ArrowLeftRight } from "lucide-react";
 import { clearCache } from "../utils/cache";
-import { hasPerm } from "../utils/perms";
+import { hasPerm, isStaff } from "../utils/perms";
 import { getTheme, toggleTheme } from "../utils/theme";
 import NotificationBell from "./NotificationBell";
 
@@ -198,6 +198,12 @@ function ClipperLayout({ user, logout }) {
 
         {/* Sign out + theme */}
         <div className="px-3 pb-6 pt-1 border-t border-[var(--border)]" style={{ paddingBottom: "calc(1.5rem + env(safe-area-inset-bottom))" }}>
+          {isStaff(user) && (
+            <button onClick={() => { close(); navigate("/admin"); }}
+              className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-[#FF6B00] hover:bg-[#FF6B00]/10 w-full transition-all">
+              <ArrowLeftRight size={18} /> Switch to Admin
+            </button>
+          )}
           <button onClick={() => { close(); logout(); }}
             className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-red-500 hover:bg-red-500/10 w-full transition-all">
             <LogOut size={18} /> Sign out
@@ -235,6 +241,12 @@ function ClipperLayout({ user, logout }) {
             <div className="text-xs text-[var(--text)] font-medium truncate">{user.name}</div>
             <div className="text-xs text-[var(--text-dim)] truncate">{user.email}</div>
           </div>
+          {isStaff(user) && (
+            <button onClick={() => navigate("/admin")}
+              className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-[#FF6B00] hover:bg-[#FF6B00]/10 w-full transition-all">
+              <ArrowLeftRight size={16} /> <span>Switch to Admin</span>
+            </button>
+          )}
           <button onClick={logout}
             className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-[var(--text-muted)] hover:text-red-500 hover:bg-red-500/10 w-full transition-all">
             <LogOut size={16} /> <span>Logout</span>
@@ -281,6 +293,7 @@ function ClipperLayout({ user, logout }) {
 
 function AdminLayout({ user, logout }) {
   const [open, setOpen] = useState(false);
+  const navigate = useNavigate();
 
   // Close the drawer whenever the viewport grows to desktop size, so it can't
   // get stuck "open" with the backdrop showing after a rotate/resize.
@@ -349,6 +362,10 @@ function AdminLayout({ user, logout }) {
             <div className="text-xs text-[var(--text)] font-medium truncate">{user.name}</div>
             <div className="text-xs text-[var(--text-dim)] truncate">{user.email}</div>
           </div>
+          <button onClick={() => { setOpen(false); navigate("/dashboard"); }}
+            className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-[#FF6B00] hover:bg-[#FF6B00]/10 w-full transition-all">
+            <ArrowLeftRight size={16} /> <span>Switch to Clipper</span>
+          </button>
           <button onClick={logout} className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-[var(--text-muted)] hover:text-red-500 hover:bg-red-500/10 w-full transition-all">
             <LogOut size={16} /> <span>Logout</span>
           </button>
