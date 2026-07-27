@@ -8,6 +8,13 @@ const api = axios.create({ baseURL: API_BASE });
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem("ct_token");
   if (token) config.headers.Authorization = `Bearer ${token}`;
+  // A moderator/admin who switched into their own clipper panel should see
+  // exactly what a real clipper sees — their own data only, not everyone
+  // else's. The backend can't tell that from the JWT role alone (it's still
+  // "moderator"), so tag every request made while inside /dashboard.
+  if (window.location.pathname.startsWith("/dashboard")) {
+    config.headers["X-View-As"] = "clipper";
+  }
   return config;
 });
 

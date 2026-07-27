@@ -2,7 +2,15 @@ const express = require("express");
 const router = express.Router();
 const { db } = require("../db");
 const { authMiddleware, adminOnly, requireStaff, requirePermission } = require("../middleware/auth");
-const isStaff = (req) => req.user.role === "admin" || req.user.role === "moderator";
+// `X-View-As: clipper` is sent by the frontend whenever a staff user (also a
+// clipper) is browsing their own clipper panel via "Switch to Clipper" — in
+// that mode they must see exactly what a real clipper sees (their own data
+// only), not everyone's. This only governs READ-scoping/visibility below;
+// every write route is gated separately by requirePermission/adminOnly
+// middleware, which this header cannot bypass.
+const isStaff = (req) =>
+  (req.user.role === "admin" || req.user.role === "moderator") &&
+  req.headers["x-view-as"] !== "clipper";
 const { fetchViews } = require("../services/viewFetcher");
 const { trackSubmission } = require("../services/viewTracker");
 const { resyncIfSettled } = require("../services/paymentSync");
