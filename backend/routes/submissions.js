@@ -95,6 +95,7 @@ router.get("/", authMiddleware, async (req, res) => {
       s.last_view_update, s.ext_status, s.payment_status, s.paid_at, s.clipper_id, s.campaign_id, s.social_account_id,
       u.name as clipper_name, u.email as clipper_email,
       c.name as campaign_name, c.cpm, c.flat_rate, c.payment_type, c.min_views, c.status as campaign_status,
+      c.created_at as campaign_created_at,
       c.daily_quota, c.low_cpm, c.monthly_quota, c.monthly_bonus,
       ROUND(CASE
         WHEN c.min_views > 0 AND s.views < c.min_views THEN 0

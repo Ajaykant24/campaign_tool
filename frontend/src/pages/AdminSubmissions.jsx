@@ -209,17 +209,27 @@ export default function AdminSubmissions() {
   // picking one drills into that campaign's focused submission list.
   const showOverview = campaignFilter === "all" && activeTab !== "queue";
 
+  // Rank: active campaigns first (matches the Campaigns page), then the ones
+  // needing review / with more clips, and campaign creation date (newest
+  // first) as the final tiebreaker — so the order is stable and predictable
+  // instead of reshuffling every time a clip gets reviewed.
+  const CAMPAIGN_STATUS_RANK = { active: 0, paused: 1, closed: 2 };
   const campaignGroups = (() => {
     const m = {};
     submissions.forEach((s) => {
       const key = s.campaign_name || "—";
-      if (!m[key]) m[key] = { name: key, total: 0, pending: 0, approved: 0, rejected: 0, earned: 0, status: s.campaign_status };
+      if (!m[key]) m[key] = { name: key, total: 0, pending: 0, approved: 0, rejected: 0, earned: 0, status: s.campaign_status, createdAt: s.campaign_created_at };
       m[key].total++;
       if (s.status === "pending") m[key].pending++;
       else if (s.status === "approved") { m[key].approved++; m[key].earned += parseFloat(s.earnings || 0); }
       else if (s.status === "rejected") m[key].rejected++;
     });
-    return Object.values(m).sort((a, b) => b.pending - a.pending || b.total - a.total);
+    return Object.values(m).sort((a, b) =>
+      (CAMPAIGN_STATUS_RANK[a.status] ?? 1) - (CAMPAIGN_STATUS_RANK[b.status] ?? 1)
+      || b.pending - a.pending
+      || b.total - a.total
+      || new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+    );
   })();
 
   const openCampaign = (name) => {
