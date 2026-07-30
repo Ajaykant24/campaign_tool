@@ -107,6 +107,15 @@ router.post("/", authMiddleware, requirePermission("payments"), async (req, res)
 // PATCH /payments/:id — admin updates a record
 router.patch("/:id", authMiddleware, requirePermission("payments"), async (req, res) => {
   const { status, campaign_id, campaign_name, views, cpm, earning, note } = req.body;
+  // Some callers (e.g. the User Detail panel's edit form) spread the raw DB
+  // row into the request body, so a field can legitimately arrive as `null`
+  // (e.g. campaign_id on a manual/freeform record with no linked campaign) —
+  // not just missing or "". parseInt(null)/parseFloat(null) both produce NaN,
+  // which the DB driver rejects outright ("Only finite numbers... can be
+  // passed as arguments"), silently failing the save. Treat null the same as
+  // "no update" (COALESCE keeps the existing value) rather than parsing it.
+  const int = (v) => (v !== undefined && v !== null && v !== "" ? parseInt(v) : null);
+  const num = (v) => (v !== undefined && v !== null && v !== "" ? parseFloat(v) : null);
 
   try {
     // Load the record first so we can settle its clips on auto records.
@@ -126,11 +135,11 @@ router.patch("/:id", authMiddleware, requirePermission("payments"), async (req, 
               completed_at = CASE WHEN ? = 'completed' THEN CURRENT_TIMESTAMP ELSE completed_at END
             WHERE id = ?`,
       args: [
-        campaign_id !== undefined && campaign_id !== "" ? parseInt(campaign_id) : null,
+        int(campaign_id),
         campaign_name || null,
-        views !== undefined && views !== "" ? parseInt(views) : null,
-        cpm !== undefined && cpm !== "" ? parseFloat(cpm) : null,
-        earning !== undefined && earning !== "" ? parseFloat(earning) : null,
+        int(views),
+        num(cpm),
+        num(earning),
         status || null,
         note !== undefined ? note : null,
         status || "",
