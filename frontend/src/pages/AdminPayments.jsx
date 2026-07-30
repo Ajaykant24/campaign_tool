@@ -17,6 +17,7 @@ export default function AdminPayments() {
   const [editSource, setEditSource] = useState("manual");
   const [saving, setSaving] = useState(false);
   const [confirmRecord, setConfirmRecord] = useState(null);
+  const [confirmDupSave, setConfirmDupSave] = useState(false);
 
   const fetchAll = async (clipperId = filterClipperId) => {
     setLoading(true);
@@ -83,7 +84,7 @@ export default function AdminPayments() {
     setEditSource(r.source || "manual");
     setShowForm(true);
   };
-  const closeForm = () => { setShowForm(false); setEditId(null); setEditSource("manual"); setForm(empty); };
+  const closeForm = () => { setShowForm(false); setEditId(null); setEditSource("manual"); setForm(empty); setConfirmDupSave(false); };
 
   const handleSave = async () => {
     if (!form.clipper_id || !form.campaign_name || form.earning === "") return;
@@ -95,12 +96,22 @@ export default function AdminPayments() {
         await api.post("/payments", form);
       }
       closeForm();
+      setConfirmDupSave(false);
       fetchRecords();
     } catch (err) {
       alert(err.response?.data?.error || "Failed to save record");
     } finally {
       setSaving(false);
     }
+  };
+
+  // A payment already exists for this clipper+campaign — require an explicit
+  // "yes" before saving over it instead of just a passive note, so it's never
+  // possible to accidentally add a duplicate (or overwrite one) without seeing
+  // exactly what will happen.
+  const onSaveClick = () => {
+    if (duplicateMatch) setConfirmDupSave(true);
+    else handleSave();
   };
 
   const confirmToggle = async () => {
@@ -180,6 +191,50 @@ export default function AdminPayments() {
                 Yes, mark as {newStatusLabel}
               </button>
               <button onClick={() => setConfirmRecord(null)}
+                className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--text-strong)] bg-[var(--border)] hover:bg-[var(--border-strong)] transition-colors">
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Duplicate-save confirmation — a payment for this clipper+campaign
+          already exists; require an explicit yes before overwriting it. */}
+      {confirmDupSave && duplicateMatch && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4" style={{ background: "rgba(0,0,0,0.7)" }}>
+          <div className="w-full max-w-sm rounded-2xl border border-[var(--border-strong)] p-6" style={{ background: "var(--surface)" }}>
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-full bg-yellow-400/10 border border-yellow-400/20 flex items-center justify-center flex-shrink-0">
+                <AlertTriangle size={18} className="text-yellow-400" />
+              </div>
+              <div>
+                <div className="text-sm font-semibold text-[var(--text-strong)]">A payment already exists</div>
+                <div className="text-xs text-[var(--text-muted)] mt-0.5">No duplicate will be created — this will update the existing record</div>
+              </div>
+            </div>
+
+            <div className="bg-[var(--bg)] rounded-xl p-3 mb-5 border border-[var(--border)]">
+              <div className="text-sm font-medium text-[var(--text-strong)] mb-0.5">{form.campaign_name}</div>
+              <div className="text-xs text-[var(--text-muted)]">
+                {users.find((u) => String(u.id) === String(form.clipper_id))?.name || "This clipper"}
+              </div>
+              <div className="mt-2 flex items-center gap-2 text-xs">
+                <span className="text-[var(--text-dim)]">Current:</span>
+                <span className={`font-medium ${duplicateMatch.status === "completed" ? "text-green-400" : "text-yellow-400"}`}>
+                  ₹{parseFloat(duplicateMatch.earning).toFixed(2)} ({duplicateMatch.status})
+                </span>
+                <span className="text-[var(--text-dim)]">→</span>
+                <span className="font-medium text-[#FF6B00]">₹{parseFloat(form.earning || 0).toFixed(2)}</span>
+              </div>
+            </div>
+
+            <div className="flex gap-2">
+              <button onClick={handleSave} disabled={saving}
+                className="flex-1 py-2.5 rounded-xl text-sm font-semibold bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-400 border border-yellow-500/30 transition-colors disabled:opacity-50">
+                {saving ? "Updating..." : "Yes, Update It"}
+              </button>
+              <button onClick={() => setConfirmDupSave(false)}
                 className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--text-strong)] bg-[var(--border)] hover:bg-[var(--border-strong)] transition-colors">
                 Cancel
               </button>
@@ -306,7 +361,7 @@ export default function AdminPayments() {
             </div>
           </div>
           <div className="flex gap-2 mt-4">
-            <button onClick={handleSave} disabled={saving} className="btn-primary">
+            <button onClick={onSaveClick} disabled={saving} className="btn-primary">
               {saving ? "Saving..." : editId ? "Save Changes" : "Add Record"}
             </button>
             <button onClick={closeForm} className="btn-secondary">Cancel</button>
