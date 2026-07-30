@@ -51,12 +51,16 @@ router.post("/", authMiddleware, requirePermission("payments"), async (req, res)
 
   // One payment per campaign+clipper: match by campaign_id when we have one,
   // otherwise by campaign_name (also catches legacy manual records with no id).
+  // Name comparisons are case/whitespace-insensitive — "Campaign One" and
+  // "campaign one " must be treated as the same campaign, otherwise a retyped
+  // name with a stray space or different casing silently created a duplicate
+  // record instead of updating the existing one.
   const existing = await db.execute(
     campId != null
       ? { sql: `SELECT id FROM payment_records WHERE clipper_id = ?
-                  AND (campaign_id = ? OR (campaign_id IS NULL AND campaign_name = ?))
+                  AND (campaign_id = ? OR (campaign_id IS NULL AND LOWER(TRIM(campaign_name)) = LOWER(TRIM(?))))
                 ORDER BY id DESC LIMIT 1`, args: [cid, campId, campaign_name] }
-      : { sql: `SELECT id FROM payment_records WHERE clipper_id = ? AND campaign_name = ?
+      : { sql: `SELECT id FROM payment_records WHERE clipper_id = ? AND LOWER(TRIM(campaign_name)) = LOWER(TRIM(?))
                 ORDER BY id DESC LIMIT 1`, args: [cid, campaign_name] }
   );
 

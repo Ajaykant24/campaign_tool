@@ -126,6 +126,19 @@ export default function AdminPayments() {
     : statusFilter === "pending" ? pendingRecords
     : completedRecords;
 
+  // While adding a NEW record, warn up front if this clipper+campaign pair
+  // already has a record — saving will UPDATE that one instead of creating a
+  // duplicate (mirrors the backend's own dedup match, case/whitespace-insensitive).
+  const norm = (s) => String(s || "").trim().toLowerCase();
+  const duplicateMatch = !editId && form.clipper_id && (form.campaign_id || form.campaign_name)
+    ? records.find((r) =>
+        String(r.clipper_id) === String(form.clipper_id) &&
+        (form.campaign_id
+          ? String(r.campaign_id) === String(form.campaign_id) || (!r.campaign_id && norm(r.campaign_name) === norm(form.campaign_name))
+          : norm(r.campaign_name) === norm(form.campaign_name))
+      )
+    : null;
+
   const newStatusLabel = confirmRecord?.status === "completed" ? "Pending" : "Completed";
   const newStatusColor = confirmRecord?.status === "completed" ? "text-yellow-400" : "text-green-400";
 
@@ -232,6 +245,16 @@ export default function AdminPayments() {
             <div className="info-banner mb-3">
               <AlertTriangle size={14} />
               <span>This is an auto record from approved clips. Manual edits will be recalculated on the next view sync — to lock the amount, mark it Completed.</span>
+            </div>
+          )}
+          {duplicateMatch && (
+            <div className="info-banner mb-3">
+              <AlertTriangle size={14} />
+              <span>
+                {users.find((u) => String(u.id) === String(form.clipper_id))?.name || "This clipper"} already has a
+                {" "}{duplicateMatch.status} payment for this campaign (₹{parseFloat(duplicateMatch.earning).toFixed(2)}).
+                Saving will update that record — it will NOT create a duplicate.
+              </span>
             </div>
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
