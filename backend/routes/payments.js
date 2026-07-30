@@ -57,12 +57,23 @@ router.post("/", authMiddleware, requirePermission("payments"), async (req, res)
   // record instead of updating the existing one.
   const existing = await db.execute(
     campId != null
-      ? { sql: `SELECT id FROM payment_records WHERE clipper_id = ?
+      ? { sql: `SELECT id, status, earning FROM payment_records WHERE clipper_id = ?
                   AND (campaign_id = ? OR (campaign_id IS NULL AND LOWER(TRIM(campaign_name)) = LOWER(TRIM(?))))
                 ORDER BY id DESC LIMIT 1`, args: [cid, campId, campaign_name] }
-      : { sql: `SELECT id FROM payment_records WHERE clipper_id = ? AND LOWER(TRIM(campaign_name)) = LOWER(TRIM(?))
+      : { sql: `SELECT id, status, earning FROM payment_records WHERE clipper_id = ? AND LOWER(TRIM(campaign_name)) = LOWER(TRIM(?))
                 ORDER BY id DESC LIMIT 1`, args: [cid, campaign_name] }
   );
+
+  // A COMPLETED payment means the clipper has already been paid — it must
+  // never be silently overwritten by re-adding a payment for the same
+  // campaign (e.g. with blank/zeroed fields), which would erase the real
+  // paid amount. Route that case here instead: edit the record directly.
+  if (existing.rows.length && existing.rows[0].status === "completed") {
+    return res.status(409).json({
+      error: `This clipper already has a COMPLETED payment of ₹${parseFloat(existing.rows[0].earning).toFixed(2)} for this campaign. Completed payments can't be changed by adding a new one — edit the existing record directly (pencil icon) if the amount needs to change.`,
+      existingId: existing.rows[0].id,
+    });
+  }
 
   let recordId;
   let updated = false;

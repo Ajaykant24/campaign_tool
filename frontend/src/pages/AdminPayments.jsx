@@ -114,6 +114,15 @@ export default function AdminPayments() {
     else handleSave();
   };
 
+  // A COMPLETED payment means the clipper was already paid — route straight to
+  // editing that exact record (pre-filled with its real values) instead of the
+  // Add-form merge path, which can otherwise blank/zero it out.
+  const editExistingCompleted = () => {
+    if (!duplicateMatch) return;
+    setConfirmDupSave(false);
+    openEdit(duplicateMatch);
+  };
+
   const confirmToggle = async () => {
     if (!confirmRecord) return;
     const newStatus = confirmRecord.status === "completed" ? "pending" : "completed";
@@ -200,17 +209,28 @@ export default function AdminPayments() {
       )}
 
       {/* Duplicate-save confirmation — a payment for this clipper+campaign
-          already exists; require an explicit yes before overwriting it. */}
+          already exists. A COMPLETED (already-paid) one can never be
+          overwritten here — it's routed to the real Edit form instead, which
+          is pre-filled with its actual values instead of whatever's in this
+          Add form. Only a still-PENDING match can be merged via "Yes, Update". */}
       {confirmDupSave && duplicateMatch && (
         <div className="fixed inset-0 z-50 flex items-center justify-center px-4" style={{ background: "rgba(0,0,0,0.7)" }}>
           <div className="w-full max-w-sm rounded-2xl border border-[var(--border-strong)] p-6" style={{ background: "var(--surface)" }}>
             <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-full bg-yellow-400/10 border border-yellow-400/20 flex items-center justify-center flex-shrink-0">
-                <AlertTriangle size={18} className="text-yellow-400" />
+              <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 border ${
+                duplicateMatch.status === "completed" ? "bg-red-400/10 border-red-400/20" : "bg-yellow-400/10 border-yellow-400/20"
+              }`}>
+                <AlertTriangle size={18} className={duplicateMatch.status === "completed" ? "text-red-400" : "text-yellow-400"} />
               </div>
               <div>
-                <div className="text-sm font-semibold text-[var(--text-strong)]">A payment already exists</div>
-                <div className="text-xs text-[var(--text-muted)] mt-0.5">No duplicate will be created — this will update the existing record</div>
+                <div className="text-sm font-semibold text-[var(--text-strong)]">
+                  {duplicateMatch.status === "completed" ? "This payment is already Completed" : "A payment already exists"}
+                </div>
+                <div className="text-xs text-[var(--text-muted)] mt-0.5">
+                  {duplicateMatch.status === "completed"
+                    ? "Already-paid records can't be overwritten from here"
+                    : "No duplicate will be created — this will update the existing record"}
+                </div>
               </div>
             </div>
 
@@ -224,16 +244,27 @@ export default function AdminPayments() {
                 <span className={`font-medium ${duplicateMatch.status === "completed" ? "text-green-400" : "text-yellow-400"}`}>
                   ₹{parseFloat(duplicateMatch.earning).toFixed(2)} ({duplicateMatch.status})
                 </span>
-                <span className="text-[var(--text-dim)]">→</span>
-                <span className="font-medium text-[#FF6B00]">₹{parseFloat(form.earning || 0).toFixed(2)}</span>
+                {duplicateMatch.status !== "completed" && (
+                  <>
+                    <span className="text-[var(--text-dim)]">→</span>
+                    <span className="font-medium text-[#FF6B00]">₹{parseFloat(form.earning || 0).toFixed(2)}</span>
+                  </>
+                )}
               </div>
             </div>
 
             <div className="flex gap-2">
-              <button onClick={handleSave} disabled={saving}
-                className="flex-1 py-2.5 rounded-xl text-sm font-semibold bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-400 border border-yellow-500/30 transition-colors disabled:opacity-50">
-                {saving ? "Updating..." : "Yes, Update It"}
-              </button>
+              {duplicateMatch.status === "completed" ? (
+                <button onClick={editExistingCompleted}
+                  className="flex-1 py-2.5 rounded-xl text-sm font-semibold bg-[#FF6B00]/15 hover:bg-[#FF6B00]/25 text-[#FF6B00] border border-[#FF6B00]/30 transition-colors">
+                  Edit This Payment Instead
+                </button>
+              ) : (
+                <button onClick={handleSave} disabled={saving}
+                  className="flex-1 py-2.5 rounded-xl text-sm font-semibold bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-400 border border-yellow-500/30 transition-colors disabled:opacity-50">
+                  {saving ? "Updating..." : "Yes, Update It"}
+                </button>
+              )}
               <button onClick={() => setConfirmDupSave(false)}
                 className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--text-strong)] bg-[var(--border)] hover:bg-[var(--border-strong)] transition-colors">
                 Cancel
