@@ -11,7 +11,7 @@ const { authMiddleware, adminOnly, requireStaff, requirePermission } = require("
 const isStaff = (req) =>
   (req.user.role === "admin" || req.user.role === "moderator") &&
   req.headers["x-view-as"] !== "clipper";
-const { fetchViews } = require("../services/viewFetcher");
+const { fetchViews, normalizeVideoUrl } = require("../services/viewFetcher");
 const { trackSubmission } = require("../services/viewTracker");
 const { resyncIfSettled } = require("../services/paymentSync");
 const { applyTieredEarnings } = require("../services/earnings");
@@ -178,20 +178,18 @@ router.post("/", authMiddleware, async (req, res) => {
     }
   }
 
-  // Duplicate check — same URL already submitted for this campaign
-  const dupCheck = await db.execute({
-    sql: "SELECT id FROM submissions WHERE campaign_id = ? AND video_url = ?",
-    args: [campaign_id, cleanUrl]
-  });
-  if (dupCheck.rows.length)
+  // Duplicate check — same VIDEO already submitted (to this campaign, or by
+  // this clipper elsewhere), regardless of status (pending/approved/rejected).
+  // Compared by normalized URL, not exact string, since two shares of the same
+  // clip routinely carry different tracking query params (?igsh=..., ?utm_...)
+  // that an exact match would miss entirely.
+  const normalizedNew = normalizeVideoUrl(cleanUrl);
+  const campaignSubs = await db.execute({ sql: "SELECT video_url FROM submissions WHERE campaign_id = ?", args: [campaign_id] });
+  if (campaignSubs.rows.some((r) => normalizeVideoUrl(r.video_url) === normalizedNew))
     return res.status(400).json({ error: "This video has already been submitted for this campaign" });
 
-  // Block same clipper submitting same URL to any campaign
-  const dupGlobal = await db.execute({
-    sql: "SELECT id FROM submissions WHERE clipper_id = ? AND video_url = ?",
-    args: [req.user.id, cleanUrl]
-  });
-  if (dupGlobal.rows.length)
+  const clipperSubs = await db.execute({ sql: "SELECT video_url FROM submissions WHERE clipper_id = ?", args: [req.user.id] });
+  if (clipperSubs.rows.some((r) => normalizeVideoUrl(r.video_url) === normalizedNew))
     return res.status(400).json({ error: "You have already submitted this video in another campaign" });
 
   // Must-verify-first: a clip can only be attributed to a verified account the
@@ -276,6 +274,16 @@ router.post("/bulk", authMiddleware, async (req, res) => {
   const ageChecker = await buildPostAgeChecker(campaign, null);
   const manualDate = (url) => (posted_dates && typeof posted_dates === "object" ? posted_dates[url] : null) || null;
 
+  // Duplicate detection by NORMALIZED url — two shares of the same clip
+  // routinely carry different tracking query params, so an exact-string match
+  // misses them. Prefetched once (not per-URL) for this campaign and this
+  // clipper globally, then updated as we insert so two different-looking
+  // decorations of the same video within one batch are also caught.
+  const existingCampaignRes = await db.execute({ sql: "SELECT video_url FROM submissions WHERE campaign_id = ?", args: [campaign_id] });
+  const existingClipperRes = await db.execute({ sql: "SELECT video_url FROM submissions WHERE clipper_id = ?", args: [req.user.id] });
+  const campaignUrls = new Set(existingCampaignRes.rows.map((r) => normalizeVideoUrl(r.video_url)));
+  const clipperUrls = new Set(existingClipperRes.rows.map((r) => normalizeVideoUrl(r.video_url)));
+
   const seen = new Set();
   const skipped = [];
   const insertedIds = [];
@@ -284,13 +292,12 @@ router.post("/bulk", authMiddleware, async (req, res) => {
   for (const raw of video_urls) {
     const url = String(raw || "").trim();
     if (!url) continue;
-    if (seen.has(url)) { skipped.push({ url, reason: "Duplicate in your list" }); continue; }
-    seen.add(url);
+    const normalized = normalizeVideoUrl(url);
+    if (seen.has(normalized)) { skipped.push({ url, reason: "Duplicate in your list" }); continue; }
+    seen.add(normalized);
 
-    const dupCampaign = await db.execute({ sql: "SELECT id FROM submissions WHERE campaign_id = ? AND video_url = ?", args: [campaign_id, url] });
-    if (dupCampaign.rows.length) { skipped.push({ url, reason: "Already submitted to this campaign" }); continue; }
-    const dupGlobal = await db.execute({ sql: "SELECT id FROM submissions WHERE clipper_id = ? AND video_url = ?", args: [req.user.id, url] });
-    if (dupGlobal.rows.length) { skipped.push({ url, reason: "Already submitted (another campaign)" }); continue; }
+    if (campaignUrls.has(normalized)) { skipped.push({ url, reason: "Already submitted to this campaign" }); continue; }
+    if (clipperUrls.has(normalized)) { skipped.push({ url, reason: "Already submitted (another campaign)" }); continue; }
 
     // Freshness deadline — too-old clips are skipped regardless of the daily budget.
     let postedAt = null;
@@ -309,6 +316,8 @@ router.post("/bulk", authMiddleware, async (req, res) => {
     });
     const id = Number(ins.lastInsertRowid);
     insertedIds.push(id);
+    campaignUrls.add(normalized);
+    clipperUrls.add(normalized);
     trackSubmission(id).catch(() => {});
     accepted++;
   }

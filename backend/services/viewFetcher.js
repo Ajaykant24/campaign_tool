@@ -32,6 +32,35 @@ function extractInstagramShortcode(url) {
   return m ? m[1] : null;
 }
 
+// ─── Normalize a video URL for duplicate detection ───────────────────────────
+// Two shares of the SAME video routinely produce different URL strings —
+// Instagram/TikTok share links almost always carry tracking query params
+// (?igsh=..., ?utm_source=ig_web_copy_link, ?is_from_webapp=1&sender_device=pc)
+// that change per share, and http vs https / www vs no-www / a trailing slash
+// are all cosmetic. An exact-string duplicate check misses all of these and
+// lets the same clip get submitted twice. This collapses a URL down to the
+// part that actually identifies the video, so those variants compare equal.
+function normalizeVideoUrl(url) {
+  const raw = String(url || "").trim();
+  if (!raw) return "";
+  // Instagram: the shortcode alone is the canonical id — immune to every kind
+  // of query-param/host decoration, including mobile share links.
+  if (detectPlatform(raw) === "instagram") {
+    const sc = extractInstagramShortcode(raw);
+    if (sc) return `instagram:${sc}`;
+  }
+  // Fallback: strip protocol, "www.", query string, hash, and trailing slash.
+  try {
+    const withProtocol = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`;
+    const u = new URL(withProtocol);
+    const host = u.hostname.toLowerCase().replace(/^www\./, "");
+    const path = u.pathname.replace(/\/+$/, "");
+    return `${host}${path}`.toLowerCase();
+  } catch (_) {
+    return raw.toLowerCase().replace(/\/+$/, "");
+  }
+}
+
 // ─── Browser-like headers ─────────────────────────────────────────────────────
 const BROWSER_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1";
 
@@ -396,4 +425,4 @@ async function fetchViews(videoUrl, socialAccount = null) {
   };
 }
 
-module.exports = { fetchViews, detectPlatform, extractInstagramShortcode, fetchInstagramMediaMap, testGraphToken, fetchInstagramBio, exchangeForLongLivedToken };
+module.exports = { fetchViews, detectPlatform, extractInstagramShortcode, normalizeVideoUrl, fetchInstagramMediaMap, testGraphToken, fetchInstagramBio, exchangeForLongLivedToken };
