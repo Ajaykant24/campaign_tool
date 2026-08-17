@@ -178,6 +178,34 @@ const initDb = async () => {
     completed_at DATETIME
   )`);
 
+  // Official copy-paste prompts (text-on-screen / caption wording) clippers can
+  // grab from a dedicated "Prompts" section. Admin-managed; clippers only read.
+  await db.execute(`CREATE TABLE IF NOT EXISTS prompts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    description TEXT DEFAULT '',
+    body TEXT NOT NULL DEFAULT '',
+    created_by INTEGER,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  )`);
+  // Seed the two official prompts once (idempotent — safe even if initDb() is
+  // ever re-run outside the normal SCHEMA_VERSION gate). Body starts as a
+  // placeholder; admin fills in the real prompt text via Admin > Prompts.
+  const promptPlaceholderBody = "(Admin hasn't added the prompt text yet — check back soon.)";
+  const promptSeeds = [
+    { title: "Text On Screen Prompt Universal", description: "Use this prompt to get text on screen for general post and non required promo." },
+    { title: "Official Caption Prompt", description: "Use this prompt to generate captions for general post and promotional videos." },
+  ];
+  for (const p of promptSeeds) {
+    await db.execute({
+      sql: `INSERT INTO prompts (title, description, body)
+            SELECT ?, ?, ?
+            WHERE NOT EXISTS (SELECT 1 FROM prompts WHERE title = ?)`,
+      args: [p.title, p.description, promptPlaceholderBody, p.title],
+    });
+  }
+
   // Indexes on foreign keys — without these, every JOIN does a full table scan
   await db.executeMultiple(`
     CREATE INDEX IF NOT EXISTS idx_submissions_clipper_id ON submissions(clipper_id);
@@ -221,7 +249,7 @@ const seedAdmin = async () => {
 };
 
 // Bump this whenever initDb() gains a new migration so it re-runs once.
-const SCHEMA_VERSION = 12;
+const SCHEMA_VERSION = 13;
 
 // Run schema init + admin seeding exactly once per process. On a warm DB the
 // fast path is just 2 cheap queries (ensure _meta + read version), so cold

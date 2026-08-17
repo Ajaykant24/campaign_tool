@@ -10,6 +10,8 @@ import AdminCampaigns from "./pages/AdminCampaigns";
 import AdminUsers from "./pages/AdminUsers";
 import AdminPayments from "./pages/AdminPayments";
 import AdminBackup from "./pages/AdminBackup";
+import AdminPrompts from "./pages/AdminPrompts";
+import Prompts from "./pages/Prompts";
 import Opportunities from "./pages/Opportunities";
 import CampaignDetail from "./pages/CampaignDetail";
 import CampaignSubmissions from "./pages/submissions/CampaignSubmissions";
@@ -86,6 +88,7 @@ function AppRoutes() {
         <Route path="campaigns" element={<RequirePerm perm="campaigns"><AdminCampaigns /></RequirePerm>} />
         <Route path="users" element={<RequirePerm perm="users"><AdminUsers /></RequirePerm>} />
         <Route path="payments" element={<RequirePerm perm="payments"><AdminPayments /></RequirePerm>} />
+        <Route path="prompts" element={<RequirePerm perm="prompts"><AdminPrompts /></RequirePerm>} />
         <Route path="backup" element={<RequirePerm perm="backup"><AdminBackup /></RequirePerm>} />
       </Route>
 
@@ -98,6 +101,7 @@ function AppRoutes() {
         </ProtectedRoute>
       }>
         <Route index element={<Opportunities />} />
+        <Route path="prompts" element={<Prompts />} />
         <Route path="campaign/:id" element={<CampaignDetail />} />
         <Route path="submissions" element={<MySubmissions />} />
         <Route path="submissions/:campaignId" element={<CampaignSubmissions />} />

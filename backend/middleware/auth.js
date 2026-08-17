@@ -2,7 +2,7 @@ const jwt = require("jsonwebtoken");
 const { db } = require("../db");
 
 // The permission areas a moderator can be granted. Admins implicitly have all.
-const PERM_AREAS = ["campaigns", "submissions", "payments", "users"];
+const PERM_AREAS = ["campaigns", "submissions", "payments", "users", "prompts"];
 
 const authMiddleware = (req, res, next) => {
   const token = req.headers.authorization?.split(" ")[1];

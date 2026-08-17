@@ -12,6 +12,7 @@ app.use("/api/campaigns", require("./routes/campaigns"));
 app.use("/api/submissions", require("./routes/submissions"));
 app.use("/api/cron", require("./routes/cron"));
 app.use("/api/payments", require("./routes/payments"));
+app.use("/api/prompts", require("./routes/prompts"));
 app.use("/api/social-accounts", require("./routes/socialAccounts"));
 app.use("/api/notifications", require("./routes/notifications"));
 

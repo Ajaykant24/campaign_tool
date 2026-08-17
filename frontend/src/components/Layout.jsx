@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { Outlet, NavLink, useNavigate, Link } from "react-router-dom";
-import { LayoutDashboard, Video, Megaphone, Users, LogOut, Settings, User, Menu, X, CreditCard, AtSign, BarChart2, Database, Sun, Moon, RefreshCw, ArrowLeftRight } from "lucide-react";
+import { LayoutDashboard, Video, Megaphone, Users, LogOut, Settings, User, Menu, X, CreditCard, AtSign, BarChart2, Database, Sun, Moon, RefreshCw, ArrowLeftRight, FileText } from "lucide-react";
 import { clearCache } from "../utils/cache";
 import { hasPerm, isStaff } from "../utils/perms";
 import { getTheme, toggleTheme } from "../utils/theme";
@@ -47,6 +47,7 @@ const adminLinks = [
   { to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/admin/submissions", label: "Submissions", icon: Video, perm: "submissions" },
   { to: "/admin/campaigns", label: "Campaigns", icon: Megaphone, perm: "campaigns" },
+  { to: "/admin/prompts", label: "Prompts", icon: FileText, perm: "prompts" },
   { to: "/admin/users", label: "Users", icon: Users, perm: "users" },
   { to: "/admin/payments", label: "Payments", icon: CreditCard, perm: "payments" },
   { to: "/admin/backup", label: "Backup", icon: Database, perm: "backup" },
@@ -125,12 +126,14 @@ function ClipperLayout({ user, logout }) {
 
   const clipperLinks = [
     { to: "/dashboard", end: true, icon: LayoutDashboard, label: "Opportunities" },
+    { to: "/dashboard/prompts", icon: FileText, label: "Prompts" },
     { to: "/dashboard/submissions", icon: Video, label: "My Submissions" },
     { to: "/dashboard/settings", icon: Settings, label: "Settings" },
   ];
 
   const quickLinks = [
     { to: "/dashboard", end: true, icon: LayoutDashboard, label: "Opportunities" },
+    { to: "/dashboard/prompts", icon: FileText, label: "Prompts" },
     { to: "/dashboard/submissions", icon: Video, label: "My Submissions" },
     { to: "/dashboard/settings", end: true, icon: BarChart2, label: "Overview" },
     { to: "/dashboard/settings/account", icon: User, label: "Account" },

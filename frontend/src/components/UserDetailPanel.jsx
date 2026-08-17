@@ -14,6 +14,7 @@ const PERM_LIST = [
   { key: "submissions", label: "Approve & manage clips" },
   { key: "payments", label: "Manage payments" },
   { key: "users", label: "Manage user accounts" },
+  { key: "prompts", label: "Manage prompts" },
 ];
 
 const daysUntil = (iso) => (iso ? Math.max(0, Math.round((new Date(iso).getTime() - Date.now()) / 86400000)) : null);
