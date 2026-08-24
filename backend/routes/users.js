@@ -18,12 +18,52 @@ router.get("/", authMiddleware, requireStaff, async (req, res) => {
   res.json(result.rows);
 });
 
+// GET/PATCH /me — any logged-in user reading/updating their OWN profile +
+// payout method (name, avatar, UPI id, payout QR). Deliberately separate from
+// the /:id admin routes below and whitelists only these four fields — never
+// role/approved/permissions/email/password, so this can never be used to
+// self-escalate. Placed before any /:id route so "me" can never be swallowed
+// by a future generic :id param.
+router.get("/me", authMiddleware, async (req, res) => {
+  const result = await db.execute({
+    sql: "SELECT id, email, name, role, approved, avatar, upi_id, payout_qr, created_at FROM users WHERE id = ?",
+    args: [req.user.id],
+  });
+  if (!result.rows.length) return res.status(404).json({ error: "User not found" });
+  res.json(result.rows[0]);
+});
+
+router.patch("/me", authMiddleware, async (req, res) => {
+  const { name, avatar, upi_id, payout_qr } = req.body;
+  if (name !== undefined && !name.trim()) return res.status(400).json({ error: "Name can't be empty" });
+  await db.execute({
+    sql: `UPDATE users SET
+            name = COALESCE(?, name),
+            avatar = COALESCE(?, avatar),
+            upi_id = COALESCE(?, upi_id),
+            payout_qr = COALESCE(?, payout_qr)
+          WHERE id = ?`,
+    args: [
+      name !== undefined ? name.trim() : null,
+      avatar !== undefined ? avatar : null,
+      upi_id !== undefined ? upi_id : null,
+      payout_qr !== undefined ? payout_qr : null,
+      req.user.id,
+    ],
+  });
+  const result = await db.execute({
+    sql: "SELECT id, email, name, role, approved, avatar, upi_id, payout_qr, created_at FROM users WHERE id = ?",
+    args: [req.user.id],
+  });
+  res.json(result.rows[0]);
+});
+
 // Full stats for a single user — submissions breakdown, per-campaign, payments
 router.get("/:id/stats", authMiddleware, requireStaff, async (req, res) => {
   const uid = req.params.id;
 
   const [userRes, campaignRes, subRes, payRes] = await Promise.all([
-    db.execute({ sql: "SELECT id, email, name, role, approved, permissions, created_at FROM users WHERE id = ?", args: [uid] }),
+    db.execute({ sql: "SELECT id, email, name, role, approved, permissions, avatar, upi_id, payout_qr, created_at FROM users WHERE id = ?", args: [uid] }),
     db.execute({
       sql: `SELECT c.id as campaign_id, c.name as campaign_name, c.payment_type, c.cpm, c.flat_rate, c.min_views,
               COUNT(s.id) as total_submissions,

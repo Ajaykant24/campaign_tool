@@ -1,36 +1,113 @@
 import { useEffect, useState } from "react";
-import { CheckCircle, Clock } from "lucide-react";
+import { CheckCircle, Clock, QrCode, Loader, X } from "lucide-react";
 import api from "../../utils/api";
 
 export default function Payments() {
-  const user = JSON.parse(localStorage.getItem("ct_user") || "{}");
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  const [me, setMe] = useState(null);
+  const [upiId, setUpiId] = useState("");
+  const [qr, setQr] = useState("");
+  const [savingPayout, setSavingPayout] = useState(false);
+  const [payoutSaved, setPayoutSaved] = useState(false);
 
   useEffect(() => {
     api.get("/payments")
       .then((res) => setRecords(res.data))
       .finally(() => setLoading(false));
+    api.get("/users/me").then((res) => {
+      setMe(res.data);
+      setUpiId(res.data.upi_id || "");
+      setQr(res.data.payout_qr || "");
+    }).catch(() => {});
   }, []);
 
   const totalPending = records.filter((r) => r.status === "pending").reduce((a, r) => a + parseFloat(r.earning), 0);
   const totalCompleted = records.filter((r) => r.status === "completed").reduce((a, r) => a + parseFloat(r.earning), 0);
+
+  const handleQrUpload = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) { alert("Image must be under 10 MB"); return; }
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const MAX_DIM = 500;
+      const scale = Math.min(1, MAX_DIM / img.width, MAX_DIM / img.height);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      // PNG first — a QR code needs to stay crisp/scannable, unlike a photo.
+      let dataUrl = canvas.toDataURL("image/png");
+      if (dataUrl.length > 250 * 1024) {
+        let quality = 0.9;
+        dataUrl = canvas.toDataURL("image/jpeg", quality);
+        while (dataUrl.length > 250 * 1024 && quality > 0.5) {
+          quality -= 0.1;
+          dataUrl = canvas.toDataURL("image/jpeg", quality);
+        }
+      }
+      setQr(dataUrl);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); alert("Could not read this image file"); };
+    img.src = url;
+  };
+
+  const hasPayoutChanges = me && (upiId.trim() !== (me.upi_id || "") || qr !== (me.payout_qr || ""));
+
+  const savePayout = async () => {
+    setSavingPayout(true);
+    setPayoutSaved(false);
+    try {
+      const res = await api.patch("/users/me", { upi_id: upiId.trim(), payout_qr: qr });
+      setMe(res.data);
+      setPayoutSaved(true);
+      setTimeout(() => setPayoutSaved(false), 2000);
+    } catch (err) {
+      alert(err.response?.data?.error || "Failed to save payout method");
+    } finally {
+      setSavingPayout(false);
+    }
+  };
 
   return (
     <div>
       <h1 className="text-2xl font-bold text-[var(--text-strong)] mb-1">Payments</h1>
       <p className="text-sm text-[var(--text-muted)] mb-6">Your earnings and payout status</p>
 
-      {/* Payment Account */}
+      {/* Payout Method — admin uses this to actually send you money */}
       <div className="card mb-4">
-        <h2 className="text-sm font-semibold text-[var(--text-strong)] mb-1">Payment Account</h2>
-        <p className="text-xs text-[var(--text-dim)] mb-3">Payouts are sent via UPI, Bank Transfer, or PayPal.</p>
-        <div className="flex items-center gap-3 p-3 rounded-xl bg-[var(--bg)] border border-[var(--border)]">
-          <CheckCircle size={18} className="text-green-400 flex-shrink-0" />
-          <div>
-            <div className="text-sm font-medium text-[var(--text-strong)]">Connected</div>
-            <div className="text-xs text-[var(--text-dim)]">{user.email}</div>
+        <h2 className="text-sm font-semibold text-[var(--text-strong)] mb-1">Payout Method</h2>
+        <p className="text-xs text-[var(--text-dim)] mb-3">Add your UPI ID and/or a QR code so the admin can pay you.</p>
+
+        <label className="text-xs text-[var(--text-muted)] mb-1 block">UPI ID</label>
+        <input value={upiId} onChange={(e) => setUpiId(e.target.value)} placeholder="yourname@upi" className="w-full mb-3" />
+
+        <label className="text-xs text-[var(--text-muted)] mb-1 block">Payout QR code <span className="text-[var(--border-strong)]">(optional)</span></label>
+        {qr ? (
+          <div className="flex items-center gap-3 mb-3">
+            <img src={qr} alt="Payout QR" className="w-24 h-24 rounded-lg object-contain bg-white border border-[var(--border)]" />
+            <button type="button" onClick={() => setQr("")}
+              className="flex items-center gap-1 text-xs text-red-400 hover:text-red-300">
+              <X size={12} /> Remove
+            </button>
           </div>
+        ) : (
+          <button type="button" onClick={() => document.getElementById("qr-input")?.click()}
+            className="flex items-center gap-1.5 px-3 py-2 mb-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] text-xs text-[var(--text-muted)] hover:border-[var(--text-dim)] transition-all">
+            <QrCode size={13} /> Upload QR code
+          </button>
+        )}
+        <input id="qr-input" type="file" accept="image/*" className="hidden" onChange={handleQrUpload} />
+
+        <div className="flex items-center gap-2">
+          <button onClick={savePayout} disabled={savingPayout || !hasPayoutChanges} className="btn-primary disabled:opacity-40">
+            {savingPayout ? <><Loader size={14} className="animate-spin" /> Saving...</> : "Save Payout Method"}
+          </button>
+          {payoutSaved && <span className="text-xs text-green-400 flex items-center gap-1"><CheckCircle size={12} /> Saved!</span>}
         </div>
       </div>
 

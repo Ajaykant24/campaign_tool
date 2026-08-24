@@ -82,7 +82,9 @@ function AvatarDropdown({ user, logout, navigate }) {
   return (
     <div className="relative" ref={ref}>
       <button onClick={() => setOpen(!open)} className="flex items-center gap-2 hover:opacity-80 transition-opacity">
-        <div className="avatar">{user.name?.[0]?.toUpperCase() || "C"}</div>
+        {user.avatar
+          ? <img src={user.avatar} alt="" className="avatar" style={{ objectFit: "cover" }} />
+          : <div className="avatar">{user.name?.[0]?.toUpperCase() || "C"}</div>}
       </button>
 
       {open && (
@@ -175,7 +177,9 @@ function ClipperLayout({ user, logout }) {
 
         {/* User info */}
         <div className="flex items-center gap-3 px-5 py-3 border-b border-[var(--border)]">
-          <div className="avatar">{user.name?.[0]?.toUpperCase() || "C"}</div>
+          {user.avatar
+            ? <img src={user.avatar} alt="" className="avatar flex-shrink-0" style={{ objectFit: "cover" }} />
+            : <div className="avatar flex-shrink-0">{user.name?.[0]?.toUpperCase() || "C"}</div>}
           <div className="min-w-0">
             <div className="text-sm font-semibold text-[var(--text-strong)] truncate">{user.name}</div>
             <div className="text-xs text-[var(--text-dim)] truncate">{user.email}</div>

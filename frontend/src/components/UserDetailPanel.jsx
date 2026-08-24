@@ -235,9 +235,13 @@ export default function UserDetailPanel({ user, onClose, onUpdated }) {
         <div className="flex-shrink-0 border-b border-[var(--border)] px-5 py-4"
           style={{ background: "var(--bg)" }}>
           <div className="flex items-center gap-3">
-            <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${colorClass} flex items-center justify-center text-white text-lg font-bold flex-shrink-0`}>
-              {user.name?.[0]?.toUpperCase() || "?"}
-            </div>
+            {data?.user?.avatar ? (
+              <img src={data.user.avatar} alt="" className="w-12 h-12 rounded-xl object-cover flex-shrink-0" />
+            ) : (
+              <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${colorClass} flex items-center justify-center text-white text-lg font-bold flex-shrink-0`}>
+                {user.name?.[0]?.toUpperCase() || "?"}
+              </div>
+            )}
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
                 <span className="text-base font-semibold text-[var(--text-strong)]">{user.name}</span>
@@ -402,6 +406,29 @@ export default function UserDetailPanel({ user, onClose, onUpdated }) {
               {/* ── PAYMENTS ── */}
               {tab === "payments" && (
                 <div>
+                  {/* Payout Method — how to actually send this clipper their money */}
+                  <div className="rounded-xl border border-[var(--border)] p-3 mb-4" style={{ background: "var(--surface)" }}>
+                    <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider mb-2">Payout Method</div>
+                    {data.user.upi_id || data.user.payout_qr ? (
+                      <div className="flex items-center gap-3">
+                        {data.user.payout_qr && (
+                          <img src={data.user.payout_qr} alt="Payout QR" className="w-16 h-16 rounded-lg object-contain bg-white border border-[var(--border)] flex-shrink-0" />
+                        )}
+                        {data.user.upi_id && (
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-sm font-mono text-[var(--text-strong)] truncate">{data.user.upi_id}</span>
+                            <button onClick={() => copyAccountCode("upi", data.user.upi_id)}
+                              className="flex items-center gap-1 text-[11px] px-2 py-1 rounded-lg border border-[var(--border-strong)] text-[var(--text-muted)] hover:text-[var(--text-strong)] hover:border-[var(--text-dim)] transition-colors flex-shrink-0">
+                              {copiedId === "upi" ? <><CheckCircle size={11} className="text-green-400" /> Copied</> : <><Copy size={11} /> Copy</>}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-[var(--text-dim)]">Not set yet — the clipper hasn't added a UPI ID or QR code.</p>
+                    )}
+                  </div>
+
                   {/* Summary totals */}
                   {data.payments.length > 0 && (
                     <div className="grid grid-cols-2 gap-3 mb-5">
