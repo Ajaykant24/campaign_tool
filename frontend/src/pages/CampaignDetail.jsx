@@ -402,7 +402,7 @@ export default function CampaignDetail() {
 
       {/* ── Tabs ── */}
       <div className="flex gap-1 mb-4 border-b border-[var(--border)]">
-        {["Details", "Leaderboard"].map((s) => (
+        {["Details", "Submissions", "Leaderboard"].map((s) => (
           <button
             key={s}
             onClick={() => setActiveSection(s)}
@@ -421,60 +421,6 @@ export default function CampaignDetail() {
           {/* Campaign description */}
           {campaign.description && (
             <p className="text-sm text-[var(--text-muted)] leading-relaxed px-1">{campaign.description}</p>
-          )}
-
-          {/* Submit prompt / submitted clips */}
-          {submissions.length === 0 ? (
-            <div className="rounded-2xl p-5 border border-[var(--border)]" style={{ background: "rgba(255,255,255,0.02)" }}>
-              <Film size={22} className="text-[var(--text-dim)] mb-2" />
-              {canSubmit ? (
-                <>
-                  <p className="text-[var(--text-strong)] font-semibold text-sm">Submit your first clip to start earning!</p>
-                  <p className="text-[var(--text-dim)] text-xs mt-1 mb-3">Your stats will appear here once you have views.</p>
-                  {campaign.min_views > 0 && (
-                    <p className="text-[#e3b341] text-xs mb-3 flex items-center gap-1">
-                      <AlertTriangle size={11} /> Min. {campaign.min_views.toLocaleString()} views required per clip
-                    </p>
-                  )}
-                  <button className="btn-primary" onClick={() => setShowSubmit(true)}>
-                    <Upload size={14} /> Submit Now
-                  </button>
-                </>
-              ) : membership === "pending" ? (
-                <>
-                  <p className="text-[var(--text-strong)] font-semibold text-sm">Your application is pending review</p>
-                  <p className="text-[var(--text-dim)] text-xs mt-1">Once the admin approves you, you'll be able to submit clips.</p>
-                </>
-              ) : membership === "rejected" ? (
-                <>
-                  <p className="text-[var(--text-strong)] font-semibold text-sm">Your application was not approved</p>
-                  <p className="text-[var(--text-dim)] text-xs mt-1">Contact the admin if you think this is a mistake.</p>
-                </>
-              ) : (
-                <>
-                  <p className="text-[var(--text-strong)] font-semibold text-sm">This campaign requires an application</p>
-                  <p className="text-[var(--text-dim)] text-xs mt-1 mb-3">Apply to join and start earning once approved.</p>
-                  <button className="btn-primary" onClick={handleApply} disabled={applying}>
-                    {applying ? <><Loader size={14} className="animate-spin" /> Applying...</> : <><Send size={14} /> Apply to Join</>}
-                  </button>
-                </>
-              )}
-            </div>
-          ) : (
-            <div className="card p-0 overflow-hidden">
-              <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border)]">
-                <span className="text-sm font-semibold text-[var(--text-strong)]">Submitted Clips</span>
-                <div className="flex gap-1">
-                  {STATUS_TABS.map((t) => (
-                    <button key={t} onClick={() => setFilter(t)} className={`tab-pill ${filter === t ? "active" : ""}`}>{t}</button>
-                  ))}
-                </div>
-              </div>
-              {filteredSubs.length === 0
-                ? <div className="py-10 text-center text-[var(--text-dim)] text-sm">No clips with this status</div>
-                : filteredSubs.map((sub) => <ClipRow key={sub.id} sub={sub} />)
-              }
-            </div>
           )}
 
           {/* Locked resources (approval campaign, not approved) */}
@@ -583,6 +529,64 @@ export default function CampaignDetail() {
                   </a>
                 )}
               </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── Submissions tab ── */}
+      {activeSection === "Submissions" && (
+        <div className="space-y-4">
+          {submissions.length === 0 ? (
+            <div className="rounded-2xl p-5 border border-[var(--border)]" style={{ background: "rgba(255,255,255,0.02)" }}>
+              <Film size={22} className="text-[var(--text-dim)] mb-2" />
+              {canSubmit ? (
+                <>
+                  <p className="text-[var(--text-strong)] font-semibold text-sm">Submit your first clip to start earning!</p>
+                  <p className="text-[var(--text-dim)] text-xs mt-1 mb-3">Your stats will appear here once you have views.</p>
+                  {campaign.min_views > 0 && (
+                    <p className="text-[#e3b341] text-xs mb-3 flex items-center gap-1">
+                      <AlertTriangle size={11} /> Min. {campaign.min_views.toLocaleString()} views required per clip
+                    </p>
+                  )}
+                  <button className="btn-primary" onClick={() => setShowSubmit(true)}>
+                    <Upload size={14} /> Submit Now
+                  </button>
+                </>
+              ) : membership === "pending" ? (
+                <>
+                  <p className="text-[var(--text-strong)] font-semibold text-sm">Your application is pending review</p>
+                  <p className="text-[var(--text-dim)] text-xs mt-1">Once the admin approves you, you'll be able to submit clips.</p>
+                </>
+              ) : membership === "rejected" ? (
+                <>
+                  <p className="text-[var(--text-strong)] font-semibold text-sm">Your application was not approved</p>
+                  <p className="text-[var(--text-dim)] text-xs mt-1">Contact the admin if you think this is a mistake.</p>
+                </>
+              ) : (
+                <>
+                  <p className="text-[var(--text-strong)] font-semibold text-sm">This campaign requires an application</p>
+                  <p className="text-[var(--text-dim)] text-xs mt-1 mb-3">Apply to join and start earning once approved.</p>
+                  <button className="btn-primary" onClick={handleApply} disabled={applying}>
+                    {applying ? <><Loader size={14} className="animate-spin" /> Applying...</> : <><Send size={14} /> Apply to Join</>}
+                  </button>
+                </>
+              )}
+            </div>
+          ) : (
+            <div className="card p-0 overflow-hidden">
+              <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border)]">
+                <span className="text-sm font-semibold text-[var(--text-strong)]">Submitted Clips</span>
+                <div className="flex gap-1">
+                  {STATUS_TABS.map((t) => (
+                    <button key={t} onClick={() => setFilter(t)} className={`tab-pill ${filter === t ? "active" : ""}`}>{t}</button>
+                  ))}
+                </div>
+              </div>
+              {filteredSubs.length === 0
+                ? <div className="py-10 text-center text-[var(--text-dim)] text-sm">No clips with this status</div>
+                : filteredSubs.map((sub) => <ClipRow key={sub.id} sub={sub} />)
+              }
             </div>
           )}
         </div>
