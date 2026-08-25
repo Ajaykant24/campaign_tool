@@ -78,11 +78,17 @@ export default function AdminSubmissions() {
       if (activeTab !== "all") list = list.filter((s) => s.status === activeTab);
       if (campaignFilter !== "all") list = list.filter((s) => s.campaign_name === campaignFilter);
       if (clipperFilter !== "all") list = list.filter((s) => String(s.clipper_id) === clipperFilter);
-      if (search) list = list.filter((s) =>
-        s.clipper_name?.toLowerCase().includes(search.toLowerCase()) ||
-        s.title?.toLowerCase().includes(search.toLowerCase()) ||
-        s.campaign_name?.toLowerCase().includes(search.toLowerCase())
-      );
+      if (search) {
+        // A whole-number search also matches the EXACT view count, so typing
+        // "1000" finds only the clip(s) with precisely 1000 views.
+        const searchViews = /^\d+$/.test(search.trim()) ? Number(search.trim()) : null;
+        list = list.filter((s) =>
+          s.clipper_name?.toLowerCase().includes(search.toLowerCase()) ||
+          s.title?.toLowerCase().includes(search.toLowerCase()) ||
+          s.campaign_name?.toLowerCase().includes(search.toLowerCase()) ||
+          (searchViews !== null && Number(s.views) === searchViews)
+        );
+      }
       if (sort === "views") list.sort((a, b) => b.views - a.views);
       if (sort === "earnings") list.sort((a, b) => b.earnings - a.earnings);
     }
@@ -334,7 +340,7 @@ export default function AdminSubmissions() {
         <div className="flex flex-wrap gap-2 mb-4">
           <div className="relative flex-1 min-w-48">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-dim)]" />
-            <input style={{ paddingLeft: "2rem" }} placeholder="Search title, clipper, campaign..." value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input style={{ paddingLeft: "2rem" }} placeholder="Search title, clipper, campaign, or exact views..." value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
           <select value={campaignFilter} onChange={(e) => {
               const v = e.target.value;
