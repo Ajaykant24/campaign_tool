@@ -79,14 +79,15 @@ export default function AdminSubmissions() {
       if (campaignFilter !== "all") list = list.filter((s) => s.campaign_name === campaignFilter);
       if (clipperFilter !== "all") list = list.filter((s) => String(s.clipper_id) === clipperFilter);
       if (search) {
-        // A whole-number search also matches the EXACT view count, so typing
-        // "1000" finds only the clip(s) with precisely 1000 views.
+        // A whole-number search matches views within ±400, so typing "1000"
+        // finds clips with 600–1400 views (not just exactly 1000).
+        const VIEWS_TOLERANCE = 400;
         const searchViews = /^\d+$/.test(search.trim()) ? Number(search.trim()) : null;
         list = list.filter((s) =>
           s.clipper_name?.toLowerCase().includes(search.toLowerCase()) ||
           s.title?.toLowerCase().includes(search.toLowerCase()) ||
           s.campaign_name?.toLowerCase().includes(search.toLowerCase()) ||
-          (searchViews !== null && Number(s.views) === searchViews)
+          (searchViews !== null && Math.abs(Number(s.views) - searchViews) <= VIEWS_TOLERANCE)
         );
       }
       if (sort === "views") list.sort((a, b) => b.views - a.views);
@@ -340,7 +341,7 @@ export default function AdminSubmissions() {
         <div className="flex flex-wrap gap-2 mb-4">
           <div className="relative flex-1 min-w-48">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-dim)]" />
-            <input style={{ paddingLeft: "2rem" }} placeholder="Search title, clipper, campaign, or exact views..." value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input style={{ paddingLeft: "2rem" }} placeholder="Search title, clipper, campaign, or views (±400)..." value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
           <select value={campaignFilter} onChange={(e) => {
               const v = e.target.value;
