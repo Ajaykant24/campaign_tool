@@ -3,7 +3,10 @@
   "buildCommand": "cd frontend && npm install && npm run build",
   "outputDirectory": "frontend/dist",
   "functions": {
-    "api/index.js": { "maxDuration": 60 }
+    "api/index.js": {
+      "maxDuration": 60,
+      "includeFiles": "node_modules/pdfkit/js/**"
+    }
   },
   "crons": [
     { "path": "/api/cron/track", "schedule": "0 2 * * *" }
