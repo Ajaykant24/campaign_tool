@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
-import { Plus, UserCheck, UserX, Trash2, Users, KeyRound, ShieldCheck, Download, Loader } from "lucide-react";
+import { Plus, UserCheck, UserX, Trash2, Users, KeyRound, ShieldCheck } from "lucide-react";
 import api from "../utils/api";
 import UserDetailPanel from "../components/UserDetailPanel";
-import { downloadReport } from "../utils/downloadReport";
 
 export default function AdminUsers() {
   const [users, setUsers] = useState([]);
@@ -10,29 +9,11 @@ export default function AdminUsers() {
   const [showInvite, setShowInvite] = useState(false);
   const [invite, setInvite] = useState({ email: "", name: "", role: "clipper" });
   const [selectedUser, setSelectedUser] = useState(null);
-  const [campaigns, setCampaigns] = useState([]);
-  const [reportCampaignId, setReportCampaignId] = useState("");
-  const [downloadingReport, setDownloadingReport] = useState(false);
 
-  useEffect(() => {
-    fetchUsers();
-    api.get("/campaigns").then((res) => setCampaigns(res.data || [])).catch(() => {});
-  }, []);
+  useEffect(() => { fetchUsers(); }, []);
 
   const fetchUsers = () => {
     api.get("/users").then((res) => setUsers(res.data)).finally(() => setLoading(false));
-  };
-
-  const handleDownloadAllReport = async () => {
-    setDownloadingReport(true);
-    try {
-      const params = reportCampaignId ? `?campaign_id=${reportCampaignId}` : "";
-      await downloadReport(`/reports/all-clippers${params}`, `all-clippers-report-${new Date().toISOString().slice(0, 10)}.pdf`);
-    } catch (err) {
-      alert(err.response?.data?.error || "Failed to download report");
-    } finally {
-      setDownloadingReport(false);
-    }
   };
 
   const toggleApprove = async (user) => {
@@ -82,19 +63,9 @@ export default function AdminUsers() {
           <h1 className="text-xl font-bold text-[var(--text-strong)] font-mono">USERS</h1>
           <p className="text-sm text-[var(--text-dim)]">Manage clipper access and approvals</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <select value={reportCampaignId} onChange={(e) => setReportCampaignId(e.target.value)} className="text-sm" style={{ width: "auto" }}>
-            <option value="">All Campaigns</option>
-            {campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-          <button onClick={handleDownloadAllReport} disabled={downloadingReport}
-            className="btn-ghost flex items-center gap-2 disabled:opacity-50">
-            {downloadingReport ? <><Loader size={16} className="animate-spin" /> Preparing…</> : <><Download size={16} /> All Clippers Report</>}
-          </button>
-          <button className="btn-primary flex items-center gap-2" onClick={() => setShowInvite(true)}>
-            <Plus size={16} /> Invite Clipper
-          </button>
-        </div>
+        <button className="btn-primary flex items-center gap-2 shrink-0" onClick={() => setShowInvite(true)}>
+          <Plus size={16} /> Invite Clipper
+        </button>
       </div>
 
       {/* Invite form */}
