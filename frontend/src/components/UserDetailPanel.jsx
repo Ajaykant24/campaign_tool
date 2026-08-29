@@ -1,11 +1,12 @@
 import { useEffect, useState, useRef } from "react";
 import {
   X, CheckCircle, XCircle, Clock, Eye, Pencil, Plus, Check,
-  Trash2, AlertTriangle, ShieldCheck, ShieldAlert, ExternalLink, ChevronDown, ChevronUp, Activity, Copy,
+  Trash2, AlertTriangle, ShieldCheck, ShieldAlert, ExternalLink, ChevronDown, ChevronUp, Activity, Copy, Download, Loader,
 } from "lucide-react";
 import api from "../utils/api";
 import { formatDateTime } from "../utils/format";
 import { getStoredUser, hasPerm } from "../utils/perms";
+import { downloadReport } from "../utils/downloadReport";
 
 const emptyPayment = { campaign_name: "", views: "", cpm: "", earning: "", note: "" };
 const emptyAccount = { username: "", access_token: "", ig_user_id: "" };
@@ -53,6 +54,21 @@ export default function UserDetailPanel({ user, onClose, onUpdated }) {
   const [paymentForm, setPaymentForm] = useState(null);
   const [saving, setSaving] = useState(false);
   const [confirmRecord, setConfirmRecord] = useState(null);
+  const [reportCampaignId, setReportCampaignId] = useState("");
+  const [downloadingReport, setDownloadingReport] = useState(false);
+
+  const handleDownloadReport = async () => {
+    setDownloadingReport(true);
+    try {
+      const params = reportCampaignId ? `?campaign_id=${reportCampaignId}` : "";
+      const safeName = (user.name || "clipper").replace(/[^a-z0-9]+/gi, "-").toLowerCase();
+      await downloadReport(`/reports/clipper/${user.id}${params}`, `${safeName}-report-${new Date().toISOString().slice(0, 10)}.pdf`);
+    } catch (err) {
+      alert(err.response?.data?.error || "Failed to download report");
+    } finally {
+      setDownloadingReport(false);
+    }
+  };
 
   // Social accounts state
   const [accounts, setAccounts] = useState([]);
@@ -268,6 +284,21 @@ export default function UserDetailPanel({ user, onClose, onUpdated }) {
             <button onClick={onClose}
               className="ml-1 p-2 text-[var(--text-dim)] hover:text-[var(--text-strong)] hover:bg-[var(--border)] rounded-lg transition-colors">
               <X size={18} />
+            </button>
+          </div>
+
+          {/* Download this clipper's report */}
+          <div className="flex flex-wrap items-center gap-2 mt-3">
+            <select value={reportCampaignId} onChange={(e) => setReportCampaignId(e.target.value)}
+              className="text-xs" style={{ width: "auto" }}>
+              <option value="">All Campaigns</option>
+              {(data?.campaigns || []).map((c) => (
+                <option key={c.campaign_id} value={c.campaign_id}>{c.campaign_name}</option>
+              ))}
+            </select>
+            <button onClick={handleDownloadReport} disabled={downloadingReport}
+              className="btn-ghost text-xs flex items-center gap-1.5 disabled:opacity-50">
+              {downloadingReport ? <><Loader size={12} className="animate-spin" /> Preparing…</> : <><Download size={12} /> Download Report</>}
             </button>
           </div>
 
