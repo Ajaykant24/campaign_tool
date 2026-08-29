@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { CheckCircle, Clock, QrCode, Loader, X, Download } from "lucide-react";
+import { CheckCircle, Clock, QrCode, Loader, X } from "lucide-react";
 import api from "../../utils/api";
-import { downloadReport } from "../../utils/downloadReport";
 
 export default function Payments() {
   const [records, setRecords] = useState([]);
@@ -13,10 +12,6 @@ export default function Payments() {
   const [savingPayout, setSavingPayout] = useState(false);
   const [payoutSaved, setPayoutSaved] = useState(false);
 
-  const [campaigns, setCampaigns] = useState([]);
-  const [reportCampaignId, setReportCampaignId] = useState("");
-  const [downloading, setDownloading] = useState(false);
-
   useEffect(() => {
     api.get("/payments")
       .then((res) => setRecords(res.data))
@@ -26,20 +21,7 @@ export default function Payments() {
       setUpiId(res.data.upi_id || "");
       setQr(res.data.payout_qr || "");
     }).catch(() => {});
-    api.get("/campaigns").then((res) => setCampaigns(res.data || [])).catch(() => {});
   }, []);
-
-  const handleDownloadReport = async () => {
-    setDownloading(true);
-    try {
-      const params = reportCampaignId ? `?campaign_id=${reportCampaignId}` : "";
-      await downloadReport(`/reports/my${params}`, `my-report-${new Date().toISOString().slice(0, 10)}.pdf`);
-    } catch (err) {
-      alert(err.response?.data?.error || "Failed to download report");
-    } finally {
-      setDownloading(false);
-    }
-  };
 
   const totalPending = records.filter((r) => r.status === "pending").reduce((a, r) => a + parseFloat(r.earning), 0);
   const totalCompleted = records.filter((r) => r.status === "completed").reduce((a, r) => a + parseFloat(r.earning), 0);
@@ -94,19 +76,7 @@ export default function Payments() {
   return (
     <div>
       <h1 className="text-2xl font-bold text-[var(--text-strong)] mb-1">Payments</h1>
-      <p className="text-sm text-[var(--text-muted)] mb-4">Your earnings and payout status</p>
-
-      {/* Download my report — PDF of my submissions + payments */}
-      <div className="flex flex-wrap items-center gap-2 mb-6">
-        <select value={reportCampaignId} onChange={(e) => setReportCampaignId(e.target.value)}
-          className="text-sm" style={{ width: "auto" }}>
-          <option value="">All Campaigns</option>
-          {campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-        <button onClick={handleDownloadReport} disabled={downloading} className="btn-ghost text-sm flex items-center gap-1.5 disabled:opacity-50">
-          {downloading ? <><Loader size={14} className="animate-spin" /> Preparing…</> : <><Download size={14} /> Download My Report</>}
-        </button>
-      </div>
+      <p className="text-sm text-[var(--text-muted)] mb-6">Your earnings and payout status</p>
 
       {/* Payout Method — admin uses this to actually send you money */}
       <div className="card mb-4">
