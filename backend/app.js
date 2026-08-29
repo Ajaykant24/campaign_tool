@@ -13,7 +13,16 @@ app.use("/api/submissions", require("./routes/submissions"));
 app.use("/api/cron", require("./routes/cron"));
 app.use("/api/payments", require("./routes/payments"));
 app.use("/api/prompts", require("./routes/prompts"));
-app.use("/api/reports", require("./routes/reports"));
+
+// Mounted defensively: a route file that fails to load (e.g. a dependency
+// issue at cold start) must never take the rest of the app down with it —
+// that already happened once when this wasn't isolated.
+try {
+  app.use("/api/reports", require("./routes/reports"));
+} catch (err) {
+  console.error("Failed to load /api/reports:", err.message);
+}
+
 app.use("/api/social-accounts", require("./routes/socialAccounts"));
 app.use("/api/notifications", require("./routes/notifications"));
 

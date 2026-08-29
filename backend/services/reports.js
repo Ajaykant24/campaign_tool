@@ -4,8 +4,16 @@
 // Vercel serverless and has hit platform limits before with heavier tooling.
 
 const { db } = require("../db");
-const PDFDocument = require("pdfkit");
 const { applyTieredEarnings } = require("./earnings");
+
+// Loaded lazily (not at module top) so that if pdfkit ever fails to load in a
+// given runtime, it only breaks report generation — never app.js's cold start,
+// which would otherwise take down every other route in the app with it.
+let _PDFDocument;
+function getPDFDocument() {
+  if (!_PDFDocument) _PDFDocument = require("pdfkit");
+  return _PDFDocument;
+}
 
 const money = (n) => `Rs ${Number(n || 0).toFixed(2)}`; // pdfkit's base font lacks a ₹ glyph
 const dateStr = (s) => (s ? new Date(String(s).replace(" ", "T") + "Z").toISOString().slice(0, 10) : "-");
@@ -170,6 +178,7 @@ function pdfToBuffer(doc) {
 }
 
 async function renderClipperReportPDF({ user, submissions, payments, summary }, { title, campaignLabel }) {
+  const PDFDocument = getPDFDocument();
   const doc = new PDFDocument({ margin: 40, size: "A4" });
   let y = drawHeader(doc, title, [
     `${user.name}  ·  ${user.email}`,
@@ -231,6 +240,7 @@ async function renderClipperReportPDF({ user, submissions, payments, summary }, 
 }
 
 async function renderAllClippersSummaryPDF(rows, { title, campaignLabel }) {
+  const PDFDocument = getPDFDocument();
   const doc = new PDFDocument({ margin: 40, size: "A4" });
   const y = drawHeader(doc, title, [
     `Campaign: ${campaignLabel}`,
