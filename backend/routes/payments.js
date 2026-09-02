@@ -25,12 +25,17 @@ router.get("/", authMiddleware, async (req, res) => {
     args.push(campaignId, campaignId);
   }
 
+  // Grouping by campaign only makes sense when browsing across clippers —
+  // once scoped to one clipper, sort by payment recency like before (the
+  // campaign-first sort put their oldest payment on top, which is confusing
+  // for "when did I last pay this person").
+  const orderBy = clipperId ? "pr.created_at DESC" : "c.created_at DESC, pr.created_at DESC";
   const sql = `SELECT pr.*, u.name as clipper_name, u.email as clipper_email
                FROM payment_records pr
                JOIN users u ON pr.clipper_id = u.id
                LEFT JOIN campaigns c ON pr.campaign_id = c.id
                ${conditions.length ? "WHERE " + conditions.join(" AND ") : ""}
-               ORDER BY c.created_at DESC, pr.created_at DESC`;
+               ORDER BY ${orderBy}`;
 
   const result = await db.execute({ sql, args });
   res.json(result.rows);
