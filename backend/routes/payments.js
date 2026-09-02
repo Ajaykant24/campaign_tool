@@ -82,14 +82,17 @@ router.post("/", authMiddleware, requirePermission("payments"), async (req, res)
     updated = true;
     await db.execute({
       sql: `UPDATE payment_records
-            SET campaign_id = COALESCE(?, campaign_id), campaign_name = ?, views = ?, cpm = ?, earning = ?, note = ?
+            SET campaign_id = COALESCE(?, campaign_id), campaign_name = ?, views = ?, cpm = ?, earning = ?, note = ?,
+                status = 'completed', completed_at = CURRENT_TIMESTAMP
             WHERE id = ?`,
       args: [campId, campaign_name, v, c, e, n, recordId],
     });
   } else {
+    // Manually adding a payment means it's already been paid — create it as
+    // completed immediately rather than requiring a separate mark-paid step.
     const result = await db.execute({
-      sql: `INSERT INTO payment_records (clipper_id, campaign_id, campaign_name, source, views, cpm, earning, status, note)
-            VALUES (?, ?, ?, 'manual', ?, ?, ?, 'pending', ?)`,
+      sql: `INSERT INTO payment_records (clipper_id, campaign_id, campaign_name, source, views, cpm, earning, status, note, completed_at)
+            VALUES (?, ?, ?, 'manual', ?, ?, ?, 'completed', ?, CURRENT_TIMESTAMP)`,
       args: [cid, campId, campaign_name, v, c, e, n],
     });
     recordId = Number(result.lastInsertRowid);
