@@ -17,7 +17,13 @@ router.get("/", authMiddleware, async (req, res) => {
   const conditions = [];
   const args = [];
   if (clipperId) { conditions.push("pr.clipper_id = ?"); args.push(clipperId); }
-  if (campaignId) { conditions.push("pr.campaign_id = ?"); args.push(campaignId); }
+  if (campaignId) {
+    // Some records have campaign_id NULL and are linked to a campaign only by
+    // name (e.g. added via the "Custom / other…" free-text option) — same
+    // fallback match already used for dedup detection below and in paymentSync.js.
+    conditions.push(`(pr.campaign_id = ? OR (pr.campaign_id IS NULL AND LOWER(TRIM(pr.campaign_name)) = LOWER(TRIM((SELECT name FROM campaigns WHERE id = ?)))))`);
+    args.push(campaignId, campaignId);
+  }
 
   const sql = `SELECT pr.*, u.name as clipper_name, u.email as clipper_email
                FROM payment_records pr
