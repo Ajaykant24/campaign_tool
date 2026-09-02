@@ -164,6 +164,11 @@ function CampaignCard({ campaign: c, gradient, onClick, dim }) {
             ⏳ {deadlineLabel(dleft)}
           </div>
         )}
+        {c.fully_paid && (
+          <div className="text-[10px] bg-green-900/60 text-green-300 px-2 py-0.5 rounded-full border border-green-700/40">
+            ✓ Paid
+          </div>
+        )}
       </div>
 
       {/* Bottom content — this card's background is always a dark gradient/image

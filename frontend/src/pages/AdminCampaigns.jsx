@@ -636,6 +636,17 @@ export default function AdminCampaigns() {
                       ⏳ {deadlineLabel(dleft)}
                     </span>
                   )}
+                  {c.fully_paid && (
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-green-900/60 text-green-300 border border-green-700/40">✓ Paid</span>
+                  )}
+                  {!c.fully_paid && c.pending_clippers?.length > 0 && (
+                    <span
+                      className="text-[10px] px-2 py-0.5 rounded-full bg-yellow-900/60 text-yellow-300 border border-yellow-700/40"
+                      title={c.pending_clippers.map((p) => p.name).join(", ")}
+                    >
+                      {c.pending_clippers.length} pending payment
+                    </span>
+                  )}
                 </div>
 
                 {/* Title + rate + progress */}

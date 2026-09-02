@@ -68,6 +68,34 @@ router.get("/", authMiddleware, async (req, res) => {
   const rows = isAdmin
     ? result.rows
     : result.rows.filter((r) => r.join_type !== "private" || r.my_membership === "approved");
+
+  // "Paid" badge: a campaign is fully_paid once every clipper with an approved
+  // submission on it has a completed payment_records row. One batched query
+  // across all campaigns (not N+1) finds who's still owed.
+  if (rows.length) {
+    const pending = await db.execute(`
+      SELECT s.campaign_id, s.clipper_id, u.name as clipper_name
+      FROM submissions s
+      JOIN users u ON u.id = s.clipper_id
+      WHERE s.status = 'approved'
+        AND NOT EXISTS (
+          SELECT 1 FROM payment_records p
+          WHERE p.campaign_id = s.campaign_id AND p.clipper_id = s.clipper_id AND p.status = 'completed'
+        )
+      GROUP BY s.campaign_id, s.clipper_id
+    `);
+    const pendingByCampaign = new Map();
+    for (const p of pending.rows) {
+      if (!pendingByCampaign.has(p.campaign_id)) pendingByCampaign.set(p.campaign_id, []);
+      pendingByCampaign.get(p.campaign_id).push({ id: p.clipper_id, name: p.clipper_name });
+    }
+    for (const r of rows) {
+      const stillOwed = pendingByCampaign.get(r.id) || [];
+      r.fully_paid = Number(r.total_clippers) > 0 && stillOwed.length === 0;
+      if (isAdmin) r.pending_clippers = stillOwed;
+    }
+  }
+
   res.json(rows);
 });
 
