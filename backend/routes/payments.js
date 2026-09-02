@@ -5,30 +5,26 @@ const { authMiddleware, requirePermission } = require("../middleware/auth");
 const isStaff = (req) => req.user.role === "admin" || req.user.role === "moderator";
 const { createNotification } = require("../services/notify");
 
-// GET /payments — clippers see own records; admins see all (filter by ?clipper_id=)
+// GET /payments — clippers see own records; admins see all
+// (filter by ?clipper_id= and/or ?campaign_id=). Rows are grouped by campaign,
+// newest campaign first, so a campaign's clipper payments sit together instead
+// of being interleaved by whenever each payment happened to be recorded.
 router.get("/", authMiddleware, async (req, res) => {
   const isAdmin = isStaff(req);
-  let sql, args;
+  const clipperId = isAdmin ? req.query.clipper_id : req.user.id;
+  const campaignId = isAdmin ? req.query.campaign_id : null;
 
-  if (isAdmin) {
-    const clipperId = req.query.clipper_id;
-    if (clipperId) {
-      sql = `SELECT pr.*, u.name as clipper_name, u.email as clipper_email
-             FROM payment_records pr JOIN users u ON pr.clipper_id = u.id
-             WHERE pr.clipper_id = ? ORDER BY pr.created_at DESC`;
-      args = [clipperId];
-    } else {
-      sql = `SELECT pr.*, u.name as clipper_name, u.email as clipper_email
-             FROM payment_records pr JOIN users u ON pr.clipper_id = u.id
-             ORDER BY pr.created_at DESC`;
-      args = [];
-    }
-  } else {
-    sql = `SELECT pr.*, u.name as clipper_name, u.email as clipper_email
-           FROM payment_records pr JOIN users u ON pr.clipper_id = u.id
-           WHERE pr.clipper_id = ? ORDER BY pr.created_at DESC`;
-    args = [req.user.id];
-  }
+  const conditions = [];
+  const args = [];
+  if (clipperId) { conditions.push("pr.clipper_id = ?"); args.push(clipperId); }
+  if (campaignId) { conditions.push("pr.campaign_id = ?"); args.push(campaignId); }
+
+  const sql = `SELECT pr.*, u.name as clipper_name, u.email as clipper_email
+               FROM payment_records pr
+               JOIN users u ON pr.clipper_id = u.id
+               LEFT JOIN campaigns c ON pr.campaign_id = c.id
+               ${conditions.length ? "WHERE " + conditions.join(" AND ") : ""}
+               ORDER BY c.created_at DESC, pr.created_at DESC`;
 
   const result = await db.execute({ sql, args });
   res.json(result.rows);

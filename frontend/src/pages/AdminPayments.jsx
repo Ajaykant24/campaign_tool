@@ -9,6 +9,7 @@ export default function AdminPayments() {
   const [users, setUsers] = useState([]);
   const [campaigns, setCampaigns] = useState([]);
   const [filterClipperId, setFilterClipperId] = useState("");
+  const [filterCampaignId, setFilterCampaignId] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -19,11 +20,17 @@ export default function AdminPayments() {
   const [confirmRecord, setConfirmRecord] = useState(null);
   const [confirmDupSave, setConfirmDupSave] = useState(false);
 
-  const fetchAll = async (clipperId = filterClipperId) => {
+  const paymentsParams = (clipperId, campaignId) => {
+    const parts = [];
+    if (clipperId) parts.push(`clipper_id=${clipperId}`);
+    if (campaignId) parts.push(`campaign_id=${campaignId}`);
+    return parts.length ? `?${parts.join("&")}` : "";
+  };
+
+  const fetchAll = async (clipperId = filterClipperId, campaignId = filterCampaignId) => {
     setLoading(true);
-    const params = clipperId ? `?clipper_id=${clipperId}` : "";
     const [paymentsRes, usersRes, campaignsRes] = await Promise.all([
-      api.get(`/payments${params}`),
+      api.get(`/payments${paymentsParams(clipperId, campaignId)}`),
       api.get("/users"),
       api.get("/campaigns"),
     ]);
@@ -41,9 +48,8 @@ export default function AdminPayments() {
     setForm((f) => ({ ...f, campaign_id: id, campaign_name: camp ? camp.name : f.campaign_name }));
   };
 
-  const fetchRecords = async (clipperId = filterClipperId) => {
-    const params = clipperId ? `?clipper_id=${clipperId}` : "";
-    const res = await api.get(`/payments${params}`);
+  const fetchRecords = async (clipperId = filterClipperId, campaignId = filterCampaignId) => {
+    const res = await api.get(`/payments${paymentsParams(clipperId, campaignId)}`);
     setRecords(res.data);
   };
 
@@ -51,7 +57,12 @@ export default function AdminPayments() {
 
   const handleFilterChange = (e) => {
     setFilterClipperId(e.target.value);
-    fetchAll(e.target.value);
+    fetchAll(e.target.value, filterCampaignId);
+  };
+
+  const handleCampaignFilterChange = (e) => {
+    setFilterCampaignId(e.target.value);
+    fetchAll(filterClipperId, e.target.value);
   };
 
   const calcEarning = (views, cpm) => {
@@ -316,6 +327,13 @@ export default function AdminPayments() {
           <option value="">All clippers</option>
           {users.map((u) => (
             <option key={u.id} value={u.id}>{u.name} ({u.email})</option>
+          ))}
+        </select>
+        <select value={filterCampaignId} onChange={handleCampaignFilterChange}
+          className="w-full sm:w-64 bg-[var(--surface)] border border-[var(--border-strong)] rounded-lg px-3 py-2 text-sm text-[var(--text-strong)]">
+          <option value="">All campaigns</option>
+          {campaigns.map((c) => (
+            <option key={c.id} value={c.id}>{c.name}</option>
           ))}
         </select>
       </div>
