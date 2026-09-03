@@ -79,19 +79,20 @@ router.post("/", authMiddleware, requirePermission("payments"), async (req, res)
   if (existing.rows.length) {
     recordId = existing.rows[0].id;
     updated = true;
+    // Re-adding over an existing non-completed record just refreshes its fields;
+    // it stays PENDING until the admin actually pays and marks it completed.
     await db.execute({
       sql: `UPDATE payment_records
-            SET campaign_id = COALESCE(?, campaign_id), campaign_name = ?, views = ?, cpm = ?, earning = ?, note = ?,
-                status = 'completed', completed_at = CURRENT_TIMESTAMP
+            SET campaign_id = COALESCE(?, campaign_id), campaign_name = ?, views = ?, cpm = ?, earning = ?, note = ?
             WHERE id = ?`,
       args: [campId, campaign_name, v, c, e, n, recordId],
     });
   } else {
-    // Manually adding a payment means it's already been paid — create it as
-    // completed immediately rather than requiring a separate mark-paid step.
+    // A newly-added payment starts PENDING — it's a record of money owed, not
+    // yet paid. The admin marks it Completed once the real payout is sent.
     const result = await db.execute({
-      sql: `INSERT INTO payment_records (clipper_id, campaign_id, campaign_name, source, views, cpm, earning, status, note, completed_at)
-            VALUES (?, ?, ?, 'manual', ?, ?, ?, 'completed', ?, CURRENT_TIMESTAMP)`,
+      sql: `INSERT INTO payment_records (clipper_id, campaign_id, campaign_name, source, views, cpm, earning, status, note)
+            VALUES (?, ?, ?, 'manual', ?, ?, ?, 'pending', ?)`,
       args: [cid, campId, campaign_name, v, c, e, n],
     });
     recordId = Number(result.lastInsertRowid);
