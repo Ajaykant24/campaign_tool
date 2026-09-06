@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router-dom";
 import api from "../utils/api";
 import { getCached, setCached } from "../utils/cache";
 import { formatDateTime } from "../utils/format";
+import { looksLikeUrl, normalizeVideoUrl } from "../utils/videoUrl";
 import VideoModal from "../components/VideoModal";
 
 const STATUS_TABS = ["all", "pending", "approved", "rejected", "queue"];
@@ -69,11 +70,24 @@ export default function AdminSubmissions() {
     submissions.map((s) => [String(s.clipper_id), s.clipper_name])
   ).entries()].sort((a, b) => a[1].localeCompare(b[1]));
 
+  const linkSearchActive = activeTab !== "queue" && looksLikeUrl(search);
+
   useEffect(() => {
     let list = [...submissions];
     if (activeTab === "queue") {
       list = list.filter((s) => s.status === "approved" && s.ext_status === "not_submitted");
       list.sort((a, b) => (a.campaign_name || "").localeCompare(b.campaign_name || ""));
+    } else if (search && looksLikeUrl(search)) {
+      // A pasted link finds that exact submission wherever it is — any
+      // campaign, any status — since a rejected clip is often hiding outside
+      // whatever tab/campaign/clipper filter happens to be active right now.
+      // Deliberately bypasses activeTab/campaignFilter/clipperFilter below.
+      const target = normalizeVideoUrl(search);
+      const rawSearch = search.toLowerCase();
+      list = list.filter((s) =>
+        normalizeVideoUrl(s.video_url) === target ||
+        s.video_url?.toLowerCase().includes(rawSearch)
+      );
     } else {
       if (activeTab !== "all") list = list.filter((s) => s.status === activeTab);
       if (campaignFilter !== "all") list = list.filter((s) => s.campaign_name === campaignFilter);
@@ -213,8 +227,10 @@ export default function AdminSubmissions() {
   const activeFilters = campaignFilter !== "all" || clipperFilter !== "all" || search;
 
   // Campaign-first navigation: the landing view is a grid of campaign cards;
-  // picking one drills into that campaign's focused submission list.
-  const showOverview = campaignFilter === "all" && activeTab !== "queue";
+  // picking one drills into that campaign's focused submission list. A link
+  // search always collapses straight to the flat results list instead —
+  // the whole point is finding a clip without knowing which campaign it's in.
+  const showOverview = campaignFilter === "all" && activeTab !== "queue" && !linkSearchActive;
 
   // Rank: active campaigns first (matches the Campaigns page), then the ones
   // needing review / with more clips, and campaign creation date (newest
@@ -288,6 +304,22 @@ export default function AdminSubmissions() {
         </div>
       )}
 
+      {/* Search — always visible, even on the campaign-overview landing screen,
+          so a pasted link can be found without first knowing which campaign
+          it's in (that's the whole point of a link search). */}
+      {activeTab !== "queue" && (
+        <div className="relative mb-4">
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-dim)]" />
+          <input style={{ paddingLeft: "2rem" }} placeholder="Search title, clipper, campaign, views (±400), or paste a video link..." value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
+      )}
+
+      {linkSearchActive && (
+        <div className="text-xs text-[#FF9900] bg-[#FF6B00]/10 border border-[#FF6B00]/30 rounded-lg px-3 py-2 mb-4">
+          🔗 Link search — showing this video across every campaign and status, ignoring the filters below.
+        </div>
+      )}
+
       {/* ── CAMPAIGN OVERVIEW (landing) ── */}
       {showOverview && (
         loading ? (
@@ -339,10 +371,6 @@ export default function AdminSubmissions() {
       {/* Filters */}
       {activeTab !== "queue" && (
         <div className="flex flex-wrap gap-2 mb-4">
-          <div className="relative flex-1 min-w-48">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-dim)]" />
-            <input style={{ paddingLeft: "2rem" }} placeholder="Search title, clipper, campaign, or views (±400)..." value={search} onChange={(e) => setSearch(e.target.value)} />
-          </div>
           <select value={campaignFilter} onChange={(e) => {
               const v = e.target.value;
               setCampaignFilter(v);
@@ -475,7 +503,9 @@ export default function AdminSubmissions() {
         <div className="text-center py-16 text-[var(--text-dim)] text-sm animate-pulse">Loading submissions...</div>
       ) : filtered.length === 0 ? (
         <div className="text-center py-16 text-[var(--text-dim)] text-sm">
-          {activeTab === "queue" ? "Queue is empty — all approved clips have been submitted or skipped" : "No submissions found"}
+          {activeTab === "queue" ? "Queue is empty — all approved clips have been submitted or skipped"
+            : linkSearchActive ? "No submission found with this link in any campaign"
+            : "No submissions found"}
         </div>
       ) : (
         <>
