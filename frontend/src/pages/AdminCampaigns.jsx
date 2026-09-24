@@ -541,10 +541,10 @@ export default function AdminCampaigns() {
 
               {/* Captions */}
               <div className="sm:col-span-2">
-                <label className="text-xs text-[var(--text-muted)] mb-1 flex items-center gap-1 block"><MessageSquare size={11} /> Captions <span className="text-[var(--border-strong)] font-normal ml-1">(one rule per line)</span></label>
+                <label className="text-xs text-[var(--text-muted)] mb-1 flex items-center gap-1 block"><MessageSquare size={11} /> Captions <span className="text-[var(--border-strong)] font-normal ml-1">(paste the caption/prompt clippers will copy)</span></label>
                 <textarea
-                  rows={3}
-                  placeholder={"MUST reference that tickets are on sale now\nCANNOT mention competitor names"}
+                  rows={5}
+                  placeholder={"Ready to ride? 🏁 The new season starts now — link in bio for tickets. #NitroCircus #SummerTour"}
                   value={form.captions}
                   onChange={(e) => f("captions", e.target.value)}
                   className="w-full resize-none text-sm"
