@@ -137,10 +137,10 @@ router.get("/:id", authMiddleware, async (req, res) => {
   res.json(sub);
 });
 
-// Per-campaign, per-clipper daily submission cap (IST calendar day). Defaults to
-// 20 when the campaign's max_per_day is unset (0). Excludes rejected clips.
+// Per-campaign, per-clipper daily submission cap (IST calendar day). A
+// campaign's max_per_day of 0 (unset) means NO limit. Excludes rejected clips.
 async function dailyCap(clipperId, campaignId, campaign) {
-  const cap = Number(campaign.max_per_day) > 0 ? Number(campaign.max_per_day) : 20;
+  const cap = Number(campaign.max_per_day) > 0 ? Number(campaign.max_per_day) : null; // null = unlimited
   const r = await db.execute({
     sql: `SELECT COUNT(*) AS n FROM submissions
           WHERE clipper_id = ? AND campaign_id = ? AND status != 'rejected'
@@ -148,7 +148,8 @@ async function dailyCap(clipperId, campaignId, campaign) {
     args: [clipperId, campaignId],
   });
   const used = Number(r.rows[0]?.n || 0);
-  return { cap, used, remaining: Math.max(0, cap - used) };
+  const remaining = cap === null ? Infinity : Math.max(0, cap - used);
+  return { cap, used, remaining };
 }
 
 // Submit a clip
@@ -216,7 +217,7 @@ router.post("/", authMiddleware, async (req, res) => {
     resolvedPostedAt = verdict.postedAt;
   }
 
-  // Per-campaign, per-clipper daily cap (default 20).
+  // Per-campaign, per-clipper daily cap (0 = unlimited).
   const { cap, remaining } = await dailyCap(req.user.id, campaign_id, campRes.rows[0]);
   if (remaining <= 0) {
     return res.status(400).json({ error: `Daily limit reached — max ${cap} clip${cap !== 1 ? "s" : ""}/day for this campaign. Try again tomorrow.` });
@@ -331,7 +332,12 @@ router.post("/bulk", authMiddleware, async (req, res) => {
     }).catch(() => {});
   }
 
-  res.json({ submitted: insertedIds.length, skipped, cap, remaining_after: Math.max(0, remaining - accepted) });
+  res.json({
+    submitted: insertedIds.length,
+    skipped,
+    cap,
+    remaining_after: cap === null ? null : Math.max(0, remaining - accepted),
+  });
 });
 
 // Admin: manually set views for a submission

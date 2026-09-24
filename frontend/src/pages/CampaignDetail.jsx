@@ -116,14 +116,15 @@ export default function CampaignDetail() {
   const canSubmit = !isApprovalCampaign || membership === "approved";
   const resourcesVisible = !isApprovalCampaign || membership === "approved";
 
-  // Daily submission cap (per campaign per clipper, IST day). Default 20.
+  // Daily submission cap (per campaign per clipper, IST day). 0 = no limit.
   const istDayStr = (dt) => {
     const base = dt ? new Date(String(dt).replace(" ", "T") + "Z").getTime() : Date.now();
     return new Date(base + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
   };
-  const dailyCap = Number(campaign.max_per_day) > 0 ? Number(campaign.max_per_day) : 20;
+  const hasDailyCap = Number(campaign.max_per_day) > 0;
+  const dailyCap = hasDailyCap ? Number(campaign.max_per_day) : Infinity;
   const usedToday = submissions.filter((s) => s.status !== "rejected" && istDayStr(s.submitted_at) === istDayStr(null)).length;
-  const remainingToday = Math.max(0, dailyCap - usedToday);
+  const remainingToday = hasDailyCap ? Math.max(0, dailyCap - usedToday) : Infinity;
   const readyCount = urls.filter((u) => u.trim()).length;
 
   // Freshness deadline (days). Instagram is auto-checked server-side; other
@@ -303,7 +304,9 @@ export default function CampaignDetail() {
 
             <div className="flex items-center justify-between text-xs">
               <span className="text-[var(--text-muted)]">
-                Up to {dailyCap} clips/day · <span className={remainingToday > 0 ? "text-[var(--text-strong)]" : "text-red-400"}>{remainingToday} left today</span>
+                {hasDailyCap
+                  ? <>Up to {dailyCap} clips/day · <span className={remainingToday > 0 ? "text-[var(--text-strong)]" : "text-red-400"}>{remainingToday} left today</span></>
+                  : "No daily limit"}
               </span>
               <span className="text-[var(--text-dim)]">{readyCount} ready</span>
             </div>
