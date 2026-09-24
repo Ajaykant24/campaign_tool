@@ -473,7 +473,7 @@ export default function CampaignDetail() {
 
           {/* Captions */}
           {resourcesVisible && campaign.captions && campaign.captions.trim() && (
-            <BulletSection title="Captions" text={campaign.captions} />
+            <CopyableTextCard title="Captions" text={campaign.captions} />
           )}
 
           {/* Video Guidelines */}
@@ -670,6 +670,33 @@ function BulletSection({ title, intro, text }) {
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+// A paragraph of ready-to-use text (e.g. a caption/prompt) with its own
+// click-to-copy button — same look as the "Text on Screen" card, but reusable
+// with an independent copied-state so multiple of these on one page don't
+// share a single "Copied!" flash.
+function CopyableTextCard({ title, text }) {
+  const [copied, setCopied] = useState(false);
+  const handleCopy = () => {
+    navigator.clipboard.writeText(text || "");
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+  return (
+    <div className="card">
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="text-sm font-bold text-[var(--text-strong)] uppercase tracking-wide">{title}</h3>
+        <button
+          onClick={handleCopy}
+          className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg border border-[var(--border-strong)] text-[var(--text-muted)] hover:text-[var(--text-strong)] hover:border-[var(--text-dim)] transition-all"
+        >
+          {copied ? <><CheckIcon size={11} className="text-green-400" /> Copied!</> : <><Copy size={11} /> Copy</>}
+        </button>
+      </div>
+      <pre className="text-sm text-[var(--text)] font-mono whitespace-pre-wrap leading-relaxed bg-[var(--bg)] border border-[var(--border)] rounded-xl p-4 overflow-x-auto">{text}</pre>
     </div>
   );
 }
