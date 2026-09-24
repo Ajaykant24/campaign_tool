@@ -388,8 +388,8 @@ export default function AdminCampaigns() {
 
             {/* Max clips per clipper per day */}
             <div>
-              <label className="text-xs text-[var(--text-muted)] mb-1 block">Max clips per clipper/day <span className="text-[var(--border-strong)]">(0 = default 20)</span></label>
-              <input type="number" placeholder="e.g. 20" value={form.max_per_day} onChange={(e) => f("max_per_day", e.target.value)} />
+              <label className="text-xs text-[var(--text-muted)] mb-1 block">Max clips per clipper/day <span className="text-[var(--border-strong)]">(0 = no limit)</span></label>
+              <input type="number" placeholder="e.g. 20 (0 = no limit)" value={form.max_per_day} onChange={(e) => f("max_per_day", e.target.value)} />
               <p className="text-[10px] text-[var(--text-dim)] mt-1">Hard cap — a clipper can't submit more than this to this campaign per day.</p>
             </div>
 
