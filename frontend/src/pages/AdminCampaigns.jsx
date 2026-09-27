@@ -119,7 +119,10 @@ export default function AdminCampaigns() {
     announceSettlement(res.data?.settlement);
   };
 
-  const startEdit = (c) => {
+  // The campaign list response omits logo_image/content_notes/screen_text/tags/
+  // captions/video_guidelines/drive_link/audio_link (see backend/routes/campaigns.js)
+  // to keep the list light, so fetch the full record here for the edit form.
+  const startEdit = async (c) => {
     setEditing(c);
     setForm({
       name: c.name,
@@ -133,14 +136,14 @@ export default function AdminCampaigns() {
       status: c.status,
       approval_type: c.approval_type || "manual",
       join_type: c.join_type || "open",
-      drive_link: c.drive_link || "",
-      audio_link: c.audio_link || "",
-      logo_image: c.logo_image || "",
-      content_notes: c.content_notes || "",
-      screen_text: c.screen_text || "",
-      tags: c.tags || "",
-      captions: c.captions || "",
-      video_guidelines: c.video_guidelines || "",
+      drive_link: "",
+      audio_link: "",
+      logo_image: "",
+      content_notes: "",
+      screen_text: "",
+      tags: "",
+      captions: "",
+      video_guidelines: "",
       daily_quota: c.daily_quota || "",
       low_cpm: c.low_cpm || "",
       monthly_quota: c.monthly_quota || "",
@@ -150,6 +153,21 @@ export default function AdminCampaigns() {
       max_post_age_days: c.max_post_age_days || "",
     });
     setShowForm(true);
+    try {
+      const full = await api.get(`/campaigns/${c.id}`);
+      const fc = full.data;
+      setForm((p) => ({
+        ...p,
+        drive_link: fc.drive_link || "",
+        audio_link: fc.audio_link || "",
+        logo_image: fc.logo_image || "",
+        content_notes: fc.content_notes || "",
+        screen_text: fc.screen_text || "",
+        tags: fc.tags || "",
+        captions: fc.captions || "",
+        video_guidelines: fc.video_guidelines || "",
+      }));
+    } catch (_) {}
   };
 
   const f = (k, v) => setForm((p) => ({ ...p, [k]: v }));

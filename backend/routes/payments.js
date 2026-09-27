@@ -102,7 +102,7 @@ router.post("/", authMiddleware, requirePermission("payments"), async (req, res)
     type: "payment",
     title: updated ? "Payment updated 💰" : "Payment added 💰",
     body: `₹${e.toFixed(2)} for ${campaign_name}`,
-    link: "/settings/payments",
+    link: "/dashboard/settings/payments",
   }).catch(() => {});
   res.json({ id: recordId, updated, message: updated ? "Existing payment updated" : "Payment record created" });
 });

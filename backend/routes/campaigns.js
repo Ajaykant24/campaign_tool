@@ -17,7 +17,14 @@ const { createNotification, notifyRole } = require("../services/notify");
 
 // Auto-close any active campaign whose deadline (created_at + duration_days) has
 // passed, and settle its payouts — so a forgotten campaign can't keep paying out.
+// Throttled to once per minute per warm instance — this was previously an extra
+// DB round-trip on every single GET /campaigns (the most-loaded page in the app),
+// which added up since campaigns rarely have anything to close.
+let _lastExpiredCheck = 0;
 async function closeExpiredCampaigns() {
+  const now = Date.now();
+  if (now - _lastExpiredCheck < 60_000) return;
+  _lastExpiredCheck = now;
   try {
     const expired = await db.execute(`
       SELECT id FROM campaigns
@@ -38,13 +45,16 @@ async function closeExpiredCampaigns() {
 router.get("/", authMiddleware, async (req, res) => {
   await closeExpiredCampaigns();
   const isAdmin = isStaff(req);
+  // Note: this list intentionally leaves out logo_image, content_notes, screen_text,
+  // tags, captions, drive_link, audio_link and video_guidelines — those are only
+  // rendered on the single-campaign detail/edit views (GET /:id, which selects c.*),
+  // and including them here was inflating every campaign-list load (base64 images +
+  // long text on every row) for no visible benefit.
   const result = await db.execute({
     sql: `
       SELECT c.id, c.name, c.description, c.cpm, c.flat_rate, c.payment_type,
         c.max_payout, c.min_views, c.cover_image, c.status, c.created_at,
         c.approval_type, c.join_type, c.tracking_enabled,
-        c.drive_link, c.audio_link, c.logo_image, c.content_notes, c.screen_text,
-        c.tags, c.captions, c.video_guidelines,
         c.daily_quota, c.low_cpm, c.monthly_quota, c.monthly_bonus,
         c.duration_days, c.max_per_day, c.max_post_age_days,
         COUNT(s.id) as total_submissions,
