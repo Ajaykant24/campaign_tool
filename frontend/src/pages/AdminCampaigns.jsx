@@ -616,8 +616,10 @@ export default function AdminCampaigns() {
             const rateLabel = c.payment_type === "flat" ? `₹${c.flat_rate}/video` : `₹${c.cpm}/1K views`;
             const trackingOff = Number(c.tracking_enabled) === 0;
             const dleft = daysLeft(c.created_at, c.duration_days);
+            const dim = c.status !== "active";
             return (
-            <div key={c.id} className="rounded-2xl overflow-hidden border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] transition-all flex flex-col">
+            <div key={c.id} className="rounded-2xl overflow-hidden border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] transition-all flex flex-col"
+              style={{ opacity: dim ? 0.6 : 1 }}>
               {/* Clipper-style visual banner */}
               <div className="relative" style={{ minHeight: 160 }}>
                 {c.cover_image ? (

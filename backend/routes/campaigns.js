@@ -80,8 +80,11 @@ router.get("/", authMiddleware, async (req, res) => {
     : result.rows.filter((r) => r.join_type !== "private" || r.my_membership === "approved");
 
   // "Paid" badge: a campaign is fully_paid once every clipper with an approved
-  // submission on it has a completed payment_records row. One batched query
-  // across all campaigns (not N+1) finds who's still owed.
+  // submission on it has a payment_records row — added counts, whether it's
+  // auto-settled, manually added, still pending, or already marked completed.
+  // (Requiring 'completed' here used to mean a manually-added payment sitting
+  // at its normal starting "pending" status never earned the badge.) One
+  // batched query across all campaigns (not N+1) finds who's still owed.
   if (rows.length) {
     const pending = await db.execute(`
       SELECT s.campaign_id, s.clipper_id, u.name as clipper_name
@@ -90,7 +93,7 @@ router.get("/", authMiddleware, async (req, res) => {
       WHERE s.status = 'approved'
         AND NOT EXISTS (
           SELECT 1 FROM payment_records p
-          WHERE p.campaign_id = s.campaign_id AND p.clipper_id = s.clipper_id AND p.status = 'completed'
+          WHERE p.campaign_id = s.campaign_id AND p.clipper_id = s.clipper_id
         )
       GROUP BY s.campaign_id, s.clipper_id
     `);
