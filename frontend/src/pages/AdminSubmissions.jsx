@@ -123,7 +123,8 @@ export default function AdminSubmissions() {
 
   const approvedInView = filtered.filter((s) => s.status === "approved");
   const pendingInView = filtered.filter((s) => s.status === "pending");
-  const allInView = filtered.filter((s) => s.status !== "rejected");
+  const rejectedInView = filtered.filter((s) => s.status === "rejected");
+  const allInView = filtered;
   const allSelected = allInView.length > 0 && allInView.every((s) => selectedIds.has(s.id));
 
   const toggleSelectAll = () => {
@@ -134,26 +135,33 @@ export default function AdminSubmissions() {
     }
   };
 
-  const handleBulkApprove = async () => {
+  // Bulk status change — mirrors the single-clip review modal, which already
+  // lets an admin move any clip to any of the three statuses. Only the
+  // selected clips NOT already at the target status are touched.
+  const handleBulkReview = async (status) => {
     const ids = [...selectedIds].filter((id) => {
       const sub = submissions.find((s) => s.id === id);
-      return sub && sub.status === "pending";
+      return sub && sub.status !== status;
     });
     if (!ids.length) return;
-    if (!confirm(`Approve ${ids.length} pending submission${ids.length !== 1 ? "s" : ""}?`)) return;
+    const verb = status === "approved" ? "Approve" : status === "rejected" ? "Reject" : "Mark pending";
+    if (!confirm(`${verb} ${ids.length} submission${ids.length !== 1 ? "s" : ""}?`)) return;
     setBulkSaving(true);
     try {
-      await Promise.all(ids.map((id) => api.patch(`/submissions/${id}/review`, { status: "approved" })));
-      setSubmissions((prev) => prev.map((s) => ids.includes(s.id) ? { ...s, status: "approved" } : s));
+      await Promise.all(ids.map((id) => api.patch(`/submissions/${id}/review`, { status })));
+      setSubmissions((prev) => prev.map((s) => ids.includes(s.id) ? { ...s, status } : s));
       ids.forEach(clearOpened);
     } catch {}
     setBulkSaving(false);
   };
 
-  const selectedPendingCount = [...selectedIds].filter((id) => {
+  const countNotIn = (status) => [...selectedIds].filter((id) => {
     const sub = submissions.find((s) => s.id === id);
-    return sub && sub.status === "pending";
+    return sub && sub.status !== status;
   }).length;
+  const selectedApproveCount = countNotIn("approved");
+  const selectedPendingCount = countNotIn("pending");
+  const selectedRejectCount = countNotIn("rejected");
 
   const handleBulkSetViews = async () => {
     const v = parseInt(bulkViews);
@@ -484,10 +492,22 @@ export default function AdminSubmissions() {
             </button>
           </div>
           <div className="flex items-center gap-2 w-full justify-end flex-wrap border-t border-[var(--border)] pt-3">
+            {selectedApproveCount > 0 && (
+              <button onClick={() => handleBulkReview("approved")} disabled={bulkSaving}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-green-500/15 text-green-400 border border-green-500/40 hover:bg-green-500/25 transition-colors disabled:opacity-40">
+                <CheckCircle size={13} /> Approve {selectedApproveCount}
+              </button>
+            )}
             {selectedPendingCount > 0 && (
-              <button onClick={handleBulkApprove} disabled={bulkSaving}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-500/15 text-blue-400 border border-blue-500/40 hover:bg-blue-500/25 transition-colors disabled:opacity-40">
-                <CheckCircle size={13} /> Approve {selectedPendingCount}
+              <button onClick={() => handleBulkReview("pending")} disabled={bulkSaving}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-yellow-500/15 text-yellow-400 border border-yellow-500/40 hover:bg-yellow-500/25 transition-colors disabled:opacity-40">
+                <Clock size={13} /> Mark Pending {selectedPendingCount}
+              </button>
+            )}
+            {selectedRejectCount > 0 && (
+              <button onClick={() => handleBulkReview("rejected")} disabled={bulkSaving}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-500/15 text-red-400 border border-red-500/40 hover:bg-red-500/25 transition-colors disabled:opacity-40">
+                <XCircle size={13} /> Reject {selectedRejectCount}
               </button>
             )}
             <button onClick={() => setSelectedIds(new Set())}
@@ -529,6 +549,12 @@ export default function AdminSubmissions() {
                 <button onClick={() => setSelectedIds(new Set(pendingInView.map((s) => s.id)))}
                   className="flex items-center gap-1.5 text-xs text-[var(--text-dim)] hover:text-yellow-400 transition-colors">
                   <Square size={13} /> Select {pendingInView.length} pending
+                </button>
+              )}
+              {rejectedInView.length > 0 && !allSelected && (
+                <button onClick={() => setSelectedIds(new Set(rejectedInView.map((s) => s.id)))}
+                  className="flex items-center gap-1.5 text-xs text-[var(--text-dim)] hover:text-red-400 transition-colors">
+                  <XCircle size={13} /> Select {rejectedInView.length} rejected
                 </button>
               )}
             </div>
@@ -724,8 +750,9 @@ function SubmissionRow({ sub, onClick, onOpenLink, onViewsUpdated, onExtStatusUp
               : "bg-[var(--surface)] border-[var(--border)] hover:border-[#FF6B00]/40"
       }`}>
 
-      {/* Checkbox — all non-rejected rows are selectable for bulk actions */}
-      {sub.status !== "rejected" && !queueMode ? (
+      {/* Checkbox — every row is selectable for bulk actions (approve / mark
+          pending / reject), except in the external-submission queue view. */}
+      {!queueMode ? (
         <div onClick={(e) => { e.stopPropagation(); onToggleSelect(sub.id); }}
           className="flex-shrink-0 cursor-pointer transition-colors"
           style={{ color: isSelected ? "#FF6B00" : undefined }}>
