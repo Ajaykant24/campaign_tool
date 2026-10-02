@@ -1,4 +1,4 @@
-import { X, ExternalLink, CheckCircle, XCircle, Clock } from "lucide-react";
+import { X, ExternalLink, CheckCircle, XCircle, Clock, Trash2 } from "lucide-react";
 import { useState, useEffect } from "react";
 import api from "../utils/api";
 import { formatDateTime } from "../utils/format";
@@ -9,11 +9,12 @@ const statusColors = {
   rejected: "badge-rejected",
 };
 
-export default function VideoModal({ submission, onClose, onReviewed, onViewsUpdated, onOpenLink }) {
+export default function VideoModal({ submission, onClose, onReviewed, onViewsUpdated, onOpenLink, onDeleted }) {
   const [note, setNote] = useState(submission.admin_note || "");
   const [manualViews, setManualViews] = useState(submission.views || 0);
   const [loading, setLoading] = useState(false);
   const [savingViews, setSavingViews] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [shown, setShown] = useState(false);
 
   // Slide the sheet up from the bottom after mount; slide back down on close.
@@ -48,6 +49,27 @@ export default function VideoModal({ submission, onClose, onReviewed, onViewsUpd
       alert("Failed to update status");
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Permanently removes the submission row (not just rejecting it) — a
+  // rejected/approved clip's video URL still blocks a resubmit, since the
+  // duplicate check matches any existing row regardless of status. Deleting
+  // is the only way to free that URL up, e.g. when it was submitted to the
+  // wrong campaign and needs to go in the right one.
+  const handleDelete = async () => {
+    if (!confirm(
+      `Permanently delete this clip?\n\nThis removes it everywhere — it will no longer count for payment — and lets "${submission.clipper_name}" submit this same video link again (e.g. to the correct campaign).\n\nThis can't be undone.`
+    )) return;
+    setDeleting(true);
+    try {
+      await api.delete(`/submissions/${submission.id}`);
+      onDeleted && onDeleted(submission.id);
+      close();
+    } catch (err) {
+      alert(err.response?.data?.error || "Failed to delete submission");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -134,19 +156,27 @@ export default function VideoModal({ submission, onClose, onReviewed, onViewsUpd
 
           {/* Review — sets status and saves the entered views together */}
           <div className="flex gap-2">
-            <button onClick={() => review("approved")} disabled={loading}
+            <button onClick={() => review("approved")} disabled={loading || deleting}
               className="flex items-center gap-1.5 flex-1 justify-center py-2.5 rounded-xl bg-green-900/30 text-green-400 border border-green-800/50 hover:bg-green-800/40 transition-all font-medium text-sm">
               <CheckCircle size={16} /> Approve
             </button>
-            <button onClick={() => review("pending")} disabled={loading}
+            <button onClick={() => review("pending")} disabled={loading || deleting}
               className="flex items-center gap-1.5 flex-1 justify-center py-2.5 rounded-xl bg-yellow-900/30 text-yellow-400 border border-yellow-800/50 hover:bg-yellow-800/40 transition-all font-medium text-sm">
               <Clock size={16} /> Pending
             </button>
-            <button onClick={() => review("rejected")} disabled={loading}
+            <button onClick={() => review("rejected")} disabled={loading || deleting}
               className="flex items-center gap-1.5 flex-1 justify-center py-2.5 rounded-xl bg-red-900/30 text-red-400 border border-red-800/50 hover:bg-red-800/40 transition-all font-medium text-sm">
               <XCircle size={16} /> Reject
             </button>
           </div>
+
+          {/* Delete — separate from Reject: this erases the row entirely so the
+              clipper's video link is free to submit again (e.g. to the right
+              campaign), instead of staying blocked by the duplicate-link check. */}
+          <button onClick={handleDelete} disabled={deleting || loading}
+            className="flex items-center gap-1.5 justify-center w-full py-2 rounded-xl text-[var(--text-dim)] hover:text-red-400 hover:bg-red-900/10 transition-all text-xs font-medium disabled:opacity-50">
+            <Trash2 size={13} /> {deleting ? "Deleting…" : "Delete clip (lets them resubmit elsewhere)"}
+          </button>
         </div>
       </div>
     </div>

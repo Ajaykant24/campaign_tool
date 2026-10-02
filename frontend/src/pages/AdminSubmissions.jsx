@@ -190,6 +190,12 @@ export default function AdminSubmissions() {
     clearOpened(id);
   };
 
+  const onDeleted = (id) => {
+    setSubmissions((prev) => prev.filter((s) => s.id !== id));
+    setSelectedIds((prev) => { const next = new Set(prev); next.delete(id); return next; });
+    clearOpened(id);
+  };
+
   const onViewsUpdated = (id, views) => {
     setSubmissions((prev) =>
       prev.map((s) => s.id === id ? { ...s, views } : s)
@@ -597,6 +603,7 @@ export default function AdminSubmissions() {
           onReviewed={onReviewed}
           onViewsUpdated={onViewsUpdated}
           onOpenLink={() => markOpened(selected.id)}
+          onDeleted={onDeleted}
         />
       )}
     </div>
