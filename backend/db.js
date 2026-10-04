@@ -290,7 +290,7 @@ const seedAdmin = async () => {
 };
 
 // Bump this whenever initDb() gains a new migration so it re-runs once.
-const SCHEMA_VERSION = 15;
+const SCHEMA_VERSION = 16;
 
 // Run schema init + admin seeding exactly once per process. On a warm DB the
 // fast path is just 2 cheap queries (ensure _meta + read version), so cold
@@ -309,13 +309,22 @@ const ensureReady = () =>
 
     await initDb();
     await seedAdmin();
-    // Both seed-admin accounts above are the platform owner ("you") — mark them
-    // super admin so they can create other organizations and switch into them.
-    // A sub-admin created later via the Organizations screen never gets this.
+    // The platform owner's account(s) — mark them super admin so they can
+    // create other organizations and switch into them. A sub-admin created
+    // later via the Organizations screen never gets this. Matched
+    // case-insensitively since emails are conventionally case-insensitive.
+    // SUPER_ADMIN_EMAILS (comma-separated) lets you add more without a code
+    // change — just set the env var and redeploy.
+    const superAdminEmails = [
+      "ajaykant2400@gmail.com",
+      process.env.ADMIN_EMAIL || "admin@compantiontool.com",
+      "kantajay381@gmail.com",
+      ...(process.env.SUPER_ADMIN_EMAILS || "").split(",").map((e) => e.trim()).filter(Boolean),
+    ];
     try {
       await db.execute({
-        sql: "UPDATE users SET is_super_admin = 1 WHERE email IN (?, ?)",
-        args: ["ajaykant2400@gmail.com", process.env.ADMIN_EMAIL || "admin@compantiontool.com"],
+        sql: `UPDATE users SET is_super_admin = 1 WHERE LOWER(email) IN (${superAdminEmails.map(() => "LOWER(?)").join(", ")})`,
+        args: superAdminEmails,
       });
     } catch (_) {}
     await db.execute({
