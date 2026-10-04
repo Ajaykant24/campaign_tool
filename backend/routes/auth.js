@@ -26,7 +26,7 @@ router.post("/register", async (req, res) => {
     const trimmedCode = (code || "").trim();
     if (trimmedCode) {
       const org = await db.execute({ sql: "SELECT id FROM organizations WHERE signup_code = ?", args: [trimmedCode.toUpperCase()] });
-      if (!org.rows.length) return res.status(400).json({ error: "Invalid signup code" });
+      if (!org.rows.length) return res.status(400).json({ error: "Invalid access code" });
       orgId = org.rows[0].id;
     }
 

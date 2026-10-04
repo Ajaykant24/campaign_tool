@@ -44,7 +44,7 @@ export default function AdminOrganizations() {
   };
 
   const regenerateCode = async (org) => {
-    if (!confirm(`Regenerate the signup code for "${org.name}"?\n\nThe old code ("${org.signup_code}") will stop working — anyone who hasn't registered with it yet will need the new one.`)) return;
+    if (!confirm(`Regenerate the access code for "${org.name}"?\n\nThe old code ("${org.signup_code}") will stop working — anyone who hasn't registered with it yet will need the new one.`)) return;
     setRegeneratingId(org.id);
     try {
       await api.patch(`/organizations/${org.id}/code`);
@@ -83,7 +83,7 @@ export default function AdminOrganizations() {
         <div className="card mb-5">
           <h2 className="text-sm font-bold text-[var(--text-strong)] mb-3">Create Organization</h2>
           <p className="text-xs text-[var(--text-dim)] mb-4">
-            This creates a brand-new admin account for them. Share the signup code it gives you with their clippers —
+            This creates a brand-new admin account for them. Share the access code it gives you with their clippers —
             anyone who registers with that code becomes their clipper, not yours.
           </p>
           {error && <div className="mb-3 p-2.5 rounded-lg bg-red-900/20 border border-red-800/30 text-red-400 text-xs">{error}</div>}
@@ -146,7 +146,7 @@ export default function AdminOrganizations() {
                 )}
 
                 <div className="flex items-center gap-2 mb-4 p-2 rounded-lg bg-[var(--bg)] border border-[var(--border)]">
-                  <span className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider flex-shrink-0">Signup code</span>
+                  <span className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider flex-shrink-0">Access code</span>
                   <span className="font-mono text-sm font-bold text-[var(--text-strong)] flex-1 truncate">{org.signup_code}</span>
                   <button onClick={() => copyCode(org)} title="Copy code" className="text-[var(--text-dim)] hover:text-[#FF6B00] transition-colors flex-shrink-0">
                     {copiedId === org.id ? <Check size={14} className="text-green-400" /> : <Copy size={14} />}

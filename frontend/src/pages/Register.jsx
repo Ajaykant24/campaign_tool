@@ -60,7 +60,7 @@ export default function Register() {
                   <input type="password" placeholder="Create a password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
                 </div>
                 <div>
-                  <label className="text-xs text-[var(--text-muted)] mb-1 block">Invite code (optional)</label>
+                  <label className="text-xs text-[var(--text-muted)] mb-1 block">Access code (optional)</label>
                   <input placeholder="Only if someone gave you one" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
                 </div>
               </div>
