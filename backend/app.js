@@ -25,6 +25,7 @@ try {
 
 app.use("/api/social-accounts", require("./routes/socialAccounts"));
 app.use("/api/notifications", require("./routes/notifications"));
+app.use("/api/organizations", require("./routes/organizations"));
 
 // Health check that actually probes the DB and reports row counts, so "is my
 // data really there / am I on the right database?" is answerable in one click.

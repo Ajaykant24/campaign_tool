@@ -1,19 +1,34 @@
 const express = require("express");
 const router = express.Router();
 const { db } = require("../db");
-const { authMiddleware, requirePermission } = require("../middleware/auth");
+const { authMiddleware, requirePermission, effectiveOrgId } = require("../middleware/auth");
 const isStaff = (req) => req.user.role === "admin" || req.user.role === "moderator";
 const { createNotification } = require("../services/notify");
 
-// GET /payments — clippers see own records; admins see all
+// Loads a payment record (joined with its clipper) and 404s if it doesn't
+// exist or the clipper it's for belongs to a different org than this
+// request's effective org.
+async function loadPaymentInOrg(req, res, id) {
+  const r = await db.execute({
+    sql: "SELECT pr.*, u.org_id as clipper_org_id FROM payment_records pr JOIN users u ON u.id = pr.clipper_id WHERE pr.id = ?",
+    args: [id],
+  });
+  if (!r.rows.length || Number(r.rows[0].clipper_org_id) !== effectiveOrgId(req)) {
+    res.status(404).json({ error: "Payment record not found" });
+    return null;
+  }
+  return r.rows[0];
+}
+
+// GET /payments — clippers see own records; admins see all IN THEIR OWN ORG
 // (filter by ?clipper_id= and/or ?campaign_id=), newest payment first.
 router.get("/", authMiddleware, async (req, res) => {
   const isAdmin = isStaff(req);
   const clipperId = isAdmin ? req.query.clipper_id : req.user.id;
   const campaignId = isAdmin ? req.query.campaign_id : null;
 
-  const conditions = [];
-  const args = [];
+  const conditions = ["u.org_id = ?"];
+  const args = [effectiveOrgId(req)];
   if (clipperId) { conditions.push("pr.clipper_id = ?"); args.push(clipperId); }
   if (campaignId) {
     // Some records have campaign_id NULL and are linked to a campaign only by
@@ -26,7 +41,7 @@ router.get("/", authMiddleware, async (req, res) => {
   const sql = `SELECT pr.*, u.name as clipper_name, u.email as clipper_email
                FROM payment_records pr
                JOIN users u ON pr.clipper_id = u.id
-               ${conditions.length ? "WHERE " + conditions.join(" AND ") : ""}
+               WHERE ${conditions.join(" AND ")}
                ORDER BY pr.created_at DESC`;
 
   const result = await db.execute({ sql, args });
@@ -47,6 +62,12 @@ router.post("/", authMiddleware, requirePermission("payments"), async (req, res)
   const c = parseFloat(cpm || 0);
   const e = parseFloat(earning);
   const n = note || "";
+
+  // The clipper being paid must belong to this request's own org — otherwise
+  // an admin could pay (or silently reassign a payment to) another org's clipper.
+  const clipperCheck = await db.execute({ sql: "SELECT org_id FROM users WHERE id = ?", args: [cid] });
+  if (!clipperCheck.rows.length || Number(clipperCheck.rows[0].org_id) !== effectiveOrgId(req))
+    return res.status(400).json({ error: "Clipper not found" });
 
   // One payment per campaign+clipper: match by campaign_id when we have one,
   // otherwise by campaign_name (also catches legacy manual records with no id).
@@ -121,10 +142,10 @@ router.patch("/:id", authMiddleware, requirePermission("payments"), async (req, 
   const num = (v) => (v !== undefined && v !== null && v !== "" ? parseFloat(v) : null);
 
   try {
-    // Load the record first so we can settle its clips on auto records.
-    const before = await db.execute({ sql: "SELECT * FROM payment_records WHERE id = ?", args: [req.params.id] });
-    if (!before.rows.length) return res.status(404).json({ error: "Payment record not found" });
-    const rec = before.rows[0];
+    // Load the record first so we can settle its clips on auto records
+    // (and confirm it belongs to this request's own org).
+    const rec = await loadPaymentInOrg(req, res, req.params.id);
+    if (!rec) return;
 
     await db.execute({
       sql: `UPDATE payment_records SET
@@ -159,6 +180,7 @@ router.patch("/:id", authMiddleware, requirePermission("payments"), async (req, 
 
 // DELETE /payments/:id — admin deletes a record
 router.delete("/:id", authMiddleware, requirePermission("payments"), async (req, res) => {
+  if (!(await loadPaymentInOrg(req, res, req.params.id))) return;
   await db.execute({ sql: "DELETE FROM payment_records WHERE id = ?", args: [req.params.id] });
   res.json({ message: "Payment record deleted" });
 });

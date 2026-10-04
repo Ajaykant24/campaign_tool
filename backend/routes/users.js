@@ -2,7 +2,7 @@ const express = require("express");
 const router = express.Router();
 const bcrypt = require("bcryptjs");
 const { db } = require("../db");
-const { authMiddleware, adminOnly, requireStaff, requirePermission, PERM_AREAS } = require("../middleware/auth");
+const { authMiddleware, adminOnly, requireStaff, requirePermission, PERM_AREAS, effectiveOrgId } = require("../middleware/auth");
 
 // A moderator (non-admin) may only manage clipper accounts — never an admin or
 // another moderator (prevents password-reset / delete privilege escalation).
@@ -13,8 +13,23 @@ async function targetIsProtected(req, targetId) {
 }
 const protectedMsg = { error: "Moderators can only manage clipper accounts" };
 
+// A target user must belong to this request's own org — otherwise staff in
+// one organization could read/approve/reset-password/delete another org's
+// users just by guessing an id. Returns the target's id or 404s.
+async function targetInOrg(req, res, targetId) {
+  const t = await db.execute({ sql: "SELECT org_id FROM users WHERE id = ?", args: [targetId] });
+  if (!t.rows.length || Number(t.rows[0].org_id) !== effectiveOrgId(req)) {
+    res.status(404).json({ error: "User not found" });
+    return false;
+  }
+  return true;
+}
+
 router.get("/", authMiddleware, requireStaff, async (req, res) => {
-  const result = await db.execute("SELECT id, email, name, role, approved, permissions, created_at FROM users ORDER BY created_at DESC");
+  const result = await db.execute({
+    sql: "SELECT id, email, name, role, approved, permissions, created_at FROM users WHERE org_id = ? ORDER BY created_at DESC",
+    args: [effectiveOrgId(req)],
+  });
   res.json(result.rows);
 });
 
@@ -61,6 +76,7 @@ router.patch("/me", authMiddleware, async (req, res) => {
 // Full stats for a single user — submissions breakdown, per-campaign, payments
 router.get("/:id/stats", authMiddleware, requireStaff, async (req, res) => {
   const uid = req.params.id;
+  if (!(await targetInOrg(req, res, uid))) return;
 
   const [userRes, campaignRes, subRes, payRes] = await Promise.all([
     db.execute({ sql: "SELECT id, email, name, role, approved, permissions, avatar, upi_id, payout_qr, created_at FROM users WHERE id = ?", args: [uid] }),
@@ -116,6 +132,7 @@ router.get("/:id/stats", authMiddleware, requireStaff, async (req, res) => {
 });
 
 router.patch("/:id/approve", authMiddleware, requirePermission("users"), async (req, res) => {
+  if (!(await targetInOrg(req, res, req.params.id))) return;
   if (await targetIsProtected(req, req.params.id)) return res.status(403).json(protectedMsg);
   const { approved } = req.body;
   await db.execute({ sql: "UPDATE users SET approved = ? WHERE id = ?", args: [approved ? 1 : 0, req.params.id] });
@@ -124,6 +141,7 @@ router.patch("/:id/approve", authMiddleware, requirePermission("users"), async (
 
 // Assigning roles is admin-only (prevents a moderator from promoting anyone).
 router.patch("/:id/role", authMiddleware, adminOnly, async (req, res) => {
+  if (!(await targetInOrg(req, res, req.params.id))) return;
   const { role } = req.body;
   if (!["admin", "moderator", "clipper"].includes(role)) return res.status(400).json({ error: "Invalid role" });
   await db.execute({ sql: "UPDATE users SET role = ? WHERE id = ?", args: [role, req.params.id] });
@@ -136,6 +154,7 @@ router.patch("/:id/role", authMiddleware, adminOnly, async (req, res) => {
 
 // Set a moderator's granular permissions (admin-only). Only known areas are kept.
 router.patch("/:id/permissions", authMiddleware, adminOnly, async (req, res) => {
+  if (!(await targetInOrg(req, res, req.params.id))) return;
   const incoming = req.body.permissions || {};
   const clean = {};
   for (const area of PERM_AREAS) clean[area] = !!incoming[area];
@@ -152,7 +171,7 @@ router.post("/invite", authMiddleware, requirePermission("users"), async (req, r
   if (existing.rows.length) return res.status(400).json({ error: "Email already exists" });
   const tempPass = await bcrypt.hash("changeme123", 10);
   try {
-    await db.execute({ sql: "INSERT INTO users (email, password, name, role, approved) VALUES (?, ?, ?, ?, 1)", args: [email, tempPass, name, finalRole] });
+    await db.execute({ sql: "INSERT INTO users (email, password, name, role, approved, org_id) VALUES (?, ?, ?, ?, 1, ?)", args: [email, tempPass, name, finalRole, effectiveOrgId(req)] });
     res.json({ message: `User invited. They can register with ${email} and set their own password.` });
   } catch {
     res.status(500).json({ error: "Could not invite user" });
@@ -162,6 +181,7 @@ router.post("/invite", authMiddleware, requirePermission("users"), async (req, r
 // Admin resets a user's password. Optionally pass { password }; otherwise one is
 // generated. Returns the new plaintext password so the admin can share it.
 router.patch("/:id/password", authMiddleware, requirePermission("users"), async (req, res) => {
+  if (!(await targetInOrg(req, res, req.params.id))) return;
   if (await targetIsProtected(req, req.params.id)) return res.status(403).json(protectedMsg);
   let { password } = req.body;
   if (!password) {
@@ -170,8 +190,6 @@ router.patch("/:id/password", authMiddleware, requirePermission("users"), async 
   }
   if (password.length < 6) return res.status(400).json({ error: "Password must be at least 6 characters" });
   try {
-    const result = await db.execute({ sql: "SELECT id FROM users WHERE id = ?", args: [req.params.id] });
-    if (!result.rows.length) return res.status(404).json({ error: "User not found" });
     const hashed = await bcrypt.hash(password, 10);
     await db.execute({ sql: "UPDATE users SET password = ? WHERE id = ?", args: [hashed, req.params.id] });
     res.json({ message: "Password reset", password });
@@ -181,6 +199,7 @@ router.patch("/:id/password", authMiddleware, requirePermission("users"), async 
 });
 
 router.delete("/:id", authMiddleware, requirePermission("users"), async (req, res) => {
+  if (!(await targetInOrg(req, res, req.params.id))) return;
   if (await targetIsProtected(req, req.params.id)) return res.status(403).json(protectedMsg);
   await db.execute({ sql: "DELETE FROM users WHERE id = ?", args: [req.params.id] });
   res.json({ message: "User deleted" });

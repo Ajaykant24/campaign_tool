@@ -63,6 +63,38 @@ const initDb = async () => {
     );
   `);
 
+  // Multi-tenant organizations: every user/campaign/prompt belongs to exactly
+  // one org. A brand-new or already-running install gets one "Main" org that
+  // all existing/default data is assigned to, so nothing changes for the
+  // current admin/clippers — a second org only exists once the super admin
+  // deliberately creates one (their own admin "clone", e.g. for a brother
+  // running a separate set of campaigns/clippers under the same tool).
+  await db.execute(`CREATE TABLE IF NOT EXISTS organizations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    signup_code TEXT NOT NULL UNIQUE,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  )`);
+  const orgCount = await db.execute("SELECT COUNT(*) AS n FROM organizations");
+  let defaultOrgId;
+  if (Number(orgCount.rows[0].n) === 0) {
+    const code = Math.random().toString(36).slice(2, 8).toUpperCase();
+    const r = await db.execute({ sql: "INSERT INTO organizations (name, signup_code) VALUES ('Main', ?)", args: [code] });
+    defaultOrgId = Number(r.lastInsertRowid);
+  } else {
+    defaultOrgId = (await db.execute("SELECT id FROM organizations ORDER BY id ASC LIMIT 1")).rows[0].id;
+  }
+  // Literal default (not a bind param — SQLite only allows a constant here),
+  // backfilling every existing row to the one default org in the same statement.
+  try { await db.execute(`ALTER TABLE users ADD COLUMN org_id INTEGER NOT NULL DEFAULT ${defaultOrgId}`); } catch (_) {}
+  try { await db.execute(`ALTER TABLE campaigns ADD COLUMN org_id INTEGER NOT NULL DEFAULT ${defaultOrgId}`); } catch (_) {}
+  // prompts.org_id is added further below, right after the prompts table
+  // itself is created (it doesn't exist yet at this point on a fresh install).
+  // The platform owner — can create other orgs ("clones") and switch into any
+  // of them. A regular org's admin (even though their `role` is also 'admin')
+  // never gets this flag, so they only ever see their own org.
+  try { await db.execute("ALTER TABLE users ADD COLUMN is_super_admin INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
+
   // Add missing columns if they don't exist (safe migrations)
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN max_payout REAL DEFAULT 0"); } catch (_) {}
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN min_views INTEGER DEFAULT 0"); } catch (_) {}
@@ -194,6 +226,7 @@ const initDb = async () => {
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
   )`);
+  try { await db.execute(`ALTER TABLE prompts ADD COLUMN org_id INTEGER NOT NULL DEFAULT ${defaultOrgId}`); } catch (_) {}
   // Seed the two official prompts once (idempotent — safe even if initDb() is
   // ever re-run outside the normal SCHEMA_VERSION gate). Body starts as a
   // placeholder; admin fills in the real prompt text via Admin > Prompts.
@@ -224,6 +257,9 @@ const initDb = async () => {
     CREATE INDEX IF NOT EXISTS idx_payment_records_campaign_id ON payment_records(campaign_id);
     CREATE INDEX IF NOT EXISTS idx_notifications_user_id ON notifications(user_id);
     CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user_id ON push_subscriptions(user_id);
+    CREATE INDEX IF NOT EXISTS idx_users_org_id ON users(org_id);
+    CREATE INDEX IF NOT EXISTS idx_campaigns_org_id ON campaigns(org_id);
+    CREATE INDEX IF NOT EXISTS idx_prompts_org_id ON prompts(org_id);
   `);
 
   // Seed admin user if not exists
@@ -254,7 +290,7 @@ const seedAdmin = async () => {
 };
 
 // Bump this whenever initDb() gains a new migration so it re-runs once.
-const SCHEMA_VERSION = 14;
+const SCHEMA_VERSION = 15;
 
 // Run schema init + admin seeding exactly once per process. On a warm DB the
 // fast path is just 2 cheap queries (ensure _meta + read version), so cold
@@ -273,6 +309,15 @@ const ensureReady = () =>
 
     await initDb();
     await seedAdmin();
+    // Both seed-admin accounts above are the platform owner ("you") — mark them
+    // super admin so they can create other organizations and switch into them.
+    // A sub-admin created later via the Organizations screen never gets this.
+    try {
+      await db.execute({
+        sql: "UPDATE users SET is_super_admin = 1 WHERE email IN (?, ?)",
+        args: ["ajaykant2400@gmail.com", process.env.ADMIN_EMAIL || "admin@compantiontool.com"],
+      });
+    } catch (_) {}
     await db.execute({
       sql: "INSERT OR REPLACE INTO _meta (key, value) VALUES ('schema_version', ?)",
       args: [String(SCHEMA_VERSION)],

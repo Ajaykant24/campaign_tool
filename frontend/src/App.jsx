@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router-dom";
 import api from "./utils/api";
-import { getStoredUser, isStaff, hasPerm } from "./utils/perms";
+import { getStoredUser, isStaff, hasPerm, isSuperAdmin } from "./utils/perms";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import AdminDashboard from "./pages/AdminDashboard";
@@ -11,6 +11,7 @@ import AdminUsers from "./pages/AdminUsers";
 import AdminPayments from "./pages/AdminPayments";
 import AdminBackup from "./pages/AdminBackup";
 import AdminPrompts from "./pages/AdminPrompts";
+import AdminOrganizations from "./pages/AdminOrganizations";
 import Prompts from "./pages/Prompts";
 import Opportunities from "./pages/Opportunities";
 import CampaignDetail from "./pages/CampaignDetail";
@@ -42,6 +43,11 @@ const ProtectedRoute = ({ children, adminOnly = false }) => {
 // the permission are bounced to the admin dashboard (always allowed to staff).
 const RequirePerm = ({ perm, children }) =>
   hasPerm(getUser(), perm) ? children : <Navigate to="/admin" replace />;
+
+// Organizations is for the platform owner only — not even a regular org's
+// own admin can reach it, since it lets you create/switch into OTHER orgs.
+const RequireSuperAdmin = ({ children }) =>
+  isSuperAdmin(getUser()) ? children : <Navigate to="/admin" replace />;
 
 function AppRoutes() {
   const user = getUser();
@@ -90,6 +96,7 @@ function AppRoutes() {
         <Route path="payments" element={<RequirePerm perm="payments"><AdminPayments /></RequirePerm>} />
         <Route path="prompts" element={<RequirePerm perm="prompts"><AdminPrompts /></RequirePerm>} />
         <Route path="backup" element={<RequirePerm perm="backup"><AdminBackup /></RequirePerm>} />
+        <Route path="organizations" element={<RequireSuperAdmin><AdminOrganizations /></RequireSuperAdmin>} />
       </Route>
 
       {/* Clipper Routes — open to staff too (see ProtectedRoute) so a

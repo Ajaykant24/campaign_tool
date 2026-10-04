@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const { db } = require("../db");
-const { authMiddleware, adminOnly, requireStaff, requirePermission } = require("../middleware/auth");
+const { authMiddleware, adminOnly, requireStaff, requirePermission, effectiveOrgId } = require("../middleware/auth");
 // `X-View-As: clipper` is sent by the frontend whenever a staff user (also a
 // clipper) is browsing their own clipper panel via "Switch to Clipper" — in
 // that mode they must see exactly what a real clipper sees (their own data
@@ -14,6 +14,19 @@ const isStaff = (req) =>
 const { settleCampaignPayments } = require("../services/paymentSync");
 const { computeCampaignEarnings, applyTieredEarnings } = require("../services/earnings");
 const { createNotification, notifyRole } = require("../services/notify");
+
+// Loads a campaign and 404s if it doesn't exist or belongs to a different org
+// than this request's effective org — so nobody (including a cross-org admin
+// guessing an id) can reach another organization's campaign through any of
+// the nested /:id/... routes below. Returns null after already responding.
+async function loadCampaignInOrg(req, res, id, columns = "*") {
+  const r = await db.execute({ sql: `SELECT ${columns} FROM campaigns WHERE id = ?`, args: [id] });
+  if (!r.rows.length || Number(r.rows[0].org_id) !== effectiveOrgId(req)) {
+    res.status(404).json({ error: "Campaign not found" });
+    return null;
+  }
+  return r.rows[0];
+}
 
 // Auto-close any active campaign whose deadline (created_at + duration_days) has
 // passed, and settle its payouts — so a forgotten campaign can't keep paying out.
@@ -45,6 +58,7 @@ async function closeExpiredCampaigns() {
 router.get("/", authMiddleware, async (req, res) => {
   await closeExpiredCampaigns();
   const isAdmin = isStaff(req);
+  const orgId = effectiveOrgId(req);
   // Note: this list intentionally leaves out logo_image, content_notes, screen_text,
   // tags, captions, drive_link, audio_link and video_guidelines — those are only
   // rendered on the single-campaign detail/edit views (GET /:id, which selects c.*),
@@ -70,9 +84,10 @@ router.get("/", authMiddleware, async (req, res) => {
           WHERE cm.campaign_id = c.id AND cm.clipper_id = ?) as my_membership
       FROM campaigns c
       LEFT JOIN submissions s ON c.id = s.campaign_id
+      WHERE c.org_id = ?
       GROUP BY c.id
       ORDER BY c.created_at DESC`,
-    args: [req.user.id],
+    args: [req.user.id, orgId],
   });
   // Private (invite-only) campaigns are hidden from clippers who aren't approved members.
   const rows = isAdmin
@@ -84,19 +99,24 @@ router.get("/", authMiddleware, async (req, res) => {
   // auto-settled, manually added, still pending, or already marked completed.
   // (Requiring 'completed' here used to mean a manually-added payment sitting
   // at its normal starting "pending" status never earned the badge.) One
-  // batched query across all campaigns (not N+1) finds who's still owed.
+  // batched query across all of THIS org's campaigns (not N+1) finds who's
+  // still owed.
   if (rows.length) {
-    const pending = await db.execute(`
+    const pending = await db.execute({
+      sql: `
       SELECT s.campaign_id, s.clipper_id, u.name as clipper_name
       FROM submissions s
       JOIN users u ON u.id = s.clipper_id
-      WHERE s.status = 'approved'
+      JOIN campaigns c2 ON c2.id = s.campaign_id
+      WHERE s.status = 'approved' AND c2.org_id = ?
         AND NOT EXISTS (
           SELECT 1 FROM payment_records p
           WHERE p.campaign_id = s.campaign_id AND p.clipper_id = s.clipper_id
         )
       GROUP BY s.campaign_id, s.clipper_id
-    `);
+    `,
+      args: [orgId],
+    });
     const pendingByCampaign = new Map();
     for (const p of pending.rows) {
       if (!pendingByCampaign.has(p.campaign_id)) pendingByCampaign.set(p.campaign_id, []);
@@ -131,9 +151,9 @@ router.get("/:id", authMiddleware, async (req, res) => {
           WHERE cm.campaign_id = c.id AND cm.clipper_id = ?) as my_membership
       FROM campaigns c
       LEFT JOIN submissions s ON c.id = s.campaign_id
-      WHERE c.id = ?
+      WHERE c.id = ? AND c.org_id = ?
       GROUP BY c.id`,
-    args: [req.user.id, req.params.id],
+    args: [req.user.id, req.params.id, effectiveOrgId(req)],
   });
   if (!result.rows.length) return res.status(404).json({ error: "Campaign not found" });
   const camp = result.rows[0];
@@ -147,6 +167,8 @@ router.get("/:id", authMiddleware, async (req, res) => {
 // Submissions for one campaign (clippers see their own, admins see all).
 // Lets the detail page avoid downloading the entire submissions table.
 router.get("/:id/submissions", authMiddleware, async (req, res) => {
+  const camp = await loadCampaignInOrg(req, res, req.params.id, "org_id");
+  if (!camp) return;
   let sql = `
     SELECT s.id, s.video_url, s.title, s.views, s.status, s.admin_note, s.submitted_at, s.reviewed_at, s.posted_at,
       s.last_view_update, s.ext_status, s.payment_status, s.paid_at, s.clipper_id, s.campaign_id, s.social_account_id,
@@ -176,21 +198,22 @@ router.post("/", authMiddleware, requirePermission("campaigns"), async (req, res
   if (payment_type === "flat" && !flat_rate) return res.status(400).json({ error: "Flat rate required" });
   if (payment_type !== "flat" && !cpm) return res.status(400).json({ error: "CPM rate required" });
 
+  const orgId = effectiveOrgId(req);
   const insertNotify = async (id) => {
-    // Notify every clipper about a newly created ACTIVE campaign.
+    // Notify every clipper about a newly created ACTIVE campaign — in THIS org only.
     if ((status || "active") === "active") {
       await notifyRole("clipper", {
         type: "campaign",
         title: "New campaign posted",
         body: name,
         link: `/dashboard/campaign/${id}`,
-      }).catch(() => {});
+      }, orgId).catch(() => {});
     }
   };
 
   const result = await db.execute({
-    sql: `INSERT INTO campaigns (name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text, tags, captions, video_guidelines, daily_quota, low_cpm, monthly_quota, monthly_bonus, duration_days, max_per_day, max_post_age_days, created_by)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT INTO campaigns (name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text, tags, captions, video_guidelines, daily_quota, low_cpm, monthly_quota, monthly_bonus, duration_days, max_per_day, max_post_age_days, created_by, org_id)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       name,
       description || "",
@@ -219,6 +242,7 @@ router.post("/", authMiddleware, requirePermission("campaigns"), async (req, res
       parseInt(max_per_day || 0),
       parseInt(max_post_age_days || 0),
       req.user.id,
+      orgId,
     ],
   });
   const newCampaignId = Number(result.lastInsertRowid);
@@ -240,6 +264,7 @@ router.post("/", authMiddleware, requirePermission("campaigns"), async (req, res
 });
 
 router.patch("/:id", authMiddleware, requirePermission("campaigns"), async (req, res) => {
+  if (!(await loadCampaignInOrg(req, res, req.params.id, "org_id"))) return;
   const { name, description, cpm, flat_rate, payment_type, max_payout, min_views, cover_image, status, approval_type, join_type, drive_link, audio_link, logo_image, content_notes, screen_text, tags, captions, video_guidelines, daily_quota, low_cpm, monthly_quota, monthly_bonus, duration_days, max_per_day, max_post_age_days } = req.body;
 
   const num = (v) => (v !== undefined && v !== "" && v !== null ? parseFloat(v) : null);
@@ -305,6 +330,7 @@ router.patch("/:id", authMiddleware, requirePermission("campaigns"), async (req,
 // Admin: turn view tracking on/off for a campaign. While off, the view tracker
 // skips this campaign's clips so every clipper's payout for it freezes.
 router.patch("/:id/tracking", authMiddleware, requirePermission("campaigns"), async (req, res) => {
+  if (!(await loadCampaignInOrg(req, res, req.params.id, "org_id"))) return;
   const enabled = req.body.enabled ? 1 : 0;
   await db.execute({ sql: "UPDATE campaigns SET tracking_enabled = ? WHERE id = ?", args: [enabled, req.params.id] });
 
@@ -319,6 +345,7 @@ router.patch("/:id/tracking", authMiddleware, requirePermission("campaigns"), as
 });
 
 router.delete("/:id", authMiddleware, requirePermission("campaigns"), async (req, res) => {
+  if (!(await loadCampaignInOrg(req, res, req.params.id, "org_id"))) return;
   await db.execute({ sql: "DELETE FROM campaigns WHERE id = ?", args: [req.params.id] });
   res.json({ message: "Campaign deleted" });
 });
@@ -326,11 +353,11 @@ router.delete("/:id", authMiddleware, requirePermission("campaigns"), async (req
 // Clipper: apply to join an approval-required campaign
 router.post("/:id/apply", authMiddleware, async (req, res) => {
   if (isStaff(req)) return res.status(400).json({ error: "Staff cannot apply to campaigns" });
-  const campRes = await db.execute({ sql: "SELECT join_type, status FROM campaigns WHERE id = ?", args: [req.params.id] });
-  if (!campRes.rows.length) return res.status(404).json({ error: "Campaign not found" });
-  if (campRes.rows[0].status !== "active") return res.status(400).json({ error: "Campaign is not active" });
-  if (campRes.rows[0].join_type === "private") return res.status(403).json({ error: "This campaign is invite-only" });
-  if (campRes.rows[0].join_type !== "approval") return res.status(400).json({ error: "This campaign is open — no application needed" });
+  const campRes = await loadCampaignInOrg(req, res, req.params.id, "join_type, status, org_id");
+  if (!campRes) return;
+  if (campRes.status !== "active") return res.status(400).json({ error: "Campaign is not active" });
+  if (campRes.join_type === "private") return res.status(403).json({ error: "This campaign is invite-only" });
+  if (campRes.join_type !== "approval") return res.status(400).json({ error: "This campaign is open — no application needed" });
   try {
     await db.execute({
       sql: "INSERT INTO campaign_members (campaign_id, clipper_id, status) VALUES (?, ?, 'pending')",
@@ -341,7 +368,7 @@ router.post("/:id/apply", authMiddleware, async (req, res) => {
       title: "New application",
       body: `${req.user.name || "A clipper"} applied to join a campaign`,
       link: "/admin/campaigns",
-    }).catch(() => {});
+    }, campRes.org_id).catch(() => {});
     res.json({ message: "Application submitted" });
   } catch (err) {
     if (err.message?.includes("UNIQUE")) return res.status(400).json({ error: "You have already applied to this campaign" });
@@ -351,6 +378,7 @@ router.post("/:id/apply", authMiddleware, async (req, res) => {
 
 // Admin: list members/applicants for a campaign
 router.get("/:id/members", authMiddleware, requireStaff, async (req, res) => {
+  if (!(await loadCampaignInOrg(req, res, req.params.id, "org_id"))) return;
   const result = await db.execute({
     sql: `SELECT cm.id, cm.status, cm.applied_at, cm.reviewed_at,
             u.id as user_id, u.name, u.email
@@ -365,6 +393,7 @@ router.get("/:id/members", authMiddleware, requireStaff, async (req, res) => {
 
 // Leaderboard — ranked clippers for a campaign (authenticated clippers + admins)
 router.get("/:id/leaderboard", authMiddleware, async (req, res) => {
+  if (!(await loadCampaignInOrg(req, res, req.params.id, "org_id"))) return;
   const result = await db.execute({
     sql: `SELECT s.clipper_id,
             u.name,
@@ -402,14 +431,9 @@ router.get("/:id/leaderboard", authMiddleware, async (req, res) => {
 // Admin: payout preview honoring volume rules (tiered CPM + monthly bonus).
 // Shows each clipper's effective total before you close/settle the campaign.
 router.get("/:id/earnings", authMiddleware, requireStaff, async (req, res) => {
-  const campRes = await db.execute({
-    sql: `SELECT id, name, cpm, flat_rate, payment_type, min_views,
-            daily_quota, low_cpm, monthly_quota, monthly_bonus
-          FROM campaigns WHERE id = ?`,
-    args: [req.params.id],
-  });
-  if (!campRes.rows.length) return res.status(404).json({ error: "Campaign not found" });
-  const campaign = campRes.rows[0];
+  const campaign = await loadCampaignInOrg(req, res, req.params.id,
+    "id, name, cpm, flat_rate, payment_type, min_views, daily_quota, low_cpm, monthly_quota, monthly_bonus, org_id");
+  if (!campaign) return;
 
   const clipsRes = await db.execute({
     sql: `SELECT s.id, s.clipper_id, s.views, s.status, s.submitted_at, u.name as clipper_name
@@ -442,6 +466,7 @@ router.get("/:id/earnings", authMiddleware, requireStaff, async (req, res) => {
 
 // Admin: approve or reject an applicant
 router.patch("/:id/members/:userId", authMiddleware, requirePermission("campaigns"), async (req, res) => {
+  if (!(await loadCampaignInOrg(req, res, req.params.id, "org_id"))) return;
   const { status } = req.body;
   if (!["approved", "rejected"].includes(status)) return res.status(400).json({ error: "Invalid status" });
   await db.execute({
@@ -465,10 +490,12 @@ router.patch("/:id/members/:userId", authMiddleware, requirePermission("campaign
 
 // Admin: add a clipper directly as an approved member (invite to a private/approval campaign).
 router.post("/:id/members", authMiddleware, requirePermission("campaigns"), async (req, res) => {
+  if (!(await loadCampaignInOrg(req, res, req.params.id, "org_id"))) return;
   const { clipper_id } = req.body;
   if (!clipper_id) return res.status(400).json({ error: "clipper_id required" });
-  const u = await db.execute({ sql: "SELECT role FROM users WHERE id = ?", args: [clipper_id] });
+  const u = await db.execute({ sql: "SELECT role, org_id FROM users WHERE id = ?", args: [clipper_id] });
   if (!u.rows.length || u.rows[0].role !== "clipper") return res.status(400).json({ error: "That user is not a clipper" });
+  if (Number(u.rows[0].org_id) !== effectiveOrgId(req)) return res.status(400).json({ error: "That user is not a clipper" });
   await db.execute({
     sql: `INSERT INTO campaign_members (campaign_id, clipper_id, status, reviewed_at)
           VALUES (?, ?, 'approved', CURRENT_TIMESTAMP)
@@ -489,6 +516,7 @@ router.post("/:id/members", authMiddleware, requirePermission("campaigns"), asyn
 
 // Admin: remove a member (revoke access to a private campaign / remove an applicant).
 router.delete("/:id/members/:userId", authMiddleware, requirePermission("campaigns"), async (req, res) => {
+  if (!(await loadCampaignInOrg(req, res, req.params.id, "org_id"))) return;
   await db.execute({ sql: "DELETE FROM campaign_members WHERE campaign_id = ? AND clipper_id = ?", args: [req.params.id, req.params.userId] });
   res.json({ message: "Member removed" });
 });

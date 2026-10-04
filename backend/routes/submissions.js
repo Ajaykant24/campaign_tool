@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const { db } = require("../db");
-const { authMiddleware, adminOnly, requireStaff, requirePermission } = require("../middleware/auth");
+const { authMiddleware, adminOnly, requireStaff, requirePermission, effectiveOrgId } = require("../middleware/auth");
 // `X-View-As: clipper` is sent by the frontend whenever a staff user (also a
 // clipper) is browsing their own clipper panel via "Switch to Clipper" — in
 // that mode they must see exactly what a real clipper sees (their own data
@@ -27,33 +27,65 @@ function resyncSubmissionCampaign(submissionId) {
     .catch(() => {});
 }
 
+// Loads a submission (joined with its campaign) and 404s if it doesn't exist
+// or its campaign belongs to a different org than this request's effective
+// org — so an admin/moderator can never read or mutate another organization's
+// submission by guessing its id.
+async function loadSubmissionInOrg(req, res, id) {
+  const r = await db.execute({
+    sql: "SELECT s.*, c.org_id as campaign_org_id FROM submissions s JOIN campaigns c ON c.id = s.campaign_id WHERE s.id = ?",
+    args: [id],
+  });
+  if (!r.rows.length || Number(r.rows[0].campaign_org_id) !== effectiveOrgId(req)) {
+    res.status(404).json({ error: "Submission not found" });
+    return null;
+  }
+  return r.rows[0];
+}
+
 // Per-campaign external submission queue stats
 router.get("/queue-stats", authMiddleware, requireStaff, async (req, res) => {
-  const result = await db.execute(`
+  const result = await db.execute({
+    sql: `
     SELECT s.campaign_id,
       COUNT(CASE WHEN s.status = 'approved' THEN 1 END) as approved,
       COUNT(CASE WHEN s.status = 'approved' AND s.ext_status = 'submitted' THEN 1 END) as submitted,
       COUNT(CASE WHEN s.status = 'approved' AND s.ext_status = 'not_submitted' THEN 1 END) as pending_ext,
       COUNT(CASE WHEN s.status = 'approved' AND s.ext_status = 'skipped' THEN 1 END) as skipped
-    FROM submissions s GROUP BY s.campaign_id
-  `);
+    FROM submissions s JOIN campaigns c ON c.id = s.campaign_id
+    WHERE c.org_id = ?
+    GROUP BY s.campaign_id
+  `,
+    args: [effectiveOrgId(req)],
+  });
   res.json(result.rows);
 });
 
 // Admin stats
 router.get("/admin/stats", authMiddleware, requireStaff, async (req, res) => {
+  const orgId = effectiveOrgId(req);
   // Run all four aggregates in parallel — each is a separate Turso round-trip,
   // so Promise.all turns ~4x sequential latency into ~1x.
   const [viewsRes, earningsRes, statusRes, topRes] = await Promise.all([
-    db.execute("SELECT SUM(views) as total FROM submissions WHERE status='approved'"),
-    db.execute(`
+    db.execute({
+      sql: "SELECT SUM(s.views) as total FROM submissions s JOIN campaigns c ON c.id = s.campaign_id WHERE s.status='approved' AND c.org_id = ?",
+      args: [orgId],
+    }),
+    db.execute({
+      sql: `
       SELECT SUM(CASE
         WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
         WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END) as total
       FROM submissions s JOIN campaigns c ON s.campaign_id = c.id
-      WHERE s.status='approved'`),
-    db.execute("SELECT status, COUNT(*) as count FROM submissions GROUP BY status"),
-    db.execute(`
+      WHERE s.status='approved' AND c.org_id = ?`,
+      args: [orgId],
+    }),
+    db.execute({
+      sql: "SELECT s.status, COUNT(*) as count FROM submissions s JOIN campaigns c ON c.id = s.campaign_id WHERE c.org_id = ? GROUP BY s.status",
+      args: [orgId],
+    }),
+    db.execute({
+      sql: `
       SELECT u.name, u.email, SUM(s.views) as total_views,
         SUM(CASE
           WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
@@ -62,10 +94,12 @@ router.get("/admin/stats", authMiddleware, requireStaff, async (req, res) => {
       FROM submissions s
       JOIN users u ON s.clipper_id = u.id
       JOIN campaigns c ON s.campaign_id = c.id
-      WHERE s.status = 'approved'
+      WHERE s.status = 'approved' AND c.org_id = ?
       GROUP BY s.clipper_id
       ORDER BY total_views DESC
-      LIMIT 10`),
+      LIMIT 10`,
+      args: [orgId],
+    }),
   ]);
   res.json({
     totalViews: Number(viewsRes.rows[0]?.total || 0),
@@ -105,8 +139,8 @@ router.get("/", authMiddleware, async (req, res) => {
     JOIN users u ON s.clipper_id = u.id
     JOIN campaigns c ON s.campaign_id = c.id
     LEFT JOIN social_accounts sa ON sa.id = s.social_account_id
-    WHERE 1=1`;
-  const args = [];
+    WHERE c.org_id = ?`;
+  const args = [effectiveOrgId(req)];
   if (!isStaff(req)) { sql += " AND s.clipper_id = ?"; args.push(req.user.id); }
   if (status) { sql += " AND s.status = ?"; args.push(status); }
   if (campaign_id) { sql += " AND s.campaign_id = ?"; args.push(campaign_id); }
@@ -122,7 +156,7 @@ router.get("/", authMiddleware, async (req, res) => {
 router.get("/:id", authMiddleware, async (req, res) => {
   const result = await db.execute({
     sql: `SELECT s.*, u.name as clipper_name, u.email as clipper_email,
-      c.name as campaign_name, c.cpm, c.flat_rate, c.payment_type, c.min_views,
+      c.name as campaign_name, c.cpm, c.flat_rate, c.payment_type, c.min_views, c.org_id as campaign_org_id,
       ROUND(CASE
         WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
         WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END, 2) as earnings
@@ -132,6 +166,7 @@ router.get("/:id", authMiddleware, async (req, res) => {
   });
   if (!result.rows.length) return res.status(404).json({ error: "Not found" });
   const sub = result.rows[0];
+  if (Number(sub.campaign_org_id) !== effectiveOrgId(req)) return res.status(404).json({ error: "Not found" });
   if (!isStaff(req) && Number(sub.clipper_id) !== req.user.id)
     return res.status(403).json({ error: "Forbidden" });
   res.json(sub);
@@ -160,10 +195,11 @@ router.post("/", authMiddleware, async (req, res) => {
 
   const cleanUrl = video_url.trim();
 
-  // Check campaign exists and is active
+  // Check campaign exists, is active, and belongs to this clipper's own org
+  // (a clipper can never see or submit to another organization's campaign).
   const campRes = await db.execute({
-    sql: "SELECT * FROM campaigns WHERE id = ? AND status = 'active'",
-    args: [campaign_id]
+    sql: "SELECT * FROM campaigns WHERE id = ? AND status = 'active' AND org_id = ?",
+    args: [campaign_id, req.user.org_id]
   });
   if (!campRes.rows.length)
     return res.status(404).json({ error: "Campaign not found or inactive" });
@@ -243,7 +279,7 @@ router.post("/", authMiddleware, async (req, res) => {
     title: "New submission",
     body: `${req.user.name || "A clipper"} submitted a clip to ${campRes.rows[0].name}`,
     link: "/admin/submissions",
-  }).catch(() => {});
+  }, req.user.org_id).catch(() => {});
 
   res.json({ id: newId, message: "Clip submitted! Views will be tracked automatically." });
 });
@@ -255,7 +291,7 @@ router.post("/bulk", authMiddleware, async (req, res) => {
   if (!campaign_id || !Array.isArray(video_urls) || !video_urls.length)
     return res.status(400).json({ error: "Campaign and at least one video URL are required" });
 
-  const campRes = await db.execute({ sql: "SELECT * FROM campaigns WHERE id = ? AND status = 'active'", args: [campaign_id] });
+  const campRes = await db.execute({ sql: "SELECT * FROM campaigns WHERE id = ? AND status = 'active' AND org_id = ?", args: [campaign_id, req.user.org_id] });
   if (!campRes.rows.length) return res.status(404).json({ error: "Campaign not found or inactive" });
   const campaign = campRes.rows[0];
 
@@ -329,7 +365,7 @@ router.post("/bulk", authMiddleware, async (req, res) => {
       title: "New submissions",
       body: `${req.user.name || "A clipper"} submitted ${insertedIds.length} clip${insertedIds.length !== 1 ? "s" : ""} to ${campaign.name}`,
       link: "/admin/submissions",
-    }).catch(() => {});
+    }, req.user.org_id).catch(() => {});
   }
 
   res.json({
@@ -342,6 +378,7 @@ router.post("/bulk", authMiddleware, async (req, res) => {
 
 // Admin: manually set views for a submission
 router.patch("/:id/views", authMiddleware, requirePermission("submissions"), async (req, res) => {
+  if (!(await loadSubmissionInOrg(req, res, req.params.id))) return;
   const views = parseInt(req.body.views);
   if (isNaN(views) || views < 0) return res.status(400).json({ error: "Invalid views value" });
 
@@ -370,6 +407,7 @@ router.patch("/:id/views", authMiddleware, requirePermission("submissions"), asy
 
 // Admin: review (approve/reject)
 router.patch("/:id/review", authMiddleware, requirePermission("submissions"), async (req, res) => {
+  if (!(await loadSubmissionInOrg(req, res, req.params.id))) return;
   const { status, admin_note, views } = req.body;
   if (!["approved", "rejected", "pending"].includes(status))
     return res.status(400).json({ error: "Invalid status" });
@@ -447,6 +485,7 @@ router.get("/tracking-status", authMiddleware, requireStaff, async (req, res) =>
 
 // Admin: update external submission status
 router.patch("/:id/ext-status", authMiddleware, requirePermission("submissions"), async (req, res) => {
+  if (!(await loadSubmissionInOrg(req, res, req.params.id))) return;
   const { ext_status } = req.body;
   if (!["not_submitted", "submitted", "skipped"].includes(ext_status))
     return res.status(400).json({ error: "Invalid ext_status" });
@@ -456,6 +495,7 @@ router.patch("/:id/ext-status", authMiddleware, requirePermission("submissions")
 
 // Admin: mark a submission as paid / unpaid
 router.patch("/:id/payment-status", authMiddleware, requirePermission("submissions"), async (req, res) => {
+  if (!(await loadSubmissionInOrg(req, res, req.params.id))) return;
   const { payment_status } = req.body;
   if (!["unpaid", "paid"].includes(payment_status))
     return res.status(400).json({ error: "Invalid payment_status" });
@@ -467,11 +507,10 @@ router.patch("/:id/payment-status", authMiddleware, requirePermission("submissio
 });
 
 router.delete("/:id", authMiddleware, requirePermission("submissions"), async (req, res) => {
-  // Capture the campaign before deleting so we can rebuild its payment records
-  // (only if it was already settled).
-  const sub = await db.execute({ sql: "SELECT campaign_id FROM submissions WHERE id = ?", args: [req.params.id] });
+  const sub = await loadSubmissionInOrg(req, res, req.params.id);
+  if (!sub) return;
   await db.execute({ sql: "DELETE FROM submissions WHERE id = ?", args: [req.params.id] });
-  if (sub.rows.length) resyncIfSettled(Number(sub.rows[0].campaign_id)).catch(() => {});
+  resyncIfSettled(Number(sub.campaign_id)).catch(() => {});
   res.json({ message: "Submission deleted" });
 });
 

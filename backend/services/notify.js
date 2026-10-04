@@ -79,10 +79,13 @@ async function notifyMany(userIds, payload) {
   await Promise.all((userIds || []).map((id) => createNotification(id, payload)));
 }
 
-// Notify every user with a given role (e.g. 'clipper' or 'admin').
-async function notifyRole(role, payload) {
+// Notify every user with a given role (e.g. 'clipper' or 'admin') IN ONE ORG.
+// orgId is required — without it this would broadcast across every
+// organization (e.g. a campaign created in one org notifying every other
+// org's clippers too), so every caller must pass the org the action happened in.
+async function notifyRole(role, payload, orgId) {
   try {
-    const res = await db.execute({ sql: "SELECT id FROM users WHERE role = ?", args: [role] });
+    const res = await db.execute({ sql: "SELECT id FROM users WHERE role = ? AND org_id = ?", args: [role, orgId] });
     await notifyMany(res.rows.map((r) => r.id), payload);
   } catch (err) {
     console.error("notifyRole error:", err.message);

@@ -6,9 +6,10 @@ const REPO = process.env.BACKUP_REPO || "Ajaykant24/campaign_tool";
 const BRANCH = process.env.BACKUP_BRANCH || "backups";
 const KEEP_DATED = 14; // prune dated snapshots beyond the most recent N
 
-// Every table we want in a restorable snapshot.
+// Every table we want in a restorable snapshot. "organizations" must restore
+// alongside users/campaigns — they carry org_id values that reference it.
 const TABLES = [
-  "users", "campaigns", "submissions", "campaign_members",
+  "organizations", "users", "campaigns", "submissions", "campaign_members",
   "social_accounts", "payment_records", "notifications",
   "push_subscriptions", "_meta",
 ];

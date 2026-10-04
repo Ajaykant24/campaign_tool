@@ -15,6 +15,11 @@ api.interceptors.request.use((config) => {
   if (window.location.pathname.startsWith("/dashboard")) {
     config.headers["X-View-As"] = "clipper";
   }
+  // A super admin who "switched into" another organization (Admin >
+  // Organizations) carries that choice as the acting org id — the backend
+  // only honors this header for a super admin; everyone else's is ignored.
+  const actingOrg = localStorage.getItem("ct_acting_org");
+  if (actingOrg) config.headers["X-Org-Id"] = actingOrg;
   return config;
 });
 

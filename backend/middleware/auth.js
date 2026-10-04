@@ -51,4 +51,25 @@ const requirePermission = (area) => async (req, res, next) => {
   return res.status(403).json({ error: "You don't have permission for this action" });
 };
 
-module.exports = { authMiddleware, adminOnly, requireStaff, requirePermission, PERM_AREAS };
+// Which organization's data this request should see. A super admin can switch
+// into another org's panel (sets the X-Org-Id header once they pick "Switch
+// into this org" in the Organizations screen) and see/manage it exactly as
+// that org's own admin would. Everyone else always gets their own org —
+// the header is silently ignored for them, so a regular admin/moderator/
+// clipper can never escape their own org's data no matter what they send.
+const effectiveOrgId = (req) => {
+  if (req.user.is_super_admin && req.headers["x-org-id"]) {
+    const id = parseInt(req.headers["x-org-id"], 10);
+    if (!isNaN(id)) return id;
+  }
+  return req.user.org_id;
+};
+
+// Only the platform owner — the account(s) seeded in db.js — can manage
+// organizations (create sub-admin "clones", view signup codes across orgs).
+const superAdminOnly = (req, res, next) => {
+  if (!req.user.is_super_admin) return res.status(403).json({ error: "Super admin access required" });
+  next();
+};
+
+module.exports = { authMiddleware, adminOnly, requireStaff, requirePermission, PERM_AREAS, effectiveOrgId, superAdminOnly };

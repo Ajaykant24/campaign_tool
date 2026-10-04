@@ -1,8 +1,8 @@
 import { useState, useRef, useEffect } from "react";
 import { Outlet, NavLink, useNavigate, Link } from "react-router-dom";
-import { LayoutDashboard, Video, Megaphone, Users, LogOut, Settings, User, Menu, X, CreditCard, AtSign, BarChart2, Database, Sun, Moon, RefreshCw, ArrowLeftRight, FileText } from "lucide-react";
+import { LayoutDashboard, Video, Megaphone, Users, LogOut, Settings, User, Menu, X, CreditCard, AtSign, BarChart2, Database, Sun, Moon, RefreshCw, ArrowLeftRight, FileText, Building2 } from "lucide-react";
 import { clearCache } from "../utils/cache";
-import { hasPerm, isStaff } from "../utils/perms";
+import { hasPerm, isStaff, isSuperAdmin } from "../utils/perms";
 import { getTheme, toggleTheme } from "../utils/theme";
 import NotificationBell from "./NotificationBell";
 
@@ -51,8 +51,14 @@ const adminLinks = [
   { to: "/admin/users", label: "Users", icon: Users, perm: "users" },
   { to: "/admin/payments", label: "Payments", icon: CreditCard, perm: "payments" },
   { to: "/admin/backup", label: "Backup", icon: Database, perm: "backup" },
+  // Only the platform owner sees this — creating/switching into other
+  // organizations ("clones" of this admin panel, each with their own
+  // clippers/campaigns/payments, isolated from everyone else's).
+  { to: "/admin/organizations", label: "Organizations", icon: Building2, superAdminOnly: true },
 ];
-const visibleAdminLinks = (user) => adminLinks.filter((l) => !l.perm || hasPerm(user, l.perm));
+const visibleAdminLinks = (user) => adminLinks.filter((l) =>
+  (!l.perm || hasPerm(user, l.perm)) && (!l.superAdminOnly || isSuperAdmin(user))
+);
 
 export default function Layout({ role }) {
   const navigate = useNavigate();
@@ -62,6 +68,7 @@ export default function Layout({ role }) {
     clearCache();
     localStorage.removeItem("ct_token");
     localStorage.removeItem("ct_user");
+    localStorage.removeItem("ct_acting_org");
     navigate("/login");
   };
 
@@ -310,6 +317,18 @@ function AdminLayout({ user, logout }) {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
+  // Set by the Organizations screen's "Switch into this org" button — every
+  // request then carries X-Org-Id (see utils/api.js), so this whole panel
+  // shows and manages that org's data instead of the super admin's own.
+  const actingOrgId = isSuperAdmin(user) ? localStorage.getItem("ct_acting_org") : null;
+  const actingOrgName = localStorage.getItem("ct_acting_org_name") || "another organization";
+  const backToOwnOrg = () => {
+    localStorage.removeItem("ct_acting_org");
+    localStorage.removeItem("ct_acting_org_name");
+    clearCache();
+    window.location.href = "/admin";
+  };
+
   return (
     <div className="min-h-screen" style={{ background: "var(--bg)" }}>
       {/* Mobile top bar with hamburger (hidden on desktop) */}
@@ -387,6 +406,17 @@ function AdminLayout({ user, logout }) {
       </div>
 
       <main className="md:ml-56 p-4 sm:p-6 min-h-screen">
+        {actingOrgId && (
+          <div className="mb-4 flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-[#FF6B00]/10 border border-[#FF6B00]/30 text-sm">
+            <span className="text-[#FF9900]">
+              <Building2 size={14} className="inline -mt-0.5 mr-1.5" />
+              Viewing <strong>{actingOrgName}</strong> — not your own organization
+            </span>
+            <button onClick={backToOwnOrg} className="text-xs font-semibold text-[#FF6B00] hover:underline flex-shrink-0">
+              Back to my org
+            </button>
+          </div>
+        )}
         <Outlet />
       </main>
     </div>

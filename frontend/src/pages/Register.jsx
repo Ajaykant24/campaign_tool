@@ -3,7 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import api from "../utils/api";
 
 export default function Register() {
-  const [form, setForm] = useState({ email: "", password: "", name: "" });
+  const [form, setForm] = useState({ email: "", password: "", name: "", code: "" });
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
@@ -58,6 +58,10 @@ export default function Register() {
                 <div>
                   <label className="text-xs text-[var(--text-muted)] mb-1 block">Password</label>
                   <input type="password" placeholder="Create a password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+                </div>
+                <div>
+                  <label className="text-xs text-[var(--text-muted)] mb-1 block">Invite code (optional)</label>
+                  <input placeholder="Only if someone gave you one" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
                 </div>
               </div>
               <button onClick={handleSubmit} disabled={loading} className="btn-primary w-full mt-5">
