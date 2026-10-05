@@ -144,6 +144,21 @@ const initDb = async () => {
   try { await db.execute("ALTER TABLE users ADD COLUMN avatar TEXT DEFAULT ''"); } catch (_) {}
   try { await db.execute("ALTER TABLE users ADD COLUMN upi_id TEXT DEFAULT ''"); } catch (_) {}
   try { await db.execute("ALTER TABLE users ADD COLUMN payout_qr TEXT DEFAULT ''"); } catch (_) {}
+  // Banning is stronger than un-approving: a banned user can't log in, can't
+  // register again with the same email (even after their row is deleted —
+  // see banned_emails below), and never receives another notification.
+  try { await db.execute("ALTER TABLE users ADD COLUMN banned INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
+  try { await db.execute("ALTER TABLE users ADD COLUMN banned_at DATETIME"); } catch (_) {}
+  try { await db.execute("ALTER TABLE users ADD COLUMN ban_reason TEXT DEFAULT ''"); } catch (_) {}
+  // Persists independently of the users row, keyed by email (lowercased) —
+  // so banning someone and later deleting their account (or them trying to
+  // register fresh) still permanently blocks that email from registering.
+  await db.execute(`CREATE TABLE IF NOT EXISTS banned_emails (
+    email TEXT PRIMARY KEY,
+    name TEXT DEFAULT '',
+    reason TEXT DEFAULT '',
+    banned_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  )`);
   // NOTE: do NOT delete auto payment_records here — settle-on-close now creates
   // them (source='auto'), and initDb() re-runs on every SCHEMA_VERSION bump, so a
   // DELETE here would wipe real settled payouts each migration.
@@ -290,7 +305,7 @@ const seedAdmin = async () => {
 };
 
 // Bump this whenever initDb() gains a new migration so it re-runs once.
-const SCHEMA_VERSION = 16;
+const SCHEMA_VERSION = 17;
 
 // Run schema init + admin seeding exactly once per process. On a warm DB the
 // fast path is just 2 cheap queries (ensure _meta + read version), so cold

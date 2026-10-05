@@ -27,7 +27,7 @@ async function targetInOrg(req, res, targetId) {
 
 router.get("/", authMiddleware, requireStaff, async (req, res) => {
   const result = await db.execute({
-    sql: "SELECT id, email, name, role, approved, permissions, created_at FROM users WHERE org_id = ? ORDER BY created_at DESC",
+    sql: "SELECT id, email, name, role, approved, banned, ban_reason, permissions, created_at FROM users WHERE org_id = ? ORDER BY created_at DESC",
     args: [effectiveOrgId(req)],
   });
   res.json(result.rows);
@@ -137,6 +137,36 @@ router.patch("/:id/approve", authMiddleware, requirePermission("users"), async (
   const { approved } = req.body;
   await db.execute({ sql: "UPDATE users SET approved = ? WHERE id = ?", args: [approved ? 1 : 0, req.params.id] });
   res.json({ message: "User status updated" });
+});
+
+// Ban/unban — stronger than un-approving. A banned account can never log in,
+// never receives another notification (push or in-app), and its email can
+// never register again, even after this row is deleted (banned_emails
+// persists independently — see db.js and routes/auth.js).
+router.patch("/:id/ban", authMiddleware, requirePermission("users"), async (req, res) => {
+  if (!(await targetInOrg(req, res, req.params.id))) return;
+  if (await targetIsProtected(req, req.params.id)) return res.status(403).json(protectedMsg);
+  const { banned, reason } = req.body;
+  const target = await db.execute({ sql: "SELECT email, name FROM users WHERE id = ?", args: [req.params.id] });
+  if (!target.rows.length) return res.status(404).json({ error: "User not found" });
+  const { email, name } = target.rows[0];
+
+  if (banned) {
+    await db.execute({
+      sql: "UPDATE users SET banned = 1, banned_at = CURRENT_TIMESTAMP, ban_reason = ?, approved = 0 WHERE id = ?",
+      args: [reason || "", req.params.id],
+    });
+    await db.execute({
+      sql: "INSERT OR REPLACE INTO banned_emails (email, name, reason, banned_at) VALUES (LOWER(?), ?, ?, CURRENT_TIMESTAMP)",
+      args: [email, name, reason || ""],
+    });
+    // Nothing should ever reach this device again, by any path.
+    await db.execute({ sql: "DELETE FROM push_subscriptions WHERE user_id = ?", args: [req.params.id] }).catch(() => {});
+  } else {
+    await db.execute({ sql: "UPDATE users SET banned = 0, ban_reason = '' WHERE id = ?", args: [req.params.id] });
+    await db.execute({ sql: "DELETE FROM banned_emails WHERE email = LOWER(?)", args: [email] }).catch(() => {});
+  }
+  res.json({ message: banned ? "User banned" : "User unbanned" });
 });
 
 // Assigning roles is admin-only (prevents a moderator from promoting anyone).

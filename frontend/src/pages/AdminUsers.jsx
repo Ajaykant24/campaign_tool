@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus, UserCheck, UserX, Trash2, Users, KeyRound, ShieldCheck, Download, Loader } from "lucide-react";
+import { Plus, UserCheck, UserX, Trash2, Users, KeyRound, ShieldCheck, Download, Loader, Ban } from "lucide-react";
 import api from "../utils/api";
 import UserDetailPanel from "../components/UserDetailPanel";
 import { downloadReport } from "../utils/downloadReport";
@@ -46,6 +46,25 @@ export default function AdminUsers() {
     setUsers((prev) => prev.filter((u) => u.id !== id));
   };
 
+  // Banning is permanent and strong: blocks login immediately, blocks their
+  // email from ever registering again (even after deleting this row), and
+  // stops every notification (push or in-app) — unlike Remove, which just
+  // deletes the row and leaves them free to sign up again.
+  const banUser = async (user) => {
+    const reason = prompt(
+      `Ban "${user.name}" (${user.email})?\n\nThey will never be able to log in or register again with this email, and will stop receiving any notifications.\n\nOptional reason (shown only to you):`
+    );
+    if (reason === null) return;
+    await api.patch(`/users/${user.id}/ban`, { banned: true, reason });
+    setUsers((prev) => prev.map((u) => u.id === user.id ? { ...u, banned: 1, approved: 0, ban_reason: reason } : u));
+  };
+
+  const unbanUser = async (user) => {
+    if (!confirm(`Unban "${user.name}" (${user.email})? They'll be able to register/log in again (still as Pending until you approve them).`)) return;
+    await api.patch(`/users/${user.id}/ban`, { banned: false });
+    setUsers((prev) => prev.map((u) => u.id === user.id ? { ...u, banned: 0, ban_reason: "" } : u));
+  };
+
   const resetPassword = async (user) => {
     const input = prompt(
       `Set a new password for ${user.name} (${user.email}).\nLeave blank to auto-generate one:`
@@ -72,8 +91,9 @@ export default function AdminUsers() {
     }
   };
 
-  const pending = users.filter((u) => !u.approved && u.role !== "admin");
-  const approved = users.filter((u) => u.approved || u.role === "admin");
+  const banned = users.filter((u) => u.banned);
+  const pending = users.filter((u) => !u.banned && !u.approved && u.role !== "admin");
+  const approved = users.filter((u) => !u.banned && (u.approved || u.role === "admin"));
 
   return (
     <div>
@@ -126,13 +146,25 @@ export default function AdminUsers() {
         </div>
       )}
 
+      {/* Banned — shown first, so they're never lost in the shuffle */}
+      {banned.length > 0 && (
+        <div className="mb-6">
+          <h2 className="text-xs font-bold text-red-400 uppercase tracking-widest mb-3">Banned ({banned.length})</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {banned.map((u) => (
+              <UserCard key={u.id} user={u} onClick={() => setSelectedUser(u)} onToggle={() => toggleApprove(u)} onDelete={() => deleteUser(u.id)} onResetPassword={() => resetPassword(u)} onBan={() => banUser(u)} onUnban={() => unbanUser(u)} />
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Pending approvals */}
       {pending.length > 0 && (
         <div className="mb-6">
           <h2 className="text-xs font-bold text-yellow-400 uppercase tracking-widest mb-3">Pending Approval ({pending.length})</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {pending.map((u) => (
-              <UserCard key={u.id} user={u} onClick={() => setSelectedUser(u)} onToggle={() => toggleApprove(u)} onDelete={() => deleteUser(u.id)} onResetPassword={() => resetPassword(u)} />
+              <UserCard key={u.id} user={u} onClick={() => setSelectedUser(u)} onToggle={() => toggleApprove(u)} onDelete={() => deleteUser(u.id)} onResetPassword={() => resetPassword(u)} onBan={() => banUser(u)} onUnban={() => unbanUser(u)} />
             ))}
           </div>
         </div>
@@ -151,7 +183,7 @@ export default function AdminUsers() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {approved.map((u) => (
-              <UserCard key={u.id} user={u} onClick={() => setSelectedUser(u)} onToggle={() => toggleApprove(u)} onDelete={() => deleteUser(u.id)} onResetPassword={() => resetPassword(u)} />
+              <UserCard key={u.id} user={u} onClick={() => setSelectedUser(u)} onToggle={() => toggleApprove(u)} onDelete={() => deleteUser(u.id)} onResetPassword={() => resetPassword(u)} onBan={() => banUser(u)} onUnban={() => unbanUser(u)} />
             ))}
           </div>
         )}
@@ -168,7 +200,7 @@ export default function AdminUsers() {
   );
 }
 
-function UserCard({ user, onClick, onToggle, onDelete, onResetPassword }) {
+function UserCard({ user, onClick, onToggle, onDelete, onResetPassword, onBan, onUnban }) {
   const me = JSON.parse(localStorage.getItem("ct_user") || "{}");
   const isSelf = user.id === me.id;
   const isAdmin = user.role === "admin";
@@ -206,17 +238,42 @@ function UserCard({ user, onClick, onToggle, onDelete, onResetPassword }) {
           <div className="text-xs text-[var(--text-dim)] truncate mt-0.5">{user.email}</div>
         </div>
         <div className={`text-[10px] px-2 py-1 rounded-full font-medium flex-shrink-0 ${
-          user.approved || isAdmin
-            ? "bg-green-400/10 text-green-400 border border-green-400/20"
-            : "bg-yellow-400/10 text-yellow-400 border border-yellow-400/20"
+          user.banned
+            ? "bg-red-400/10 text-red-400 border border-red-400/20"
+            : user.approved || isAdmin
+              ? "bg-green-400/10 text-green-400 border border-green-400/20"
+              : "bg-yellow-400/10 text-yellow-400 border border-yellow-400/20"
         }`}>
-          {user.approved || isAdmin ? "Approved" : "Pending"}
+          {user.banned ? "Banned" : user.approved || isAdmin ? "Approved" : "Pending"}
         </div>
       </div>
 
-      {/* Action buttons — stopPropagation so they don't open the panel */}
-      {!isSelf && (
-        <div className="border-t border-[var(--border)] grid grid-cols-3 divide-x divide-[var(--border)]"
+      {user.banned && user.ban_reason && (
+        <div className="px-4 pb-2 -mt-1 text-[11px] text-[var(--text-dim)] truncate" title={user.ban_reason}>
+          Reason: {user.ban_reason}
+        </div>
+      )}
+
+      {/* Action buttons — stopPropagation so they don't open the panel.
+          A banned account can't log in anyway, so its only actions are
+          Unban or Remove — no point offering Password/Approve for it. */}
+      {!isSelf && user.banned && (
+        <div className="border-t border-[var(--border)] grid grid-cols-2 divide-x divide-[var(--border)]"
+          onClick={(e) => e.stopPropagation()}>
+          <button onClick={onUnban}
+            className="flex flex-col items-center gap-1 py-3 text-[var(--text-muted)] hover:text-green-400 hover:bg-green-400/5 transition-colors">
+            <ShieldCheck size={16} />
+            <span className="text-[10px] font-medium">Unban</span>
+          </button>
+          <button onClick={onDelete}
+            className="flex flex-col items-center gap-1 py-3 text-[var(--text-muted)] hover:text-red-400 hover:bg-red-400/5 transition-colors">
+            <Trash2 size={16} />
+            <span className="text-[10px] font-medium">Remove</span>
+          </button>
+        </div>
+      )}
+      {!isSelf && !user.banned && (
+        <div className="border-t border-[var(--border)] grid grid-cols-4 divide-x divide-[var(--border)]"
           onClick={(e) => e.stopPropagation()}>
           <button onClick={onResetPassword}
             className="flex flex-col items-center gap-1 py-3 text-[var(--text-muted)] hover:text-[#FF6B00] hover:bg-[#FF6B00]/5 transition-colors">
@@ -231,6 +288,11 @@ function UserCard({ user, onClick, onToggle, onDelete, onResetPassword }) {
             }`}>
             {user.approved ? <UserX size={16} /> : <UserCheck size={16} />}
             <span className="text-[10px] font-medium">{user.approved ? "Revoke" : "Approve"}</span>
+          </button>
+          <button onClick={onBan}
+            className="flex flex-col items-center gap-1 py-3 text-[var(--text-muted)] hover:text-red-400 hover:bg-red-400/5 transition-colors">
+            <Ban size={16} />
+            <span className="text-[10px] font-medium">Ban</span>
           </button>
           <button onClick={onDelete}
             className="flex flex-col items-center gap-1 py-3 text-[var(--text-muted)] hover:text-red-400 hover:bg-red-400/5 transition-colors">

@@ -56,8 +56,15 @@ async function sendPush(userId, payload) {
 }
 
 // Create one in-app notification for a user, then fire a push (best-effort).
+// Only an active account (approved, not banned) ever gets one — a pending
+// clipper can't log in to see it anyway, and a banned one should get
+// absolutely nothing from the app ever again.
 async function createNotification(userId, { type = "info", title, body = "", link = "" }) {
   if (!userId || !title) return;
+  try {
+    const u = await db.execute({ sql: "SELECT approved, banned FROM users WHERE id = ?", args: [userId] });
+    if (!u.rows.length || !u.rows[0].approved || u.rows[0].banned) return;
+  } catch (_) { return; }
   try {
     await db.execute({
       sql: "INSERT INTO notifications (user_id, type, title, body, link) VALUES (?, ?, ?, ?, ?)",

@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import {
   X, CheckCircle, XCircle, Clock, Eye, Pencil, Plus, Check,
-  Trash2, AlertTriangle, ShieldCheck, ShieldAlert, ExternalLink, ChevronDown, ChevronUp, Activity, Copy, Download, Loader,
+  Trash2, AlertTriangle, ShieldCheck, ShieldAlert, ExternalLink, ChevronDown, ChevronUp, Activity, Copy, Download, Loader, Ban,
 } from "lucide-react";
 import api from "../utils/api";
 import { formatDateTime } from "../utils/format";
@@ -24,9 +24,39 @@ export default function UserDetailPanel({ user, onClose, onUpdated }) {
   const viewer = getStoredUser();
   const viewerIsAdmin = viewer?.role === "admin";
   const canPay = hasPerm(viewer, "payments");
+  const canManageUsers = hasPerm(viewer, "users");
+  const isSelf = viewer?.id === user.id;
   const [roleVal, setRoleVal] = useState(user.role || "clipper");
   const [permsVal, setPermsVal] = useState(() => { try { return JSON.parse(user.permissions || "{}"); } catch { return {}; } });
   const [accessSaving, setAccessSaving] = useState(false);
+  const [bannedVal, setBannedVal] = useState(!!user.banned);
+  const [banSaving, setBanSaving] = useState(false);
+
+  // Banning is permanent and strong: blocks login immediately, blocks their
+  // email from ever registering again, and stops every notification.
+  const handleBan = async () => {
+    const reason = prompt(
+      `Ban "${user.name}" (${user.email})?\n\nThey will never be able to log in or register again with this email, and will stop receiving any notifications.\n\nOptional reason (shown only to you):`
+    );
+    if (reason === null) return;
+    setBanSaving(true);
+    try {
+      await api.patch(`/users/${user.id}/ban`, { banned: true, reason });
+      setBannedVal(true);
+      onUpdated && onUpdated();
+    } catch (err) { alert(err.response?.data?.error || "Failed to ban user"); }
+    finally { setBanSaving(false); }
+  };
+  const handleUnban = async () => {
+    if (!confirm(`Unban "${user.name}" (${user.email})? They'll be able to register/log in again (still as Pending until approved).`)) return;
+    setBanSaving(true);
+    try {
+      await api.patch(`/users/${user.id}/ban`, { banned: false });
+      setBannedVal(false);
+      onUpdated && onUpdated();
+    } catch (err) { alert(err.response?.data?.error || "Failed to unban user"); }
+    finally { setBanSaving(false); }
+  };
 
   const saveRole = async (newRole) => {
     setRoleVal(newRole);
@@ -275,11 +305,13 @@ export default function UserDetailPanel({ user, onClose, onUpdated }) {
               <div className="text-xs text-[var(--text-dim)] truncate mt-0.5">{user.email}</div>
             </div>
             <span className={`text-[10px] px-2 py-1 rounded-full font-medium flex-shrink-0 ${
-              user.approved || isAdmin
-                ? "bg-green-400/10 text-green-400 border border-green-400/20"
-                : "bg-yellow-400/10 text-yellow-400 border border-yellow-400/20"
+              bannedVal
+                ? "bg-red-400/10 text-red-400 border border-red-400/20"
+                : user.approved || isAdmin
+                  ? "bg-green-400/10 text-green-400 border border-green-400/20"
+                  : "bg-yellow-400/10 text-yellow-400 border border-yellow-400/20"
             }`}>
-              {user.approved || isAdmin ? "Approved" : "Pending"}
+              {bannedVal ? "Banned" : user.approved || isAdmin ? "Approved" : "Pending"}
             </span>
             <button onClick={onClose}
               className="ml-1 p-2 text-[var(--text-dim)] hover:text-[var(--text-strong)] hover:bg-[var(--border)] rounded-lg transition-colors">
@@ -300,6 +332,19 @@ export default function UserDetailPanel({ user, onClose, onUpdated }) {
               className="btn-ghost text-xs flex items-center gap-1.5 disabled:opacity-50">
               {downloadingReport ? <><Loader size={12} className="animate-spin" /> Preparing…</> : <><Download size={12} /> Download Report</>}
             </button>
+            {canManageUsers && !isSelf && (
+              bannedVal ? (
+                <button onClick={handleUnban} disabled={banSaving}
+                  className="text-xs flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-green-400/30 text-green-400 hover:bg-green-400/10 transition-colors disabled:opacity-50">
+                  <ShieldCheck size={12} /> Unban
+                </button>
+              ) : (
+                <button onClick={handleBan} disabled={banSaving}
+                  className="text-xs flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-400/30 text-red-400 hover:bg-red-400/10 transition-colors disabled:opacity-50">
+                  <Ban size={12} /> Ban
+                </button>
+              )
+            )}
           </div>
 
           {/* Tabs */}

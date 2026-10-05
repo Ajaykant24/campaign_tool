@@ -22,6 +22,12 @@ router.post("/register", async (req, res) => {
     const existing = await db.execute({ sql: "SELECT id FROM users WHERE email = ?", args: [email] });
     if (existing.rows.length) return res.status(400).json({ error: "Email already registered" });
 
+    // banned_emails outlives the user row — banning someone and later
+    // deleting their account (or them simply trying again) still permanently
+    // blocks this email from ever registering.
+    const banned = await db.execute({ sql: "SELECT 1 FROM banned_emails WHERE email = LOWER(?)", args: [email] });
+    if (banned.rows.length) return res.status(403).json({ error: "This email is banned and cannot register." });
+
     let orgId = DEFAULT_ORG_ID;
     const trimmedCode = (code || "").trim();
     if (trimmedCode) {
@@ -49,6 +55,7 @@ router.post("/login", async (req, res) => {
     const result = await db.execute({ sql: "SELECT * FROM users WHERE email = ?", args: [email] });
     const user = result.rows[0];
     if (!user) return res.status(401).json({ error: "Invalid credentials" });
+    if (user.banned) return res.status(403).json({ error: "This account has been banned." });
     if (!user.approved) return res.status(403).json({ error: "Account pending approval" });
     const valid = await bcrypt.compare(password, user.password);
     if (!valid) return res.status(401).json({ error: "Invalid credentials" });
@@ -70,9 +77,9 @@ router.post("/refresh", async (req, res) => {
   if (!token) return res.status(401).json({ error: "No token" });
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const result = await db.execute({ sql: "SELECT id, email, role, name, approved, permissions, avatar, org_id, is_super_admin FROM users WHERE id = ?", args: [decoded.id] });
+    const result = await db.execute({ sql: "SELECT id, email, role, name, approved, banned, permissions, avatar, org_id, is_super_admin FROM users WHERE id = ?", args: [decoded.id] });
     const user = result.rows[0];
-    if (!user || !user.approved) return res.status(403).json({ error: "Account not active" });
+    if (!user || !user.approved || user.banned) return res.status(403).json({ error: "Account not active" });
     const newToken = jwt.sign(
       { id: user.id, email: user.email, role: user.role, name: user.name, org_id: user.org_id, is_super_admin: !!user.is_super_admin },
       process.env.JWT_SECRET,

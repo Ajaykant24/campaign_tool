@@ -9,7 +9,7 @@ const KEEP_DATED = 14; // prune dated snapshots beyond the most recent N
 // Every table we want in a restorable snapshot. "organizations" must restore
 // alongside users/campaigns — they carry org_id values that reference it.
 const TABLES = [
-  "organizations", "users", "campaigns", "submissions", "campaign_members",
+  "organizations", "users", "banned_emails", "campaigns", "submissions", "campaign_members",
   "social_accounts", "payment_records", "notifications",
   "push_subscriptions", "_meta",
 ];
