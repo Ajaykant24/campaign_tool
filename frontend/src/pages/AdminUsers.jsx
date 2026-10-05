@@ -65,6 +65,23 @@ export default function AdminUsers() {
     setUsers((prev) => prev.map((u) => u.id === user.id ? { ...u, banned: 0, ban_reason: "" } : u));
   };
 
+  // For banning an email with no user row left to click "Ban" on — e.g. the
+  // account was already deleted. Same permanent effect: blocks that email
+  // from ever registering again.
+  const banEmailDirect = async () => {
+    const email = prompt("Email to ban (they can never register or log in with it again):");
+    if (!email || !email.trim()) return;
+    const reason = prompt(`Optional reason for banning ${email.trim()} (shown only to you):`);
+    if (reason === null) return;
+    try {
+      await api.post("/users/ban-email", { email: email.trim(), reason });
+      alert(`${email.trim()} is now banned.`);
+      fetchUsers();
+    } catch (err) {
+      alert(err.response?.data?.error || "Failed to ban email");
+    }
+  };
+
   const resetPassword = async (user) => {
     const input = prompt(
       `Set a new password for ${user.name} (${user.email}).\nLeave blank to auto-generate one:`
@@ -113,6 +130,10 @@ export default function AdminUsers() {
           </button>
           <button className="btn-primary flex items-center gap-2" onClick={() => setShowInvite(true)}>
             <Plus size={16} /> Invite Clipper
+          </button>
+          <button onClick={banEmailDirect} title="Ban an email that has no account left (e.g. already deleted)"
+            className="btn-ghost flex items-center gap-2 text-red-400 hover:text-red-300">
+            <Ban size={16} /> Ban Email
           </button>
         </div>
       </div>

@@ -139,6 +139,30 @@ router.patch("/:id/approve", authMiddleware, requirePermission("users"), async (
   res.json({ message: "User status updated" });
 });
 
+// Ban an email directly — for when there's no user row left to click "Ban"
+// on (e.g. the account was already deleted). Same permanent effect: that
+// email can never register again. If a row with this email still exists
+// (in this org), it's locked too; a row in a different org is left alone.
+router.post("/ban-email", authMiddleware, requirePermission("users"), async (req, res) => {
+  const { email, reason } = req.body;
+  const clean = (email || "").trim().toLowerCase();
+  if (!clean) return res.status(400).json({ error: "Email required" });
+  await db.execute({
+    sql: "INSERT OR REPLACE INTO banned_emails (email, name, reason, banned_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)",
+    args: [clean, req.body.name || "", reason || ""],
+  });
+  const existing = await db.execute({ sql: "SELECT id, org_id FROM users WHERE LOWER(email) = ?", args: [clean] });
+  if (existing.rows.length && Number(existing.rows[0].org_id) === effectiveOrgId(req)) {
+    const id = existing.rows[0].id;
+    await db.execute({
+      sql: "UPDATE users SET banned = 1, banned_at = CURRENT_TIMESTAMP, ban_reason = ?, approved = 0 WHERE id = ?",
+      args: [reason || "", id],
+    });
+    await db.execute({ sql: "DELETE FROM push_subscriptions WHERE user_id = ?", args: [id] }).catch(() => {});
+  }
+  res.json({ message: "Email banned" });
+});
+
 // Ban/unban — stronger than un-approving. A banned account can never log in,
 // never receives another notification (push or in-app), and its email can
 // never register again, even after this row is deleted (banned_emails
