@@ -269,7 +269,7 @@ function UserCard({ user, onClick, onToggle, onDelete, onResetPassword, onBan, o
         </div>
       </div>
 
-      {user.banned && user.ban_reason && (
+      {!!user.banned && user.ban_reason && (
         <div className="px-4 pb-2 -mt-1 text-[11px] text-[var(--text-dim)] truncate" title={user.ban_reason}>
           Reason: {user.ban_reason}
         </div>
@@ -278,7 +278,7 @@ function UserCard({ user, onClick, onToggle, onDelete, onResetPassword, onBan, o
       {/* Action buttons — stopPropagation so they don't open the panel.
           A banned account can't log in anyway, so its only actions are
           Unban or Remove — no point offering Password/Approve for it. */}
-      {!isSelf && user.banned && (
+      {!isSelf && !!user.banned && (
         <div className="border-t border-[var(--border)] grid grid-cols-2 divide-x divide-[var(--border)]"
           onClick={(e) => e.stopPropagation()}>
           <button onClick={onUnban}
