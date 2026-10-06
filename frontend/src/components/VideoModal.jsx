@@ -90,7 +90,9 @@ export default function VideoModal({ submission, onClose, onReviewed, onViewsUpd
         <div className="flex items-start justify-between px-5 pt-3 pb-4 border-b border-[var(--border)] sticky top-0 bg-[var(--surface)] z-10">
           <div className="min-w-0">
             <h2 className="font-bold text-[var(--text-strong)] truncate">{submission.title || "Untitled Video"}</h2>
-            <p className="text-sm text-[var(--text-muted)] truncate">by {submission.clipper_name} · {submission.campaign_name}</p>
+            <p className="text-sm text-[var(--text-muted)] truncate">
+              by {submission.clipper_name}{submission.clipper_seq ? ` #${submission.clipper_seq}` : ""} · {submission.campaign_name}
+            </p>
             {submission.submitted_at && (
               <p className="text-xs text-[var(--text-dim)] mt-0.5 inline-flex items-center gap-1">
                 <Clock size={11} /> {formatDateTime(submission.submitted_at)}

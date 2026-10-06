@@ -133,6 +133,25 @@ const initDb = async () => {
   // campaign has a freshness deadline — auto-detected for Instagram, or entered
   // by the clipper for other platforms. NULL when unknown / no deadline.
   try { await db.execute("ALTER TABLE submissions ADD COLUMN posted_at DATETIME"); } catch (_) {}
+  // Per-clipper submission number ("Clip #1", "#2", ...) — assigned once at
+  // submit time (see routes/submissions.js) and never renumbered, so it stays
+  // a stable reference even if an earlier clip is later deleted.
+  try { await db.execute("ALTER TABLE submissions ADD COLUMN clipper_seq INTEGER"); } catch (_) {}
+  // Backfill existing rows in chronological order per clipper (tie-broken by
+  // id). Separate try/catch + WHERE clipper_seq IS NULL so this is safe and
+  // cheap to re-run on every migration — a partial failure here never gets
+  // permanently stuck once the ALTER above has already succeeded.
+  try {
+    await db.execute(`
+      UPDATE submissions SET clipper_seq = (
+        SELECT COUNT(*) FROM submissions s2
+        WHERE s2.clipper_id = submissions.clipper_id
+          AND (s2.submitted_at < submissions.submitted_at
+               OR (s2.submitted_at = submissions.submitted_at AND s2.id < submissions.id))
+      ) + 1
+      WHERE clipper_seq IS NULL
+    `);
+  } catch (_) {}
   // Payment records: link auto-generated records to a campaign + track origin & clip count
   try { await db.execute("ALTER TABLE payment_records ADD COLUMN campaign_id INTEGER"); } catch (_) {}
   try { await db.execute("ALTER TABLE payment_records ADD COLUMN source TEXT NOT NULL DEFAULT 'manual'"); } catch (_) {}
@@ -305,7 +324,7 @@ const seedAdmin = async () => {
 };
 
 // Bump this whenever initDb() gains a new migration so it re-runs once.
-const SCHEMA_VERSION = 17;
+const SCHEMA_VERSION = 18;
 
 // Run schema init + admin seeding exactly once per process. On a warm DB the
 // fast path is just 2 cheap queries (ensure _meta + read version), so cold

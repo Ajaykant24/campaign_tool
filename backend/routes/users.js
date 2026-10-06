@@ -99,7 +99,7 @@ router.get("/:id/stats", authMiddleware, requireStaff, async (req, res) => {
       args: [uid],
     }),
     db.execute({
-      sql: `SELECT s.id, s.video_url, s.title, s.views, s.status, s.admin_note, s.submitted_at, s.last_view_update,
+      sql: `SELECT s.id, s.video_url, s.title, s.views, s.status, s.admin_note, s.submitted_at, s.last_view_update, s.clipper_seq,
               c.name as campaign_name, c.payment_type, c.cpm, c.flat_rate, c.min_views,
               ROUND(CASE WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
                 WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END, 2) as earnings

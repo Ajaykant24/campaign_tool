@@ -126,7 +126,7 @@ router.get("/", authMiddleware, async (req, res) => {
   const { status, campaign_id, sort } = req.query;
   let sql = `
     SELECT s.id, s.video_url, s.title, s.views, s.status, s.admin_note, s.submitted_at, s.reviewed_at, s.posted_at,
-      s.last_view_update, s.ext_status, s.payment_status, s.paid_at, s.clipper_id, s.campaign_id, s.social_account_id,
+      s.last_view_update, s.ext_status, s.payment_status, s.paid_at, s.clipper_id, s.campaign_id, s.social_account_id, s.clipper_seq,
       u.name as clipper_name, u.email as clipper_email,
       c.name as campaign_name, c.cpm, c.flat_rate, c.payment_type, c.min_views, c.status as campaign_status,
       c.created_at as campaign_created_at,
@@ -262,9 +262,15 @@ router.post("/", authMiddleware, async (req, res) => {
   // Direct-approval campaigns skip the review queue
   const initialStatus = campRes.rows[0].approval_type === "direct" ? "approved" : "pending";
 
+  // This clipper's next submission number ("Clip #N") — stable forever, even
+  // if an earlier clip of theirs is later deleted (MAX, not COUNT, so it never
+  // reuses a number that already went out).
+  const seqRes = await db.execute({ sql: "SELECT COALESCE(MAX(clipper_seq), 0) + 1 AS n FROM submissions WHERE clipper_id = ?", args: [req.user.id] });
+  const clipperSeq = Number(seqRes.rows[0].n);
+
   const result = await db.execute({
-    sql: "INSERT INTO submissions (clipper_id, campaign_id, video_url, title, views, status, social_account_id, posted_at) VALUES (?, ?, ?, ?, 0, ?, ?, ?)",
-    args: [req.user.id, campaign_id, cleanUrl, title || "", initialStatus, social_account_id || null, resolvedPostedAt]
+    sql: "INSERT INTO submissions (clipper_id, campaign_id, video_url, title, views, status, social_account_id, posted_at, clipper_seq) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?)",
+    args: [req.user.id, campaign_id, cleanUrl, title || "", initialStatus, social_account_id || null, resolvedPostedAt, clipperSeq]
   });
 
   const newId = Number(result.lastInsertRowid);
@@ -326,6 +332,11 @@ router.post("/bulk", authMiddleware, async (req, res) => {
   const insertedIds = [];
   let accepted = 0;
 
+  // This clipper's next submission number — fetched once, then incremented
+  // locally for each accepted clip in this batch (avoids a round-trip per clip).
+  const seqRes = await db.execute({ sql: "SELECT COALESCE(MAX(clipper_seq), 0) AS n FROM submissions WHERE clipper_id = ?", args: [req.user.id] });
+  let nextSeq = Number(seqRes.rows[0].n) + 1;
+
   for (const raw of video_urls) {
     const url = String(raw || "").trim();
     if (!url) continue;
@@ -348,9 +359,10 @@ router.post("/bulk", authMiddleware, async (req, res) => {
     if (accepted >= remaining) { skipped.push({ url, reason: "Daily limit reached" }); continue; }
 
     const ins = await db.execute({
-      sql: "INSERT INTO submissions (clipper_id, campaign_id, video_url, title, views, status, social_account_id, posted_at) VALUES (?, ?, ?, '', 0, ?, NULL, ?)",
-      args: [req.user.id, campaign_id, url, initialStatus, postedAt],
+      sql: "INSERT INTO submissions (clipper_id, campaign_id, video_url, title, views, status, social_account_id, posted_at, clipper_seq) VALUES (?, ?, ?, '', 0, ?, NULL, ?, ?)",
+      args: [req.user.id, campaign_id, url, initialStatus, postedAt, nextSeq],
     });
+    nextSeq++;
     const id = Number(ins.lastInsertRowid);
     insertedIds.push(id);
     campaignUrls.add(normalized);

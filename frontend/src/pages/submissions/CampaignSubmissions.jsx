@@ -186,6 +186,9 @@ function ClipRow({ sub, minViews }) {
       {statusIcon[sub.status]}
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
+          {sub.clipper_seq && (
+            <span className="text-[10px] font-mono font-bold text-[var(--text-dim)] flex-shrink-0">#{sub.clipper_seq}</span>
+          )}
           <a href={sub.video_url} target="_blank" rel="noreferrer"
             className="text-sm text-[var(--text)] hover:text-[#FF6B00] transition-colors inline-flex items-center gap-1">
             {platform} <ExternalLink size={11} className="text-[var(--text-dim)]" />

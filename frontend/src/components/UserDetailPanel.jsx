@@ -1023,7 +1023,10 @@ function SubmissionCard({ sub, onViewsUpdated }) {
     <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-3 flex items-center gap-3">
       <div className="flex-shrink-0">{statusIcon[sub.status]}</div>
       <div className="flex-1 min-w-0">
-        <div className="text-sm font-medium text-[var(--text-strong)] truncate">{sub.title || "Untitled Video"}</div>
+        <div className="text-sm font-medium text-[var(--text-strong)] truncate flex items-center gap-1.5">
+          {sub.clipper_seq && <span className="font-mono text-[var(--text-dim)] flex-shrink-0">#{sub.clipper_seq}</span>}
+          <span className="truncate">{sub.title || "Untitled Video"}</span>
+        </div>
         <div className="text-xs text-[var(--text-dim)] flex items-center gap-1.5 flex-wrap">
           <span>{sub.campaign_name}</span>
           {sub.ig_account && <span className="text-[#E1306C]/70 font-mono">@{sub.ig_account}</span>}

@@ -782,6 +782,7 @@ function SubmissionRow({ sub, onClick, onOpenLink, onViewsUpdated, onExtStatusUp
         </div>
         <div className="text-xs text-[var(--text-dim)] flex items-center gap-1.5 flex-wrap">
           <span>{sub.clipper_name}</span>
+          {sub.clipper_seq && <span className="font-mono text-[var(--border-strong)]" title="This clipper's submission number">#{sub.clipper_seq}</span>}
           {sub.ig_account && <span className="text-[#E1306C]/70 font-mono">@{sub.ig_account}</span>}
           <span>·</span>
           <span className="text-[var(--text-dim)]">{sub.campaign_name}</span>
