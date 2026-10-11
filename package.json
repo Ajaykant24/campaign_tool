@@ -2,8 +2,8 @@
   "name": "companion-tool",
   "version": "1.0.0",
   "private": true,
-  "description": "Companion Tool — deployed on Cloudflare Pages (static frontend + Pages Functions API).",
-  "comment": "Dependencies here are installed by the Cloudflare Pages build so functions/_lib can resolve its modules (functions/ is bundled relative to this package.json, not frontend/package.json). Keep the Workers-incompatible packages (express, jsonwebtoken, pdfkit, web-push) out of here — they live only in backend/package.json, the untouched Node/Express fallback.",
+  "description": "Companion Tool — deployed on Cloudflare Workers (static frontend assets + API, one Worker).",
+  "comment": "Dependencies here are installed by the Cloudflare Workers build so src/ can resolve its modules (src/ is bundled relative to this package.json, not frontend/package.json). Keep the Workers-incompatible packages (express, jsonwebtoken, pdfkit, web-push) out of here — they live only in backend/package.json, the untouched Node/Express fallback.",
   "dependencies": {
     "@libsql/client": "^0.14.0",
     "@pushforge/builder": "^2.0.4",

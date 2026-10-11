@@ -1,4 +1,15 @@
 name = "campaign-tool"
-pages_build_output_dir = "frontend/dist"
+main = "src/index.js"
 compatibility_date = "2024-09-23"
 compatibility_flags = ["nodejs_compat"]
+
+# Static frontend build. Cloudflare serves a matching file directly (without
+# invoking the Worker) for any request that matches one; everything else
+# (including every /api/* route) falls through to src/index.js's fetch
+# handler. single-page-application fallback means a direct refresh on a
+# client-side route (e.g. /dashboard/campaign/12) still serves index.html
+# with a 200 instead of a bare 404.
+[assets]
+directory = "frontend/dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
