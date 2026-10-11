@@ -1,0 +1,49 @@
+name: Deploy to Cloudflare Workers
+
+# Deploys straight from GitHub Actions using plain `wrangler` CLI commands,
+# bypassing Cloudflare's own Git-integration ("Workers Builds") deploy path.
+# That path's dashboard "Variables and secrets" UI wasn't reliably attaching
+# env vars/secrets to the deployed Worker (confirmed via its own build log —
+# the deployed bindings table only ever showed `env.ASSETS`, nothing else,
+# no matter how many times variables were re-saved there). `wrangler secret
+# put` is the standard, well-documented way to attach a secret to a Worker
+# script directly — once pushed this way, it persists on the script at the
+# Cloudflare platform level and survives every future deploy of the same
+# script (including, harmlessly, one triggered by the old dashboard pipeline
+# if it's still connected) until explicitly changed.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install API dependencies (repo root)
+        run: npm install
+
+      - name: Build frontend
+        run: cd frontend && npm install && npm run build
+
+      - name: Push secrets to the Worker
+        run: |
+          echo "${{ secrets.DB_URL }}" | npx wrangler secret put DB_URL
+          echo "${{ secrets.DB_AUTH_TOKEN }}" | npx wrangler secret put DB_AUTH_TOKEN
+          echo "${{ secrets.JWT_SECRET }}" | npx wrangler secret put JWT_SECRET
+          echo "${{ secrets.CRON_SECRET }}" | npx wrangler secret put CRON_SECRET
+          echo "${{ secrets.ADMIN_EMAIL }}" | npx wrangler secret put ADMIN_EMAIL
+          echo "${{ secrets.ADMIN_PASSWORD }}" | npx wrangler secret put ADMIN_PASSWORD
+
+      - name: Deploy
+        run: npx wrangler deploy
