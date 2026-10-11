@@ -1,0 +1,19 @@
+# Copy to .dev.vars (gitignored) and fill in real values for local
+# `wrangler pages dev` testing. These are NOT read in production — set the
+# real values in the Cloudflare Pages dashboard (Settings → Environment
+# variables) instead.
+JWT_SECRET=dev-only-secret-change-me
+ADMIN_EMAIL=admin@example.com
+ADMIN_PASSWORD=admin123
+DB_URL=libsql://your-database.turso.io
+DB_AUTH_TOKEN=your-turso-auth-token
+CRON_SECRET=dev-cron-secret
+SUPER_ADMIN_EMAILS=
+INSTAGRAM_SESSION_ID=
+FB_APP_ID=
+FB_APP_SECRET=
+VAPID_PUBLIC_KEY=
+VAPID_PRIVATE_KEY_JWK=
+VAPID_SUBJECT=mailto:admin@example.com
+BACKUP_SECRET=
+BACKUP_GITHUB_TOKEN=

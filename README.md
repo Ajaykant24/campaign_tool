@@ -21,90 +21,173 @@ A custom Instagram content tracking platform for managing clippers, campaigns, s
 | Layer | Tech |
 | --- | --- |
 | Frontend | React + Vite + Tailwind CSS |
-| Backend | Node.js + Express, run as a persistent service on Render |
-| Database | libSQL/Turso via `@libsql/client` |
-| Auth | JWT tokens + bcrypt |
-| Deployment | Cloudflare Pages (frontend) + Render (backend) |
+| Backend | [Hono](https://hono.dev) on Cloudflare Pages Functions (Workers runtime) |
+| Database | libSQL/Turso via `@libsql/client/web` |
+| Auth | JWT tokens ([jose](https://github.com/panva/jose), WebCrypto) + bcrypt |
+| Deployment | Cloudflare Pages — frontend + API in one project |
 
-## Deployment: Cloudflare Pages + Render
+## Deployment: Cloudflare Pages (frontend + API, one project)
 
-The frontend and backend are deployed separately, on different domains:
+The frontend (static React/Vite build) and the API (Hono, running as Cloudflare
+Pages Functions on the Workers runtime) deploy together as **one** Cloudflare
+Pages project, sharing one domain — `/api/*` is same-origin, so there's no
+CORS/cross-domain setup to maintain. The database stays on Turso.
 
-- **Frontend** (static React/Vite build) → **Cloudflare Pages**
-- **Backend** (Express, a persistent Node process) → **Render** (a Web Service, using the committed `render.yaml` blueprint)
-- Database stays on Turso either way — this split doesn't touch it.
+This repo previously ran on Vercel, then briefly on a split Cloudflare
+Pages + Render setup. Both are gone now: `backend/` (the original
+Express/Node app) is kept **only as an untouched reference/fallback** — the
+code actually deployed lives in `functions/`, a from-scratch rewrite for the
+Workers runtime, since Workers has no Node.js APIs (no `fs`, no raw
+`http`/`https`, no Node `crypto` module) and a few of the old dependencies
+(`pdfkit`, `web-push`, `jsonwebtoken`) don't run there. If `functions/` were
+ever found to have a problem Vercel/Render didn't, `backend/` + a Node host
+remains a working rollback path, but nothing currently points at it.
 
-This repo previously ran as a single Vercel project (`vercel.json` + `api/index.js` are still there and harmless if unused, in case of rollback), but Cloudflare Pages Functions run on the Workers runtime, not Node — Express and a few dependencies here (`pdfkit`, `web-push`) aren't a safe fit for that runtime, so the backend needs an actual Node host. Render runs this backend completely unchanged.
+### 1. Turso database
 
-### 1. Backend on Render
+Unchanged from before — the same Turso database this app has always used.
+Have `DB_URL` (`libsql://your-database.turso.io`) and `DB_AUTH_TOKEN` ready.
 
-1. Go to [render.com](https://render.com), sign up/log in with GitHub.
-2. **New → Blueprint**, select this repository. Render reads `render.yaml` and proposes a Web Service named `campaign-tool-backend`.
-3. Before deploying, fill in these environment variables (the blueprint marks them required but unset):
+### 2. Create the Cloudflare Pages project
 
-   ```text
-   JWT_SECRET=replace_with_a_long_random_secret
-   FRONTEND_URL=https://your-project.pages.dev   (set this after step 2 below, then redeploy)
-   ADMIN_EMAIL=admin@example.com
-   ADMIN_PASSWORD=replace_with_a_strong_password
-   DB_URL=libsql://your-database.turso.io
-   DB_AUTH_TOKEN=replace_with_your_database_token
-   CRON_SECRET=replace_with_a_long_random_cron_secret
-   INSTAGRAM_SESSION_ID=
-   ```
-
-   `DB_URL`/`DB_AUTH_TOKEN` are required for durable data — same Turso database you were already using.
-4. Deploy. Note the service URL Render gives you, e.g. `https://campaign-tool-backend.onrender.com`.
-5. **Free plan note:** the service sleeps after 15 minutes with no traffic and takes ~30–60s to wake on the next request. The daily GitHub Actions cron (below) also wakes it once a day; upgrade to a paid Render plan if the cold-start delay for real users becomes a problem.
-
-### 2. Frontend on Cloudflare Pages
-
-1. Go to [pages.cloudflare.com](https://pages.cloudflare.com), **Create a project → Connect to Git**, select this repository.
+1. Go to [pages.cloudflare.com](https://pages.cloudflare.com), **Create a
+   project → Connect to Git**, select this repository, branch
+   `claude/tender-hawking-m3omhq` (or `main` once merged).
 2. Build settings:
-   - Build command: `cd frontend && npm install && npm run build`
+   - Build command: `npm install && cd frontend && npm install && npm run build`
    - Build output directory: `frontend/dist`
-3. Add a build environment variable:
-   ```text
-   VITE_API_URL=https://campaign-tool-backend.onrender.com/api
-   ```
-   (your actual Render URL from step 1, with `/api` on the end — this overrides the placeholder committed in `frontend/.env.production`)
-4. Deploy. Cloudflare gives you a `*.pages.dev` domain (or attach a custom domain in its settings).
-5. Go back to Render and set `FRONTEND_URL` to this exact Cloudflare Pages domain (`https://your-project.pages.dev`, no trailing slash), then redeploy the backend — this is what CORS checks against.
+   - Root directory: leave as `/` (repo root) — `functions/` and
+     `wrangler.toml` must stay at the repo root alongside `frontend/`.
+3. `wrangler.toml` already sets `compatibility_date` and the
+   `nodejs_compat` flag Pages Functions needs — no manual Settings →
+   Functions configuration required.
 
-`frontend/public/_redirects` (already committed) handles the SPA fallback so client-side routes survive a direct refresh, same job `vercel.json`'s rewrite used to do.
+### 3. Environment variables
 
-### 3. Daily tracking + backup cron
-
-Vercel Cron is gone, so `.github/workflows/cron-track.yml` calls the same `/api/cron/track` endpoint once a day via GitHub Actions. Add two repo secrets (Settings → Secrets and variables → Actions):
+Settings → Environment variables (set these for the **Production**
+environment at minimum; add them to **Preview** too if you want preview
+deploys to work against the same data):
 
 ```text
-BACKEND_URL=https://campaign-tool-backend.onrender.com   (no trailing slash, no /api)
-CRON_SECRET=<same value you set on Render above>
+JWT_SECRET=replace_with_a_long_random_secret
+ADMIN_EMAIL=admin@example.com
+ADMIN_PASSWORD=replace_with_a_strong_password
+DB_URL=libsql://your-database.turso.io
+DB_AUTH_TOKEN=replace_with_your_database_token
+CRON_SECRET=replace_with_a_long_random_cron_secret
+SUPER_ADMIN_EMAILS=comma,separated,extra,super,admin,emails   (optional)
+INSTAGRAM_SESSION_ID=   (optional — Instagram view-tracking fallback)
+FB_APP_ID=   (optional — Graph API token exchange)
+FB_APP_SECRET=   (optional)
 ```
 
-You can also trigger it manually anytime from the Actions tab (`workflow_dispatch`).
+`FRONTEND_URL` is no longer needed — frontend and API are same-origin now,
+so there's no cross-origin request for CORS to allow.
 
-### 4. Verify
+**Web push notifications** (optional — in-app notifications work with none
+of this set; this only adds the browser push/device notification):
 
-- `https://<render-url>/api/health` returns `{ "ok": true, ... }`
-- The Cloudflare Pages site loads, and `/login` works after a direct browser refresh (not just in-app navigation)
+```text
+VAPID_PUBLIC_KEY=...
+VAPID_PRIVATE_KEY_JWK=...
+VAPID_SUBJECT=mailto:admin@example.com
+```
+
+The old `web-push` npm package doesn't run on Workers, so push is now built
+on [`@pushforge/builder`](https://www.npmjs.com/package/@pushforge/builder)
+(pure WebCrypto). **This is a new key format** — the old
+base64 `VAPID_PRIVATE_KEY` from the Vercel/Render setup won't work here.
+Generate a fresh pair:
+
+```bash
+npx @pushforge/builder vapid
+```
+
+Set the public key as `VAPID_PUBLIC_KEY` (same as before) and the private
+key as `VAPID_PRIVATE_KEY_JWK` (new — the JSON private key, not the old
+string). Existing clippers' saved push subscriptions keep working as-is;
+only the server-side signing key changed.
+
+### 4. Deploy
+
+Push to the connected branch — Cloudflare builds and deploys automatically.
+No separate backend host, no `FRONTEND_URL`/CORS pairing step.
+
+### 5. Daily tracking + backup cron
+
+Cloudflare Pages doesn't run its own cron scheduler for Functions, so
+`.github/workflows/cron-track.yml` calls `/api/cron/track` once a day via
+GitHub Actions. Add two repo secrets (Settings → Secrets and variables →
+Actions):
+
+```text
+BACKEND_URL=https://your-project.pages.dev   (no trailing slash, no /api — your Cloudflare Pages domain)
+CRON_SECRET=<same value you set on the Pages project above>
+```
+
+You can also trigger it manually anytime from the Actions tab
+(`workflow_dispatch`).
+
+**Backups** (optional — same as before, just now running on fetch +
+WebCrypto instead of Node's `https`/`crypto`): set `BACKUP_SECRET` and
+`BACKUP_GITHUB_TOKEN` as Pages environment variables to enable the admin
+panel's backup/restore endpoints and have `/api/cron/track` push a daily
+encrypted snapshot to a `backups` branch. These encrypt with a new format
+(WebCrypto PBKDF2 + AES-256-GCM) — if you were previously using backups
+on Vercel/Render, a fresh backup under the new scheme is needed before
+`restore-latest` will have anything decryptable to restore.
+
+### 6. Verify
+
+- `https://<your-project>.pages.dev/api/health` returns `{ "ok": true, ... }`
+- The site loads, and `/login` works after a direct browser refresh (not
+  just in-app navigation) — `frontend/public/_redirects` handles the SPA
+  fallback
 - Admin login works with the configured `ADMIN_EMAIL`/`ADMIN_PASSWORD`
-- Campaign and submission screens load data (confirms the frontend is reaching the Render backend across origins)
+- Campaign and submission screens load data
+
+## Local development
+
+```bash
+npm install                                    # functions/ dependencies (repo root)
+cd frontend && npm install && npm run build     # frontend/dist
+cd ..
+cp .dev.vars.example .dev.vars                  # fill in DB_URL, DB_AUTH_TOKEN, JWT_SECRET, etc. (gitignored)
+npx wrangler pages dev frontend/dist --compatibility-flag=nodejs_compat
+```
+
+`backend/` can still be run the old way (`cd backend && npm install && npm
+run dev`) against the same Turso database if you need to compare behavior
+against the pre-Workers implementation.
 
 ## API Layout
 
 | Route group | File |
 | --- | --- |
-| `/api/auth` | `backend/routes/auth.js` |
-| `/api/users` | `backend/routes/users.js` |
-| `/api/campaigns` | `backend/routes/campaigns.js` |
-| `/api/submissions` | `backend/routes/submissions.js` |
-| `/api/cron` | `backend/routes/cron.js` |
-| `/api/health` | `backend/app.js` |
+| `/api/auth` | `functions/_lib/routes/auth.js` |
+| `/api/users` | `functions/_lib/routes/users.js` |
+| `/api/campaigns` | `functions/_lib/routes/campaigns.js` |
+| `/api/submissions` | `functions/_lib/routes/submissions.js` |
+| `/api/payments` | `functions/_lib/routes/payments.js` |
+| `/api/prompts` | `functions/_lib/routes/prompts.js` |
+| `/api/reports` | `functions/_lib/routes/reports.js` |
+| `/api/social-accounts` | `functions/_lib/routes/socialAccounts.js` |
+| `/api/notifications` | `functions/_lib/routes/notifications.js` |
+| `/api/organizations` | `functions/_lib/routes/organizations.js` |
+| `/api/cron` | `functions/_lib/routes/cron.js` |
+| `/api/health` | `functions/_lib/app.js` |
+
+All of the above are assembled into one Hono app (`functions/_lib/app.js`)
+served through the single Pages Functions catch-all route,
+`functions/api/[[route]].js`.
 
 ## Notes
 
 - Auth tokens and user state persist in `localStorage`.
 - The API client attaches JWT auth headers automatically.
-- `FRONTEND_URL` controls backend CORS — must exactly match the Cloudflare Pages domain.
-- Keep secrets in the Render dashboard and GitHub Actions secrets, not in committed files.
+- Keep secrets in the Cloudflare Pages dashboard and GitHub Actions
+  secrets, not in committed files.
+- `backend/` (Express) is unused in production but left in place
+  deliberately as a reference/rollback — keep its logic in sync by hand if
+  you ever patch business rules in `functions/_lib/` and want the fallback
+  to match.
