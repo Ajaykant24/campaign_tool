@@ -6,6 +6,17 @@ const app = express();
 app.use(cors({ origin: process.env.FRONTEND_URL || "*" }));
 app.use(express.json({ limit: "2mb" }));
 
+// Belt-and-suspenders: every API response is explicitly marked
+// non-cacheable, so no browser, proxy, or CDN in between can ever serve a
+// stale response instead of actually hitting this server. All real data
+// here changes via other people's actions (another admin's approval,
+// another clipper's submission), so there's never a correct reason to
+// cache a GET response — freshness always wins over the save.
+app.use("/api", (req, res, next) => {
+  res.set("Cache-Control", "no-store, no-cache, must-revalidate");
+  next();
+});
+
 app.use("/api/auth", require("./routes/auth"));
 app.use("/api/users", require("./routes/users"));
 app.use("/api/campaigns", require("./routes/campaigns"));

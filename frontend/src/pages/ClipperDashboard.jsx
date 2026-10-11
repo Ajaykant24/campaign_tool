@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Eye, CheckCircle, Clock, XCircle, TrendingUp, PlusCircle } from "lucide-react";
 import { Link } from "react-router-dom";
 import api from "../utils/api";
+import { useAutoRefresh } from "../utils/useAutoRefresh";
 
 const statusIcon = {
   pending: <Clock size={14} className="text-yellow-400" />,
@@ -15,9 +16,12 @@ export default function ClipperDashboard() {
   const [filter, setFilter] = useState("all");
   const user = JSON.parse(localStorage.getItem("ct_user") || "{}");
 
-  useEffect(() => {
+  const fetchSubmissions = () => {
     api.get("/submissions").then((res) => setSubmissions(res.data)).finally(() => setLoading(false));
-  }, []);
+  };
+
+  useEffect(() => { fetchSubmissions(); }, []);
+  useAutoRefresh(fetchSubmissions);
 
   const filtered = filter === "all" ? submissions : submissions.filter((s) => s.status === filter);
 

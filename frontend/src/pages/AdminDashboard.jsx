@@ -1,16 +1,20 @@
 import { useEffect, useState } from "react";
 import { Eye, DollarSign, CheckCircle, Clock, XCircle, TrendingUp } from "lucide-react";
 import api from "../utils/api";
+import { useAutoRefresh } from "../utils/useAutoRefresh";
 
 export default function AdminDashboard() {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const fetchStats = () => {
     api.get("/submissions/admin/stats")
       .then((res) => setStats(res.data))
       .finally(() => setLoading(false));
-  }, []);
+  };
+
+  useEffect(() => { fetchStats(); }, []);
+  useAutoRefresh(fetchStats);
 
   const getStatusCount = (status) =>
     stats?.statusCounts?.find((s) => s.status === status)?.count || 0;

@@ -2,7 +2,8 @@ import { useEffect, useState, useRef } from "react";
 import { Plus, Pencil, Trash2, Megaphone, ImageIcon, Users, ChevronDown, ChevronUp, Check, X, HardDrive, Music, Link as LinkIcon, Settings2, Upload, Type, Radio, PauseCircle, Video, Hash, MessageSquare, ListChecks, Eye, Wallet } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import api from "../utils/api";
-import { getCached, setCached } from "../utils/cache";
+import { getCached, setCached, useCachedState } from "../utils/cache";
+import { useAutoRefresh } from "../utils/useAutoRefresh";
 import { daysLeft, deadlineLabel } from "../utils/format";
 
 // Same gradient palette the clipper Opportunities cards use, so admin campaign
@@ -33,7 +34,7 @@ const EMPTY_FORM = {
 };
 
 export default function AdminCampaigns() {
-  const [campaigns, setCampaigns] = useState(() => getCached("admin_campaigns") || []);
+  const [campaigns, setCampaigns] = useCachedState("admin_campaigns", []);
   const [queueStats, setQueueStats] = useState(() => getCached("admin_queue_stats") || {}); // { [campaign_id]: { submitted, pending_ext, skipped, approved } }
   const [loading, setLoading] = useState(() => getCached("admin_campaigns") === undefined);
   const [showForm, setShowForm] = useState(false);
@@ -48,10 +49,11 @@ export default function AdminCampaigns() {
   const navigate = useNavigate();
 
   useEffect(() => { fetchCampaigns(); }, []);
+  useAutoRefresh(fetchCampaigns);
 
   const fetchCampaigns = () => {
     api.get("/campaigns")
-      .then((res) => { setCampaigns(res.data); setCached("admin_campaigns", res.data); })
+      .then((res) => { setCampaigns(res.data); })
       .finally(() => setLoading(false));
     api.get("/submissions/queue-stats").then((res) => {
       const map = {};

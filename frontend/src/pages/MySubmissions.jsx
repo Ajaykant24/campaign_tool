@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Eye, Film, Info } from "lucide-react";
 import api from "../utils/api";
-import { getCached, setCached } from "../utils/cache";
+import { getCached, useCachedState } from "../utils/cache";
+import { useAutoRefresh } from "../utils/useAutoRefresh";
 
 const GRADIENTS = [
   "linear-gradient(135deg,#1a3a1a,#2d5a2d)",
@@ -14,17 +15,22 @@ const GRADIENTS = [
 ];
 
 export default function MySubmissions() {
-  const [submissions, setSubmissions] = useState(() => getCached("my_submissions") || []);
+  const [submissions, setSubmissions] = useCachedState("my_submissions", []);
   const [loading, setLoading] = useState(() => getCached("my_submissions") === undefined);
   const [sort, setSort] = useState("recent");
   const navigate = useNavigate();
   const user = JSON.parse(localStorage.getItem("ct_user") || "{}");
 
-  useEffect(() => {
+  const fetchSubmissions = () => {
     api.get("/submissions")
-      .then((res) => { setSubmissions(res.data); setCached("my_submissions", res.data); })
+      .then((res) => { setSubmissions(res.data); })
       .finally(() => setLoading(false));
-  }, []);
+  };
+
+  useEffect(() => { fetchSubmissions(); }, []);
+  // So a clip's status (and the earnings it unlocks) updates on its own once
+  // an admin reviews it — no need to navigate away and back to find out.
+  useAutoRefresh(fetchSubmissions);
 
   // Group submissions by campaign
   const campaignMap = {};

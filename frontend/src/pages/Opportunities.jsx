@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Search, Eye } from "lucide-react";
 import api from "../utils/api";
-import { getCached, setCached } from "../utils/cache";
+import { getCached, useCachedState } from "../utils/cache";
+import { useAutoRefresh } from "../utils/useAutoRefresh";
 import { daysLeft, deadlineLabel } from "../utils/format";
 
 const GRADIENTS = [
@@ -17,17 +18,20 @@ const GRADIENTS = [
 ];
 
 export default function Opportunities() {
-  const [campaigns, setCampaigns] = useState(() => getCached("campaigns") || []);
+  const [campaigns, setCampaigns] = useCachedState("campaigns", []);
   const [loading, setLoading] = useState(() => getCached("campaigns") === undefined);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
   const navigate = useNavigate();
 
-  useEffect(() => {
+  const fetchCampaigns = () => {
     api.get("/campaigns")
-      .then((res) => { setCampaigns(res.data); setCached("campaigns", res.data); })
+      .then((res) => { setCampaigns(res.data); })
       .finally(() => setLoading(false));
-  }, []);
+  };
+
+  useEffect(() => { fetchCampaigns(); }, []);
+  useAutoRefresh(fetchCampaigns);
 
   const active = campaigns.filter((c) => c.status === "active");
   const completed = campaigns.filter((c) => c.status !== "active");

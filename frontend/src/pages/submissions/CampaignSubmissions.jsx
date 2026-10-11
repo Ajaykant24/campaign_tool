@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { ArrowLeft, CheckCircle, Clock, XCircle, ExternalLink, Eye, AlertTriangle, Trophy, Wallet } from "lucide-react";
 import api from "../../utils/api";
+import { useAutoRefresh } from "../../utils/useAutoRefresh";
 import { formatDateTime } from "../../utils/format";
 
 const STATUS_TABS = ["All", "Pending", "Accepted", "Rejected"];
@@ -18,8 +19,9 @@ export default function CampaignSubmissions() {
   const [filter, setFilter] = useState("All");
   const [sort, setSort] = useState("recent");
 
-  useEffect(() => {
-    Promise.all([
+  const fetchAll = (showSpinner) => {
+    if (showSpinner) setLoading(true);
+    return Promise.all([
       api.get(`/campaigns/${campaignId}`),
       api.get(`/campaigns/${campaignId}/submissions`),
       api.get(`/campaigns/${campaignId}/leaderboard`).catch(() => ({ data: [] })),
@@ -32,7 +34,13 @@ export default function CampaignSubmissions() {
       })
       .catch(() => navigate("/dashboard/submissions"))
       .finally(() => setLoading(false));
-  }, [campaignId]);
+  };
+
+  useEffect(() => { fetchAll(true); }, [campaignId]);
+  // A clip's status/earnings here change the instant an admin reviews it
+  // elsewhere — refresh in the background so this view catches up without
+  // needing a manual reload.
+  useAutoRefresh(() => fetchAll(false));
 
   if (loading) return <div className="flex items-center justify-center py-32 text-[var(--text-dim)] text-sm animate-pulse">Loading...</div>;
   if (!campaign) return null;

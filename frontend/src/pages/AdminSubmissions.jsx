@@ -3,7 +3,8 @@ import { Search, Eye, CheckCircle, XCircle, Clock, RefreshCw, Pencil, Upload,
   SkipForward, RotateCcw, ExternalLink, AlertTriangle, CheckSquare, Square } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import api from "../utils/api";
-import { getCached, setCached } from "../utils/cache";
+import { getCached, useCachedState } from "../utils/cache";
+import { useAutoRefresh } from "../utils/useAutoRefresh";
 import { formatDateTime } from "../utils/format";
 import { looksLikeUrl, normalizeVideoUrl } from "../utils/videoUrl";
 import VideoModal from "../components/VideoModal";
@@ -12,7 +13,7 @@ const STATUS_TABS = ["all", "pending", "approved", "rejected", "queue"];
 
 export default function AdminSubmissions() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [submissions, setSubmissions] = useState(() => getCached("admin_submissions") || []);
+  const [submissions, setSubmissions] = useCachedState("admin_submissions", []);
   const [filtered, setFiltered] = useState([]);
   const [loading, setLoading] = useState(() => getCached("admin_submissions") === undefined);
   const [activeTab, setActiveTab] = useState("all");
@@ -54,11 +55,18 @@ export default function AdminSubmissions() {
 
   useEffect(() => { fetchSubmissions(); }, [sort]);
 
+  // Keeps this screen fresh without a manual reload: refetches on an
+  // interval, and whenever the tab regains focus — so a clip another admin
+  // (or a clipper's new submission) changes while this tab is in the
+  // background shows up as soon as you come back to it, not just on the
+  // next full navigation.
+  useAutoRefresh(fetchSubmissions);
+
   const fetchSubmissions = () => {
     // Only show the spinner if we have nothing cached to display meanwhile.
     if (getCached("admin_submissions") === undefined) setLoading(true);
     api.get(`/submissions?sort=${sort === "views" ? "views_desc" : ""}`)
-      .then((res) => { setSubmissions(res.data); setCached("admin_submissions", res.data); })
+      .then((res) => { setSubmissions(res.data); })
       .finally(() => setLoading(false));
   };
 
@@ -149,8 +157,13 @@ export default function AdminSubmissions() {
     setBulkSaving(true);
     try {
       await Promise.all(ids.map((id) => api.patch(`/submissions/${id}/review`, { status })));
+      // Instant visual feedback locally, but earnings/eligibility depend on
+      // server-side logic (CPM × views, min-views gating, daily-quota tiers)
+      // that a local patch can't replicate — refetch right after so those
+      // figures are never left showing a stale pre-approval value.
       setSubmissions((prev) => prev.map((s) => ids.includes(s.id) ? { ...s, status } : s));
       ids.forEach(clearOpened);
+      fetchSubmissions();
     } catch {}
     setBulkSaving(false);
   };
@@ -184,10 +197,14 @@ export default function AdminSubmissions() {
   };
 
   const onReviewed = (id, status, note) => {
+    // Same reasoning as handleBulkReview: patch locally for instant feedback,
+    // then refetch so earnings (which depend on server-side CPM/min-views/
+    // tier logic, not just status) reconcile to the real value right after.
     setSubmissions((prev) =>
       prev.map((s) => s.id === id ? { ...s, status, admin_note: note } : s)
     );
     clearOpened(id);
+    fetchSubmissions();
   };
 
   const onDeleted = (id) => {
@@ -197,9 +214,13 @@ export default function AdminSubmissions() {
   };
 
   const onViewsUpdated = (id, views) => {
+    // Same earnings-reconciliation reasoning as onReviewed — a changed view
+    // count changes earnings server-side (CPM × views, min-views gating,
+    // volume tiers), which this local patch can't recompute.
     setSubmissions((prev) =>
       prev.map((s) => s.id === id ? { ...s, views } : s)
     );
+    fetchSubmissions();
   };
 
   const onExtStatusUpdated = (id, ext_status) => {
