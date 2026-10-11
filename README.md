@@ -21,53 +21,75 @@ A custom Instagram content tracking platform for managing clippers, campaigns, s
 | Layer | Tech |
 | --- | --- |
 | Frontend | React + Vite + Tailwind CSS |
-| Backend | Node.js + Express through Vercel Functions |
+| Backend | Node.js + Express, run as a persistent service on Render |
 | Database | libSQL/Turso via `@libsql/client` |
 | Auth | JWT tokens + bcrypt |
-| Deployment | Vercel frontend + Vercel serverless API |
+| Deployment | Cloudflare Pages (frontend) + Render (backend) |
 
-## Vercel Deployment
+## Deployment: Cloudflare Pages + Render
 
-This repo is set up as one Vercel project:
+The frontend and backend are deployed separately, on different domains:
 
-- React/Vite frontend builds from `frontend/`
-- Express backend is exposed through `api/index.js`
-- Frontend API calls use same-origin `/api`
-- React Router refresh support is handled by `vercel.json`
-- Scheduled tracking uses Vercel Cron at `/api/cron/track`
+- **Frontend** (static React/Vite build) → **Cloudflare Pages**
+- **Backend** (Express, a persistent Node process) → **Render** (a Web Service, using the committed `render.yaml` blueprint)
+- Database stays on Turso either way — this split doesn't touch it.
 
-### Required Vercel Environment Variables
+This repo previously ran as a single Vercel project (`vercel.json` + `api/index.js` are still there and harmless if unused, in case of rollback), but Cloudflare Pages Functions run on the Workers runtime, not Node — Express and a few dependencies here (`pdfkit`, `web-push`) aren't a safe fit for that runtime, so the backend needs an actual Node host. Render runs this backend completely unchanged.
 
-Set these in the Vercel dashboard before production deployment:
+### 1. Backend on Render
+
+1. Go to [render.com](https://render.com), sign up/log in with GitHub.
+2. **New → Blueprint**, select this repository. Render reads `render.yaml` and proposes a Web Service named `campaign-tool-backend`.
+3. Before deploying, fill in these environment variables (the blueprint marks them required but unset):
+
+   ```text
+   JWT_SECRET=replace_with_a_long_random_secret
+   FRONTEND_URL=https://your-project.pages.dev   (set this after step 2 below, then redeploy)
+   ADMIN_EMAIL=admin@example.com
+   ADMIN_PASSWORD=replace_with_a_strong_password
+   DB_URL=libsql://your-database.turso.io
+   DB_AUTH_TOKEN=replace_with_your_database_token
+   CRON_SECRET=replace_with_a_long_random_cron_secret
+   INSTAGRAM_SESSION_ID=
+   ```
+
+   `DB_URL`/`DB_AUTH_TOKEN` are required for durable data — same Turso database you were already using.
+4. Deploy. Note the service URL Render gives you, e.g. `https://campaign-tool-backend.onrender.com`.
+5. **Free plan note:** the service sleeps after 15 minutes with no traffic and takes ~30–60s to wake on the next request. The daily GitHub Actions cron (below) also wakes it once a day; upgrade to a paid Render plan if the cold-start delay for real users becomes a problem.
+
+### 2. Frontend on Cloudflare Pages
+
+1. Go to [pages.cloudflare.com](https://pages.cloudflare.com), **Create a project → Connect to Git**, select this repository.
+2. Build settings:
+   - Build command: `cd frontend && npm install && npm run build`
+   - Build output directory: `frontend/dist`
+3. Add a build environment variable:
+   ```text
+   VITE_API_URL=https://campaign-tool-backend.onrender.com/api
+   ```
+   (your actual Render URL from step 1, with `/api` on the end — this overrides the placeholder committed in `frontend/.env.production`)
+4. Deploy. Cloudflare gives you a `*.pages.dev` domain (or attach a custom domain in its settings).
+5. Go back to Render and set `FRONTEND_URL` to this exact Cloudflare Pages domain (`https://your-project.pages.dev`, no trailing slash), then redeploy the backend — this is what CORS checks against.
+
+`frontend/public/_redirects` (already committed) handles the SPA fallback so client-side routes survive a direct refresh, same job `vercel.json`'s rewrite used to do.
+
+### 3. Daily tracking + backup cron
+
+Vercel Cron is gone, so `.github/workflows/cron-track.yml` calls the same `/api/cron/track` endpoint once a day via GitHub Actions. Add two repo secrets (Settings → Secrets and variables → Actions):
 
 ```text
-JWT_SECRET=replace_with_a_long_random_secret
-FRONTEND_URL=https://your-vercel-domain.vercel.app
-ADMIN_EMAIL=admin@example.com
-ADMIN_PASSWORD=replace_with_a_strong_password
-DB_URL=libsql://your-database.turso.io
-DB_AUTH_TOKEN=replace_with_your_database_token
-CRON_SECRET=replace_with_a_long_random_cron_secret
-DISABLE_INTERNAL_TRACKER=1
-INSTAGRAM_SESSION_ID=
+BACKEND_URL=https://campaign-tool-backend.onrender.com   (no trailing slash, no /api)
+CRON_SECRET=<same value you set on Render above>
 ```
 
-`DB_URL` and `DB_AUTH_TOKEN` are required for durable production data on Vercel serverless. Without them, the backend falls back to a file database that is not suitable for production serverless persistence.
+You can also trigger it manually anytime from the Actions tab (`workflow_dispatch`).
 
-### Build Settings
+### 4. Verify
 
-Use the repository root as the Vercel project root. The committed `vercel.json` handles the build command, output directory, API rewrite, SPA fallback, and cron path.
-
-### Git Deploy
-
-1. Import the GitHub repository into Vercel.
-2. Add the environment variables above.
-3. Deploy the `main` branch.
-4. After deployment, verify:
-   - `/api/health` returns `{ "status": "ok" }`
-   - `/login` loads directly after browser refresh
-   - Admin login works with the configured `ADMIN_EMAIL` and `ADMIN_PASSWORD`
-   - Campaign and submission screens load through `/api`
+- `https://<render-url>/api/health` returns `{ "ok": true, ... }`
+- The Cloudflare Pages site loads, and `/login` works after a direct browser refresh (not just in-app navigation)
+- Admin login works with the configured `ADMIN_EMAIL`/`ADMIN_PASSWORD`
+- Campaign and submission screens load data (confirms the frontend is reaching the Render backend across origins)
 
 ## API Layout
 
@@ -84,5 +106,5 @@ Use the repository root as the Vercel project root. The committed `vercel.json` 
 
 - Auth tokens and user state persist in `localStorage`.
 - The API client attaches JWT auth headers automatically.
-- `FRONTEND_URL` controls backend CORS.
-- Keep secrets in Vercel environment variables, not in committed files.
+- `FRONTEND_URL` controls backend CORS — must exactly match the Cloudflare Pages domain.
+- Keep secrets in the Render dashboard and GitHub Actions secrets, not in committed files.

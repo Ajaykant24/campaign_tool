@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: campaign-tool-backend
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: JWT_SECRET
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: DB_URL
+        sync: false
+      - key: DB_AUTH_TOKEN
+        sync: false
+      - key: CRON_SECRET
+        sync: false
+      - key: INSTAGRAM_SESSION_ID
+        sync: false
+    # DISABLE_INTERNAL_TRACKER is intentionally NOT set here: unlike Vercel's
+    # serverless functions, this runs as one persistent Node process, so the
+    # app's own setInterval-based tracker (every 4h, see
+    # backend/services/viewTracker.js) can run natively. The GitHub Actions
+    # cron workflow (.github/workflows/cron-track.yml) still fires once daily
+    # as a reliable backstop — it also wakes the service if the free plan put
+    # it to sleep after 15 minutes of inactivity.
