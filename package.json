@@ -2,14 +2,16 @@
   "name": "companion-tool",
   "version": "1.0.0",
   "private": true,
-  "description": "Companion Tool — deployed on Cloudflare Workers (static frontend assets + API, one Worker).",
-  "comment": "Dependencies here are installed by the Cloudflare Workers build so src/ can resolve its modules (src/ is bundled relative to this package.json, not frontend/package.json). Keep the Workers-incompatible packages (express, jsonwebtoken, pdfkit, web-push) out of here — they live only in backend/package.json, the untouched Node/Express fallback.",
+  "description": "Companion Tool — deployed on Vercel (static frontend + serverless API).",
+  "comment": "Dependencies here are installed by Vercel so the api/index.js serverless function can resolve the backend's modules. Keep in sync with backend/package.json.",
   "dependencies": {
     "@libsql/client": "^0.14.0",
-    "@pushforge/builder": "^2.0.4",
     "bcryptjs": "^2.4.3",
-    "hono": "^4.6.0",
-    "jose": "^5.9.0",
-    "pdf-lib": "^1.17.1"
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.18.3",
+    "jsonwebtoken": "^9.0.2",
+    "pdfkit": "^0.20.1",
+    "web-push": "^3.6.7"
   }
 }
