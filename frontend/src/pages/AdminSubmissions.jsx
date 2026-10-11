@@ -53,6 +53,14 @@ export default function AdminSubmissions() {
   const [bulkViews, setBulkViews] = useState("");
   const [bulkSaving, setBulkSaving] = useState(false);
 
+  const fetchSubmissions = () => {
+    // Only show the spinner if we have nothing cached to display meanwhile.
+    if (getCached("admin_submissions") === undefined) setLoading(true);
+    api.get(`/submissions?sort=${sort === "views" ? "views_desc" : ""}`)
+      .then((res) => { setSubmissions(res.data); })
+      .finally(() => setLoading(false));
+  };
+
   useEffect(() => { fetchSubmissions(); }, [sort]);
 
   // Keeps this screen fresh without a manual reload: refetches on an
@@ -61,14 +69,6 @@ export default function AdminSubmissions() {
   // background shows up as soon as you come back to it, not just on the
   // next full navigation.
   useAutoRefresh(fetchSubmissions);
-
-  const fetchSubmissions = () => {
-    // Only show the spinner if we have nothing cached to display meanwhile.
-    if (getCached("admin_submissions") === undefined) setLoading(true);
-    api.get(`/submissions?sort=${sort === "views" ? "views_desc" : ""}`)
-      .then((res) => { setSubmissions(res.data); })
-      .finally(() => setLoading(false));
-  };
 
   const uniqueCampaigns = [...new Set([
     ...submissions.map((s) => s.campaign_name),

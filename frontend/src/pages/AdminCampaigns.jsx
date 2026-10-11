@@ -48,9 +48,6 @@ export default function AdminCampaigns() {
   const [clipperSearch, setClipperSearch] = useState("");
   const navigate = useNavigate();
 
-  useEffect(() => { fetchCampaigns(); }, []);
-  useAutoRefresh(fetchCampaigns);
-
   const fetchCampaigns = () => {
     api.get("/campaigns")
       .then((res) => { setCampaigns(res.data); })
@@ -65,6 +62,9 @@ export default function AdminCampaigns() {
       setClippers(res.data.filter((u) => u.role === "clipper" && u.approved));
     }).catch(() => {});
   };
+
+  useEffect(() => { fetchCampaigns(); }, []);
+  useAutoRefresh(fetchCampaigns);
 
   // Add / remove a clipper on a campaign's member list (private + approval campaigns).
   const addMember = async (campaignId, clipperId) => {
