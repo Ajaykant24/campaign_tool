@@ -13,7 +13,7 @@ function buildClient(env) {
   if (!dbUrl) {
     throw new Error(
       "DB_URL is not set — refusing to start without a remote database. " +
-      "Set DB_URL (libsql://…) and DB_AUTH_TOKEN in the Cloudflare Pages project environment."
+      "Set DB_URL (libsql://…) and DB_AUTH_TOKEN in the Cloudflare Worker's environment variables (Settings → Variables and Secrets)."
     );
   }
   if (!env.DB_AUTH_TOKEN) {
