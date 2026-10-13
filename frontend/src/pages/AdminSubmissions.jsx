@@ -116,9 +116,15 @@ export default function AdminSubmissions() {
       if (sort === "earnings") list.sort((a, b) => b.earnings - a.earnings);
     }
     setFiltered(list);
-    // Clear selection when filter changes
-    setSelectedIds(new Set());
   }, [submissions, activeTab, search, sort, campaignFilter, clipperFilter]);
+
+  // Clear selection only when the admin actually changes a filter — NOT every
+  // time `submissions` itself refreshes (the background auto-refresh was
+  // wiping an in-progress bulk selection every ~30s / tab-focus, since it
+  // used to share this effect with the `submissions` dependency above).
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [activeTab, search, sort, campaignFilter, clipperFilter]);
 
   // Selection helpers
   const toggleSelect = (id) => {
@@ -781,13 +787,14 @@ function SubmissionRow({ sub, onClick, onOpenLink, onViewsUpdated, onExtStatusUp
       {/* Checkbox — every row is selectable for bulk actions (approve / mark
           pending / reject), except in the external-submission queue view. */}
       {!queueMode ? (
-        <div onClick={(e) => { e.stopPropagation(); onToggleSelect(sub.id); }}
-          className="flex-shrink-0 cursor-pointer transition-colors"
-          style={{ color: isSelected ? "#FF6B00" : undefined }}>
+        <button type="button"
+          onClick={(e) => { e.stopPropagation(); onToggleSelect(sub.id); }}
+          aria-label={isSelected ? "Deselect clip" : "Select clip"}
+          className="flex-shrink-0 -m-2 p-2.5 rounded-lg cursor-pointer transition-colors hover:bg-[var(--border)]">
           {isSelected
             ? <CheckSquare size={16} className="text-[#FF6B00]" />
             : <Square size={16} className="text-[var(--text-dim)] hover:text-[#FF6B00]" />}
-        </div>
+        </button>
       ) : (
         <div className="flex-shrink-0">{statusIcon[sub.status]}</div>
       )}
