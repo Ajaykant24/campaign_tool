@@ -1,5 +1,14 @@
 require("dotenv").config();
 const express = require("express");
+// Express 4 does NOT automatically catch a rejected promise thrown inside an
+// async route handler — if a DB call throws for any reason, the request
+// just hangs forever with no response ever sent (the global error handler
+// below never gets reached, since nothing calls next(err)). Most routes in
+// this app have no try/catch of their own, so this patches Express's router
+// to forward every async rejection to next(err) automatically, for every
+// route, everywhere — must be required right after express and before any
+// routes are registered.
+require("express-async-errors");
 const cors = require("cors");
 
 const app = express();
