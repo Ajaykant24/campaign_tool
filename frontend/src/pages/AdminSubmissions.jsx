@@ -53,6 +53,20 @@ export default function AdminSubmissions() {
   const [bulkViews, setBulkViews] = useState("");
   const [bulkSaving, setBulkSaving] = useState(false);
 
+  // Clips mid-way through leaving the current tab — e.g. approving a clip
+  // while viewing "pending" means it no longer matches that tab's filter.
+  // Without this, the row would vanish (and everything below it jump up)
+  // the instant the status changed, which read as a glitch. Instead it stays
+  // in place, fading out, for a moment after the action — see onReviewed/
+  // onExtStatusUpdated below and the fading-aware filters further down.
+  const [fadingIds, setFadingIds] = useState(new Set());
+  const fadeOutThenDrop = (id) => {
+    setFadingIds((prev) => new Set(prev).add(id));
+    setTimeout(() => {
+      setFadingIds((prev) => { const next = new Set(prev); next.delete(id); return next; });
+    }, 650);
+  };
+
   const fetchSubmissions = () => {
     // Only show the spinner if we have nothing cached to display meanwhile.
     if (getCached("admin_submissions") === undefined) setLoading(true);
@@ -83,7 +97,7 @@ export default function AdminSubmissions() {
   useEffect(() => {
     let list = [...submissions];
     if (activeTab === "queue") {
-      list = list.filter((s) => s.status === "approved" && s.ext_status === "not_submitted");
+      list = list.filter((s) => (s.status === "approved" && s.ext_status === "not_submitted") || fadingIds.has(s.id));
       list.sort((a, b) => (a.campaign_name || "").localeCompare(b.campaign_name || ""));
     } else if (search && looksLikeUrl(search)) {
       // A pasted link finds that exact submission wherever it is — any
@@ -97,7 +111,7 @@ export default function AdminSubmissions() {
         s.video_url?.toLowerCase().includes(rawSearch)
       );
     } else {
-      if (activeTab !== "all") list = list.filter((s) => s.status === activeTab);
+      if (activeTab !== "all") list = list.filter((s) => s.status === activeTab || fadingIds.has(s.id));
       if (campaignFilter !== "all") list = list.filter((s) => s.campaign_name === campaignFilter);
       if (clipperFilter !== "all") list = list.filter((s) => String(s.clipper_id) === clipperFilter);
       if (search) {
@@ -116,7 +130,7 @@ export default function AdminSubmissions() {
       if (sort === "earnings") list.sort((a, b) => b.earnings - a.earnings);
     }
     setFiltered(list);
-  }, [submissions, activeTab, search, sort, campaignFilter, clipperFilter]);
+  }, [submissions, activeTab, search, sort, campaignFilter, clipperFilter, fadingIds]);
 
   // Clear selection only when the admin actually changes a filter — NOT every
   // time `submissions` itself refreshes (the background auto-refresh was
@@ -163,6 +177,9 @@ export default function AdminSubmissions() {
     setBulkSaving(true);
     try {
       await Promise.all(ids.map((id) => api.patch(`/submissions/${id}/review`, { status })));
+      if (activeTab !== "all" && activeTab !== "queue" && activeTab !== status) {
+        ids.forEach(fadeOutThenDrop);
+      }
       // Instant visual feedback locally, but earnings/eligibility depend on
       // server-side logic (CPM × views, min-views gating, daily-quota tiers)
       // that a local patch can't replicate — refetch right after so those
@@ -203,6 +220,13 @@ export default function AdminSubmissions() {
   };
 
   const onReviewed = (id, status, note) => {
+    // If the new status no longer matches the tab being viewed (e.g.
+    // approving a clip while on the "pending" tab), fade it out instead of
+    // letting it vanish — and everything below it jump up — the instant the
+    // status changes.
+    if (activeTab !== "all" && activeTab !== "queue" && activeTab !== status) {
+      fadeOutThenDrop(id);
+    }
     // Same reasoning as handleBulkReview: patch locally for instant feedback,
     // then refetch so earnings (which depend on server-side CPM/min-views/
     // tier logic, not just status) reconcile to the real value right after.
@@ -230,6 +254,12 @@ export default function AdminSubmissions() {
   };
 
   const onExtStatusUpdated = (id, ext_status) => {
+    // Same fade-out treatment: marking a clip "submitted"/"skipped" while
+    // viewing the Ext. Queue tab would otherwise instantly remove it (the
+    // queue only shows ext_status === "not_submitted").
+    if (activeTab === "queue" && ext_status !== "not_submitted") {
+      fadeOutThenDrop(id);
+    }
     setSubmissions((prev) =>
       prev.map((s) => s.id === id ? { ...s, ext_status } : s)
     );
@@ -605,6 +635,7 @@ export default function AdminSubmissions() {
                 queueMode={activeTab === "queue"}
                 isSelected={selectedIds.has(sub.id)}
                 lastOpened={lastOpenedId === sub.id}
+                fading={fadingIds.has(sub.id)}
                 onToggleSelect={toggleSelect}
               />
             ))}
@@ -637,7 +668,7 @@ export default function AdminSubmissions() {
   );
 }
 
-function SubmissionRow({ sub, onClick, onOpenLink, onViewsUpdated, onExtStatusUpdated, queueMode, isSelected, lastOpened, onToggleSelect }) {
+function SubmissionRow({ sub, onClick, onOpenLink, onViewsUpdated, onExtStatusUpdated, queueMode, isSelected, lastOpened, fading, onToggleSelect }) {
   const [editing, setEditing] = useState(false);
   const [viewVal, setViewVal] = useState(String(sub.views));
   const [saving, setSaving] = useState(false);
@@ -773,8 +804,12 @@ function SubmissionRow({ sub, onClick, onOpenLink, onViewsUpdated, onExtStatusUp
   };
 
   return (
-    <div onPointerDown={handleDown} onClick={handleRowClick}
-      className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-all group ${
+    <div onPointerDown={fading ? undefined : handleDown} onClick={fading ? undefined : handleRowClick}
+      className={`flex items-center gap-3 p-3 rounded-xl border transition-all duration-500 ease-out group ${
+        fading
+          ? "opacity-0 scale-[0.98] pointer-events-none"
+          : "opacity-100 cursor-pointer"
+      } ${
         lastOpened
           ? "bg-[#FF6B00]/15 border-2 border-[#FF6B00] ring-4 ring-[#FF6B00] ring-offset-2 ring-offset-[var(--bg)] shadow-lg shadow-[#FF6B00]/30"
           : isSelected
