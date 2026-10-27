@@ -22,7 +22,11 @@ export default function NotificationBell({ align = "right" }) {
   useEffect(() => {
     load();
     tryAutoEnablePush();
-    const t = setInterval(load, 45000);
+    // Skip the tick while the tab is in the background — this bell is mounted
+    // on every page for every logged-in user, so a plain interval here polls
+    // nonstop even behind a minimized window or a hidden tab.
+    const tick = () => { if (document.visibilityState === "visible") load(); };
+    const t = setInterval(tick, 60000);
     return () => clearInterval(t);
   }, []);
 

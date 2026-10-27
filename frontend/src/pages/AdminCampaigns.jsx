@@ -58,13 +58,19 @@ export default function AdminCampaigns() {
       setQueueStats(map);
       setCached("admin_queue_stats", map);
     }).catch(() => {});
-    api.get("/users").then((res) => {
-      setClippers(res.data.filter((u) => u.role === "clipper" && u.approved));
-    }).catch(() => {});
   };
 
   useEffect(() => { fetchCampaigns(); }, []);
   useAutoRefresh(fetchCampaigns);
+
+  // The approved-clipper roster (only used to populate private/invite member
+  // pickers) changes rarely — fetch it once on mount instead of on every
+  // auto-refresh tick alongside the two queries above.
+  useEffect(() => {
+    api.get("/users").then((res) => {
+      setClippers(res.data.filter((u) => u.role === "clipper" && u.approved));
+    }).catch(() => {});
+  }, []);
 
   // Add / remove a clipper on a campaign's member list (private + approval campaigns).
   const addMember = async (campaignId, clipperId) => {

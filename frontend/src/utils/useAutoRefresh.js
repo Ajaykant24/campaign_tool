@@ -10,7 +10,15 @@ import { useEffect, useRef } from "react";
 // `fetchFn` is called via a ref so callers don't need to useCallback it —
 // passing a fresh inline function every render is fine and won't reset the
 // timers.
-export function useAutoRefresh(fetchFn, { intervalMs = 30000, enabled = true } = {}) {
+// The interval is only a backstop for a tab left open and stared at — focus/
+// visibility refetches already cover "came back to the tab" instantly, so
+// this doesn't need to be aggressive. It used to be 30s on every one of these
+// pages at once (several of them firing 2-3 queries per tick); left running
+// continuously across open tabs for a couple weeks, that alone was enough to
+// blow through Turso's free-tier monthly row-read quota and get the whole
+// database account blocked — which is what actually caused the "campaigns
+// won't load / blank page / can't log in" reports, not a rendering bug.
+export function useAutoRefresh(fetchFn, { intervalMs = 180000, enabled = true } = {}) {
   const fetchRef = useRef(fetchFn);
   fetchRef.current = fetchFn;
 
