@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { Search, Eye, CheckCircle, XCircle, Clock, RefreshCw, Pencil, Upload,
-  SkipForward, RotateCcw, ExternalLink, AlertTriangle, CheckSquare, Square } from "lucide-react";
+  SkipForward, RotateCcw, ExternalLink, AlertTriangle, CheckSquare, Square, Plus } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import api from "../utils/api";
 import { getCached, useCachedState } from "../utils/cache";
@@ -47,6 +47,48 @@ export default function AdminSubmissions() {
   const [syncing, setSyncing] = useState(false);
   const [syncResult, setSyncResult] = useState(null);
   const [skippingAll, setSkippingAll] = useState(false);
+
+  // Admin-add: manually create a submission on behalf of any clipper, for any
+  // campaign — e.g. backfilling a clip sent outside the app. Needs the full
+  // campaign/clipper rosters, not just the ones already appearing in loaded
+  // submissions (uniqueCampaigns/uniqueClippers below only cover those).
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [allCampaigns, setAllCampaigns] = useState([]);
+  const [allClippers, setAllClippers] = useState([]);
+  const [addForm, setAddForm] = useState({ campaign_id: "", clipper_id: "", video_url: "", title: "", views: "", status: "pending" });
+  const [addSaving, setAddSaving] = useState(false);
+  const [addError, setAddError] = useState("");
+
+  useEffect(() => {
+    api.get("/campaigns").then((res) => setAllCampaigns(res.data)).catch(() => {});
+    api.get("/users").then((res) => setAllClippers(res.data.filter((u) => u.role === "clipper" && u.approved))).catch(() => {});
+  }, []);
+
+  const handleAddSubmission = async () => {
+    if (!addForm.campaign_id || !addForm.clipper_id || !addForm.video_url.trim()) {
+      setAddError("Campaign, clipper, and video URL are required");
+      return;
+    }
+    setAddSaving(true);
+    setAddError("");
+    try {
+      await api.post("/submissions/admin-add", {
+        campaign_id: addForm.campaign_id,
+        clipper_id: addForm.clipper_id,
+        video_url: addForm.video_url.trim(),
+        title: addForm.title.trim(),
+        views: addForm.views,
+        status: addForm.status,
+      });
+      setShowAddForm(false);
+      setAddForm({ campaign_id: "", clipper_id: "", video_url: "", title: "", views: "", status: "pending" });
+      fetchSubmissions();
+    } catch (err) {
+      setAddError(err.response?.data?.error || "Failed to add submission");
+    } finally {
+      setAddSaving(false);
+    }
+  };
 
   // Bulk view-set
   const [selectedIds, setSelectedIds] = useState(new Set());
@@ -361,8 +403,72 @@ export default function AdminSubmissions() {
             <RefreshCw size={14} className={syncing ? "animate-spin" : ""} />
             {syncing ? "Syncing..." : "Sync Views"}
           </button>
+          <button onClick={() => { setAddError(""); setShowAddForm((v) => !v); }}
+            className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-[#FF6B00] text-white hover:bg-[#FF8533] transition-all">
+            <Plus size={14} /> Add Submission
+          </button>
         </div>
       </div>
+
+      {/* Admin-add: create a submission on behalf of any clipper, for any
+          campaign, as if they'd submitted it themselves. */}
+      {showAddForm && (
+        <div className="card mb-4 border-[#FF6B00]/20">
+          <h2 className="text-sm font-bold text-[var(--text-strong)] mb-1">Add Submission</h2>
+          <p className="text-xs text-[var(--text-dim)] mb-4">Creates a clip on a clipper's behalf — same earnings, tracking, and My Submissions listing as if they'd submitted it themselves.</p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+            <div>
+              <label className="text-xs text-[var(--text-muted)] mb-1 block">Campaign *</label>
+              <select value={addForm.campaign_id} onChange={(e) => setAddForm((p) => ({ ...p, campaign_id: e.target.value }))}>
+                <option value="">Select a campaign…</option>
+                {allCampaigns.map((c) => <option key={c.id} value={c.id}>{c.name}{c.status !== "active" ? ` (${c.status})` : ""}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="text-xs text-[var(--text-muted)] mb-1 block">Clipper *</label>
+              <select value={addForm.clipper_id} onChange={(e) => setAddForm((p) => ({ ...p, clipper_id: e.target.value }))}>
+                <option value="">Select a clipper…</option>
+                {allClippers.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.email})</option>)}
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <label className="text-xs text-[var(--text-muted)] mb-1 block">Video URL *</label>
+              <input placeholder="https://..." value={addForm.video_url} onChange={(e) => setAddForm((p) => ({ ...p, video_url: e.target.value }))} />
+            </div>
+            <div>
+              <label className="text-xs text-[var(--text-muted)] mb-1 block">Title <span className="text-[var(--border-strong)]">(optional)</span></label>
+              <input placeholder="Optional" value={addForm.title} onChange={(e) => setAddForm((p) => ({ ...p, title: e.target.value }))} />
+            </div>
+            <div>
+              <label className="text-xs text-[var(--text-muted)] mb-1 block">Views <span className="text-[var(--border-strong)]">(optional — auto-tracked otherwise)</span></label>
+              <input type="number" placeholder="0" value={addForm.views} onChange={(e) => setAddForm((p) => ({ ...p, views: e.target.value }))} />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="text-xs text-[var(--text-muted)] mb-2 block">Status</label>
+              <div className="flex gap-2">
+                {[{ value: "pending", label: "Pending — goes through normal review" }, { value: "approved", label: "Approved — counts toward payout now" }].map(({ value, label }) => (
+                  <button key={value} type="button" onClick={() => setAddForm((p) => ({ ...p, status: value }))}
+                    className={`flex-1 p-2.5 rounded-lg text-left text-xs border transition-all ${
+                      addForm.status === value
+                        ? "bg-[#FF6B00]/10 border-[#FF6B00] text-[#FF6B00]"
+                        : "bg-[var(--bg)] border-[var(--border-strong)] text-[var(--text-muted)] hover:border-[var(--text-dim)]"
+                    }`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {addError && <div className="mb-3 px-3 py-2 rounded-lg bg-red-400/10 border border-red-400/20 text-red-400 text-xs">{addError}</div>}
+
+          <div className="flex gap-2">
+            <button className="btn-primary" onClick={handleAddSubmission} disabled={addSaving}>{addSaving ? "Adding…" : "Add Submission"}</button>
+            <button className="btn-ghost" onClick={() => setShowAddForm(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
 
       {syncResult && (
         <div className={`mb-4 px-4 py-3 rounded-xl text-sm flex items-center gap-2 border ${

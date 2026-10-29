@@ -290,6 +290,57 @@ router.post("/", authMiddleware, async (req, res) => {
   res.json({ id: newId, message: "Clip submitted! Views will be tracked automatically." });
 });
 
+// Admin: add a submission on behalf of any clipper, for any campaign — e.g.
+// backfilling a clip someone sent outside the app, or fixing a missed entry.
+// It becomes a completely normal submission (earnings, tracking, the
+// clipper's own My Submissions list) as if that clipper had posted it
+// themselves. Deliberately skips the clipper-side guardrails that don't apply
+// to an admin override: campaign must-be-active, membership approval, social-
+// account verification, freshness deadline, and the daily cap. The duplicate-
+// video check stays, so this can't quietly create a second row for a clip
+// that's already in the system.
+router.post("/admin-add", authMiddleware, requirePermission("submissions"), async (req, res) => {
+  const { campaign_id, clipper_id, video_url, title, views, status, posted_at } = req.body;
+  if (!campaign_id || !clipper_id || !video_url)
+    return res.status(400).json({ error: "Campaign, clipper, and video URL are required" });
+  if (status && !["pending", "approved"].includes(status))
+    return res.status(400).json({ error: "Invalid status" });
+
+  const orgId = effectiveOrgId(req);
+  const cleanUrl = video_url.trim();
+
+  const campRes = await db.execute({ sql: "SELECT * FROM campaigns WHERE id = ? AND org_id = ?", args: [campaign_id, orgId] });
+  if (!campRes.rows.length) return res.status(404).json({ error: "Campaign not found" });
+
+  const clipperRes = await db.execute({ sql: "SELECT id FROM users WHERE id = ? AND org_id = ? AND role = 'clipper'", args: [clipper_id, orgId] });
+  if (!clipperRes.rows.length) return res.status(404).json({ error: "Clipper not found" });
+
+  const normalizedNew = normalizeVideoUrl(cleanUrl);
+  const campaignSubs = await db.execute({ sql: "SELECT video_url FROM submissions WHERE campaign_id = ?", args: [campaign_id] });
+  if (campaignSubs.rows.some((r) => normalizeVideoUrl(r.video_url) === normalizedNew))
+    return res.status(400).json({ error: "This video has already been submitted for this campaign" });
+
+  const seqRes = await db.execute({ sql: "SELECT COALESCE(MAX(clipper_seq), 0) + 1 AS n FROM submissions WHERE clipper_id = ?", args: [clipper_id] });
+  const clipperSeq = Number(seqRes.rows[0].n);
+
+  const initialStatus = status || "pending";
+  const result = await db.execute({
+    sql: `INSERT INTO submissions (clipper_id, campaign_id, video_url, title, views, status, posted_at, clipper_seq, reviewed_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    args: [
+      clipper_id, campaign_id, cleanUrl, title || "",
+      views !== undefined && views !== "" ? parseInt(views) : 0,
+      initialStatus, posted_at || null, clipperSeq,
+      initialStatus === "approved" ? new Date().toISOString() : null,
+    ],
+  });
+
+  const newId = Number(result.lastInsertRowid);
+  trackSubmission(newId).catch(() => {});
+
+  res.json({ id: newId, message: "Submission added" });
+});
+
 // Bulk submit — accept many clip URLs at once. Submits every valid URL and
 // reports which were skipped (duplicate / over the daily cap). No title.
 router.post("/bulk", authMiddleware, async (req, res) => {

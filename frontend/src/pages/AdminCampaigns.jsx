@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import { Plus, Pencil, Trash2, Megaphone, ImageIcon, Users, ChevronDown, ChevronUp, Check, X, HardDrive, Music, Link as LinkIcon, Settings2, Upload, Type, Radio, PauseCircle, Video, Hash, MessageSquare, ListChecks, Eye, Wallet } from "lucide-react";
+import { Plus, Pencil, Trash2, Megaphone, ImageIcon, Users, ChevronDown, ChevronUp, Check, X, HardDrive, Music, Link as LinkIcon, Settings2, Upload, Type, Radio, PauseCircle, Video, Hash, MessageSquare, ListChecks, Eye, Wallet, PlayCircle, StopCircle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import api from "../utils/api";
 import { getCached, setCached, useCachedState } from "../utils/cache";
@@ -47,6 +47,7 @@ export default function AdminCampaigns() {
   const [clippers, setClippers] = useState([]);          // approved clippers, for private/invite pickers
   const [clipperSearch, setClipperSearch] = useState("");
   const navigate = useNavigate();
+  const formRef = useRef(null);
 
   const fetchCampaigns = () => {
     api.get("/campaigns")
@@ -62,6 +63,13 @@ export default function AdminCampaigns() {
 
   useEffect(() => { fetchCampaigns(); }, []);
   useAutoRefresh(fetchCampaigns);
+
+  // Clicking "Edit" (or "New Campaign") on a campaign further down the grid
+  // opens the form at the TOP of the page — without this it's invisible
+  // off-screen and has to be found by scrolling up manually.
+  useEffect(() => {
+    if (showForm) formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [showForm, editing]);
 
   // The approved-clipper roster (only used to populate private/invite member
   // pickers) changes rarely — fetch it once on mount instead of on every
@@ -117,6 +125,17 @@ export default function AdminCampaigns() {
     if (!confirm("Delete this campaign?")) return;
     await api.delete(`/campaigns/${id}`);
     setCampaigns((prev) => prev.filter((c) => c.id !== id));
+  };
+
+  // Quick status change straight from the campaign card — no need to open
+  // Edit just to flip active/paused/closed. Closing still settles payouts
+  // (same as picking "Closed" in the edit form), so it keeps that confirm.
+  const quickSetStatus = async (c, status) => {
+    if (c.status === status) return;
+    if (status === "closed" && !confirm(`Close "${c.name}"?\n\nThis settles payouts for every clipper based on their current views.`)) return;
+    const res = await api.patch(`/campaigns/${c.id}`, { status });
+    setCampaigns((prev) => prev.map((x) => x.id === c.id ? { ...x, status } : x));
+    announceSettlement(res.data?.settlement);
   };
 
   const toggleTracking = async (c) => {
@@ -275,7 +294,7 @@ export default function AdminCampaigns() {
 
       {/* Form */}
       {showForm && (
-        <div className="card mb-4 border-[#FF6B00]/20">
+        <div ref={formRef} className="card mb-4 border-[#FF6B00]/20">
           <h2 className="text-sm font-bold text-[var(--text-strong)] mb-4">{editing ? "Edit Campaign" : "New Campaign"}</h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
@@ -699,6 +718,22 @@ export default function AdminCampaigns() {
                   <Stat label="Submissions" value={c.total_submissions || 0} />
                   <Stat label="Approved" value={c.approved_count || 0} />
                   <Stat label={c.min_views > 0 ? "Min Views" : "Total Views"} value={c.min_views > 0 ? c.min_views.toLocaleString() : (c.total_views || 0).toLocaleString()} />
+                </div>
+
+                {/* Quick status switch — no need to open Edit just to flip this */}
+                <div className="flex gap-1.5 mb-2 p-1 rounded-lg bg-[var(--bg)] border border-[var(--border)]">
+                  {[
+                    { value: "active", label: "Active", icon: PlayCircle, color: "text-green-400 bg-green-400/10 border-green-400/30" },
+                    { value: "paused", label: "Paused", icon: PauseCircle, color: "text-yellow-400 bg-yellow-400/10 border-yellow-400/30" },
+                    { value: "closed", label: "Closed", icon: StopCircle, color: "text-red-400 bg-red-400/10 border-red-400/30" },
+                  ].map(({ value, label, icon: Icon, color }) => (
+                    <button key={value} onClick={() => quickSetStatus(c, value)}
+                      className={`flex-1 flex items-center justify-center gap-1 py-1.5 rounded-md text-[11px] font-medium border transition-all ${
+                        c.status === value ? color : "text-[var(--text-dim)] border-transparent hover:text-[var(--text-strong)] hover:bg-[var(--border)]"
+                      }`}>
+                      <Icon size={12} /> {label}
+                    </button>
+                  ))}
                 </div>
 
                 {/* Admin action buttons — their own wrapping row so nothing overlaps */}
