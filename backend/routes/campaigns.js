@@ -59,6 +59,15 @@ router.get("/", authMiddleware, async (req, res) => {
   await closeExpiredCampaigns();
   const isAdmin = isStaff(req);
   const orgId = effectiveOrgId(req);
+  // ?status=active | inactive narrows the JOIN+GROUP BY below to just that
+  // subset of campaigns — the frontend loads active campaigns first (cheap:
+  // few campaigns, few submissions to aggregate) so that's what shows
+  // instantly, then fetches the rest (every closed/paused campaign ever,
+  // aggregated across the whole historical submissions table) separately in
+  // the background without blocking the first paint on it.
+  let statusSql = "";
+  if (req.query.status === "active") statusSql = " AND c.status = 'active'";
+  else if (req.query.status === "inactive") statusSql = " AND c.status != 'active'";
   // Note: this list intentionally leaves out logo_image, content_notes, screen_text,
   // tags, captions, drive_link, audio_link and video_guidelines — those are only
   // rendered on the single-campaign detail/edit views (GET /:id, which selects c.*),
@@ -84,7 +93,7 @@ router.get("/", authMiddleware, async (req, res) => {
           WHERE cm.campaign_id = c.id AND cm.clipper_id = ?) as my_membership
       FROM campaigns c
       LEFT JOIN submissions s ON c.id = s.campaign_id
-      WHERE c.org_id = ?
+      WHERE c.org_id = ?${statusSql}
       GROUP BY c.id
       ORDER BY c.created_at DESC`,
     args: [req.user.id, orgId],

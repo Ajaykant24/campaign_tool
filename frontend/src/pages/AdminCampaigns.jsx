@@ -49,10 +49,20 @@ export default function AdminCampaigns() {
   const navigate = useNavigate();
   const formRef = useRef(null);
 
+  // Active campaigns load first and alone — that's what the admin actually
+  // needs to see instantly. Closed/paused campaigns are the entire campaign
+  // history (aggregated across every submission ever made to them), so
+  // they're fetched separately right after and merged in whenever they
+  // arrive, without making the first paint wait on them.
   const fetchCampaigns = () => {
-    api.get("/campaigns")
-      .then((res) => { setCampaigns(res.data); })
+    api.get("/campaigns?status=active")
+      .then((res) => {
+        setCampaigns((prev) => [...res.data, ...prev.filter((c) => c.status !== "active")]);
+      })
       .finally(() => setLoading(false));
+    api.get("/campaigns?status=inactive").then((res) => {
+      setCampaigns((prev) => [...prev.filter((c) => c.status === "active"), ...res.data]);
+    }).catch(() => {});
     api.get("/submissions/queue-stats").then((res) => {
       const map = {};
       res.data.forEach((r) => { map[r.campaign_id] = r; });

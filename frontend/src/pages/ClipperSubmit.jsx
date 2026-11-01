@@ -13,10 +13,13 @@ export default function ClipperSubmit() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    api.get("/campaigns").then((res) => {
-      const active = res.data.filter((c) => c.status === "active");
-      setCampaigns(active);
-      if (active.length === 1) setForm((f) => ({ ...f, campaign_id: active[0].id }));
+    // This page only ever shows active campaigns — asking the backend to
+    // scope to just those (instead of filtering the full historical list
+    // client-side) skips aggregating every closed/paused campaign for data
+    // that was just going to be thrown away.
+    api.get("/campaigns?status=active").then((res) => {
+      setCampaigns(res.data);
+      if (res.data.length === 1) setForm((f) => ({ ...f, campaign_id: res.data[0].id }));
     });
     api.get("/social-accounts").then((res) => setSocialAccounts(res.data)).catch(() => {});
   }, []);
