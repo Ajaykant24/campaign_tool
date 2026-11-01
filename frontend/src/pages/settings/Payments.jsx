@@ -26,7 +26,10 @@ export default function Payments() {
       setUpiId(res.data.upi_id || "");
       setQr(res.data.payout_qr || "");
     }).catch(() => {});
-    api.get("/campaigns").then((res) => setCampaigns(res.data || [])).catch(() => {});
+    // Lightweight {id, name, status} list — this page only needs it to
+    // populate the "download report for campaign X" picker, not the full
+    // stats aggregate GET /campaigns runs.
+    api.get("/campaigns/list").then((res) => setCampaigns(res.data || [])).catch(() => {});
   }, []);
 
   const handleDownloadReport = async () => {

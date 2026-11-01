@@ -16,7 +16,9 @@ export default function AdminUsers() {
 
   useEffect(() => {
     fetchUsers();
-    api.get("/campaigns").then((res) => setCampaigns(res.data || [])).catch(() => {});
+    // Lightweight {id, name, status} list — this page only needs it for the
+    // "download report for campaign X" picker, not the full stats aggregate.
+    api.get("/campaigns/list").then((res) => setCampaigns(res.data || [])).catch(() => {});
   }, []);
 
   const fetchUsers = () => {

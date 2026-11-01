@@ -32,7 +32,9 @@ export default function AdminPayments() {
     const [paymentsRes, usersRes, campaignsRes] = await Promise.all([
       api.get(`/payments${paymentsParams(clipperId, campaignId)}`),
       api.get("/users"),
-      api.get("/campaigns"),
+      // Lightweight {id, name, status} list — this page only needs names for
+      // its filter/form dropdowns, not the full stats aggregate GET / runs.
+      api.get("/campaigns/list"),
     ]);
     setRecords(paymentsRes.data);
     setUsers(usersRes.data.filter((u) => u.role !== "admin"));

@@ -132,6 +132,16 @@ router.get("/", authMiddleware, async (req, res) => {
   res.json(rows);
 });
 
+// Minimal {id, name, status} for every campaign in this org — no joins, no
+// aggregation. For UI that only needs a campaign picker (payment filters/
+// forms, report downloads) without paying for the heavy GROUP BY + submission
+// JOIN that GET / runs — that query was being re-run by pages that never
+// show any of its stats, which is most of why Payments was slow to load.
+router.get("/list", authMiddleware, async (req, res) => {
+  const result = await db.execute({ sql: "SELECT id, name, status FROM campaigns WHERE org_id = ? ORDER BY name", args: [effectiveOrgId(req)] });
+  res.json(result.rows);
+});
+
 // Single campaign with aggregated stats + this user's membership.
 // Lets the detail page fetch one campaign instead of the entire list.
 router.get("/:id", authMiddleware, async (req, res) => {

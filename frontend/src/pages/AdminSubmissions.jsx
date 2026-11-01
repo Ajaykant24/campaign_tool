@@ -60,7 +60,9 @@ export default function AdminSubmissions() {
   const [addError, setAddError] = useState("");
 
   useEffect(() => {
-    api.get("/campaigns").then((res) => setAllCampaigns(res.data)).catch(() => {});
+    // Lightweight {id, name, status} list — the Add Submission picker only
+    // needs names, not the full stats aggregate GET /campaigns runs.
+    api.get("/campaigns/list").then((res) => setAllCampaigns(res.data)).catch(() => {});
     api.get("/users").then((res) => setAllClippers(res.data.filter((u) => u.role === "clipper" && u.approved))).catch(() => {});
   }, []);
 
