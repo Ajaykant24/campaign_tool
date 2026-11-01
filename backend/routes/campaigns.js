@@ -209,10 +209,16 @@ router.post("/", authMiddleware, requirePermission("campaigns"), async (req, res
   if (payment_type !== "flat" && !cpm) return res.status(400).json({ error: "CPM rate required" });
 
   const orgId = effectiveOrgId(req);
-  const insertNotify = async (id) => {
-    // Notify every clipper about a newly created ACTIVE campaign — in THIS org only.
+  // Fire-and-forget: notifying every clipper in the org fans out to several
+  // DB queries (plus a push send) PER clipper. Awaiting that here meant
+  // creating a campaign in an org with a large roster could take several
+  // seconds — or appear to fail outright — waiting on notifications nobody
+  // was blocked on. The campaign itself is already committed by the time
+  // this runs; a slow/dropped notification just means a clipper finds out
+  // from the campaign list instead of a push, which is a fine trade.
+  const insertNotify = (id) => {
     if ((status || "active") === "active") {
-      await notifyRole("clipper", {
+      notifyRole("clipper", {
         type: "campaign",
         title: "New campaign posted",
         body: name,
@@ -269,7 +275,7 @@ router.post("/", authMiddleware, requirePermission("campaigns"), async (req, res
       } catch (_) {}
     }
   }
-  await insertNotify(newCampaignId);
+  insertNotify(newCampaignId);
   res.json({ id: newCampaignId, message: "Campaign created" });
 });
 
@@ -373,7 +379,7 @@ router.post("/:id/apply", authMiddleware, async (req, res) => {
       sql: "INSERT INTO campaign_members (campaign_id, clipper_id, status) VALUES (?, ?, 'pending')",
       args: [req.params.id, req.user.id],
     });
-    await notifyRole("admin", {
+    notifyRole("admin", {
       type: "application",
       title: "New application",
       body: `${req.user.name || "A clipper"} applied to join a campaign`,

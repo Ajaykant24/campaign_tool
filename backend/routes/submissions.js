@@ -278,9 +278,9 @@ router.post("/", authMiddleware, async (req, res) => {
   // Fire-and-forget background view fetch.
   trackSubmission(newId).catch(() => {});
 
-  // Notify admins there's a new clip to review (awaited so the push goes out
-  // before this serverless invocation freezes).
-  await notifyRole("admin", {
+  // Fire-and-forget — notifying every admin/moderator in the org isn't
+  // something the clipper submitting the clip needs to wait on.
+  notifyRole("admin", {
     type: "submission",
     title: "New submission",
     body: `${req.user.name || "A clipper"} submitted a clip to ${campRes.rows[0].name}`,
@@ -423,7 +423,7 @@ router.post("/bulk", authMiddleware, async (req, res) => {
   }
 
   if (insertedIds.length) {
-    await notifyRole("admin", {
+    notifyRole("admin", {
       type: "submission",
       title: "New submissions",
       body: `${req.user.name || "A clipper"} submitted ${insertedIds.length} clip${insertedIds.length !== 1 ? "s" : ""} to ${campaign.name}`,

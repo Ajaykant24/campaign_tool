@@ -35,7 +35,11 @@ router.post("/", authMiddleware, requirePermission("prompts"), async (req, res) 
   const newId = Number(result.lastInsertRowid);
 
   // Let this org's clippers know a new official prompt is available.
-  await notifyRole("clipper", {
+  // Fire-and-forget — see the identical note on campaign creation in
+  // routes/campaigns.js: awaiting a clipper-wide fan-out here made creating
+  // a prompt slow in an org with many clippers for no reason the admin
+  // needed to wait on.
+  notifyRole("clipper", {
     type: "prompt",
     title: "New prompt added",
     body: title.trim(),
