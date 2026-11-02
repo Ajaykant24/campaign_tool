@@ -78,19 +78,27 @@ function computeCampaignEarnings(campaign, clips) {
     let earn;
     if (isFlat) {
       // Flat = ₹ per video. With a daily quota, low_cpm is the low per-video
-      // rate paid on days the clipper falls short of the quota.
+      // rate paid on days the clipper falls short of the quota. Tiered
+      // campaigns still use the campaign's current tier rates (not locked
+      // per clip) — only the plain, non-tiered rate below is rate-locked.
       if (dailyQuota > 0) {
         const reached = (dayCount[`${clipperId}|${day}`] || 0) >= dailyQuota;
         earn = reached ? flatRate : lowCpm;
       } else {
-        earn = flatRate;
+        // Rate lock: use the rate that was in effect when THIS clip was
+        // submitted, not the campaign's current flat_rate — so raising the
+        // rate later never changes what an already-submitted clip is worth.
+        const rate = c.rate_flat_rate != null ? Number(c.rate_flat_rate) : flatRate;
+        earn = rate;
       }
     } else if (dailyQuota > 0) {
       const reached = (dayCount[`${clipperId}|${day}`] || 0) >= dailyQuota;
       const rate = reached ? cpm : lowCpm;
       earn = (rate * views) / 1000;
     } else {
-      earn = (cpm * views) / 1000;
+      // Rate lock — see the flat-rate branch above for why.
+      const rate = c.rate_cpm != null ? Number(c.rate_cpm) : cpm;
+      earn = (rate * views) / 1000;
     }
     earn = round2(earn);
     perClip[c.id] = earn;

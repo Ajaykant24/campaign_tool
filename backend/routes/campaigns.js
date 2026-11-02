@@ -85,8 +85,8 @@ router.get("/", authMiddleware, async (req, res) => {
         SUM(CASE WHEN s.status='approved' THEN s.views ELSE 0 END) as total_views,
         SUM(CASE WHEN s.status='approved' THEN
           CASE WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
-          WHEN c.payment_type='flat' THEN c.flat_rate
-          ELSE c.cpm * s.views / 1000.0 END
+          WHEN c.payment_type='flat' THEN COALESCE(s.rate_flat_rate, c.flat_rate)
+          ELSE COALESCE(s.rate_cpm, c.cpm) * s.views / 1000.0 END
         ELSE 0 END) as total_earned,
         COUNT(DISTINCT s.clipper_id) as total_clippers,
         (SELECT cm.status FROM campaign_members cm
@@ -174,8 +174,8 @@ router.get("/:id", authMiddleware, async (req, res) => {
         SUM(CASE WHEN s.status='approved' THEN s.views ELSE 0 END) as total_views,
         SUM(CASE WHEN s.status='approved' THEN
           CASE WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
-          WHEN c.payment_type='flat' THEN c.flat_rate
-          ELSE c.cpm * s.views / 1000.0 END
+          WHEN c.payment_type='flat' THEN COALESCE(s.rate_flat_rate, c.flat_rate)
+          ELSE COALESCE(s.rate_cpm, c.cpm) * s.views / 1000.0 END
         ELSE 0 END) as total_earned,
         COUNT(DISTINCT s.clipper_id) as total_clippers,
         (SELECT cm.status FROM campaign_members cm
@@ -208,7 +208,7 @@ router.get("/:id/submissions", authMiddleware, async (req, res) => {
       c.daily_quota, c.low_cpm, c.monthly_quota, c.monthly_bonus,
       ROUND(CASE
         WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
-        WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END, 2) as earnings,
+        WHEN c.payment_type='flat' THEN COALESCE(s.rate_flat_rate, c.flat_rate) ELSE COALESCE(s.rate_cpm, c.cpm) * s.views / 1000.0 END, 2) as earnings,
       sa.username as ig_account
     FROM submissions s
     JOIN users u ON s.clipper_id = u.id
@@ -457,8 +457,8 @@ router.get("/:id/leaderboard", authMiddleware, async (req, res) => {
             COUNT(s.id) as clip_count,
             SUM(CASE
               WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
-              WHEN c.payment_type='flat' THEN c.flat_rate
-              ELSE c.cpm * s.views / 1000.0 END) as total_earned
+              WHEN c.payment_type='flat' THEN COALESCE(s.rate_flat_rate, c.flat_rate)
+              ELSE COALESCE(s.rate_cpm, c.cpm) * s.views / 1000.0 END) as total_earned
           FROM submissions s
           JOIN users u ON s.clipper_id = u.id
           JOIN campaigns c ON s.campaign_id = c.id
@@ -492,7 +492,7 @@ router.get("/:id/earnings", authMiddleware, requireStaff, async (req, res) => {
   if (!campaign) return;
 
   const clipsRes = await db.execute({
-    sql: `SELECT s.id, s.clipper_id, s.views, s.status, s.submitted_at, u.name as clipper_name
+    sql: `SELECT s.id, s.clipper_id, s.views, s.status, s.submitted_at, s.rate_cpm, s.rate_flat_rate, u.name as clipper_name
           FROM submissions s JOIN users u ON s.clipper_id = u.id
           WHERE s.campaign_id = ? AND s.status = 'approved'`,
     args: [req.params.id],

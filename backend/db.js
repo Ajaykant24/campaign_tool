@@ -128,6 +128,16 @@ const initDb = async () => {
   // it can be restored. NULL = not deleted (the normal state for everything
   // that existed before this column, via COALESCE-free ALTER default).
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN deleted_at DATETIME"); } catch (_) {}
+  // Rate lock: the campaign's cpm/flat_rate AT THE MOMENT this clip was
+  // submitted, so raising a campaign's rate later never changes what an
+  // already-submitted clip is worth — only clips submitted after the change
+  // get the new rate. NULL on a submission (everything from before this
+  // column existed) means "use the campaign's current rate", which is
+  // exactly the old behavior, so nothing retroactively changes for existing
+  // data — every earnings calculation reads these via COALESCE(s.rate_cpm,
+  // c.cpm) / COALESCE(s.rate_flat_rate, c.flat_rate).
+  try { await db.execute("ALTER TABLE submissions ADD COLUMN rate_cpm REAL"); } catch (_) {}
+  try { await db.execute("ALTER TABLE submissions ADD COLUMN rate_flat_rate REAL"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN last_view_update DATETIME"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN ext_status TEXT NOT NULL DEFAULT 'not_submitted'"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN social_account_id INTEGER"); } catch (_) {}
@@ -328,7 +338,7 @@ const seedAdmin = async () => {
 };
 
 // Bump this whenever initDb() gains a new migration so it re-runs once.
-const SCHEMA_VERSION = 19;
+const SCHEMA_VERSION = 20;
 
 // Run schema init + admin seeding exactly once per process. On a warm DB the
 // fast path is just 2 cheap queries (ensure _meta + read version), so cold

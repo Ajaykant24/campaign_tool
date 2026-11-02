@@ -89,8 +89,8 @@ router.get("/:id/stats", authMiddleware, requireStaff, async (req, res) => {
               SUM(CASE WHEN s.status='approved' THEN s.views ELSE 0 END) as total_views,
               SUM(CASE WHEN s.status='approved' THEN
                 CASE WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
-                WHEN c.payment_type='flat' THEN c.flat_rate
-                ELSE c.cpm * s.views / 1000.0 END
+                WHEN c.payment_type='flat' THEN COALESCE(s.rate_flat_rate, c.flat_rate)
+                ELSE COALESCE(s.rate_cpm, c.cpm) * s.views / 1000.0 END
               ELSE 0 END) as earned
             FROM campaigns c
             JOIN submissions s ON s.campaign_id = c.id
@@ -102,7 +102,7 @@ router.get("/:id/stats", authMiddleware, requireStaff, async (req, res) => {
       sql: `SELECT s.id, s.video_url, s.title, s.views, s.status, s.admin_note, s.submitted_at, s.last_view_update, s.clipper_seq,
               c.name as campaign_name, c.payment_type, c.cpm, c.flat_rate, c.min_views,
               ROUND(CASE WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
-                WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END, 2) as earnings
+                WHEN c.payment_type='flat' THEN COALESCE(s.rate_flat_rate, c.flat_rate) ELSE COALESCE(s.rate_cpm, c.cpm) * s.views / 1000.0 END, 2) as earnings
             FROM submissions s JOIN campaigns c ON s.campaign_id = c.id
             WHERE s.clipper_id = ? ORDER BY s.submitted_at DESC`,
       args: [uid],

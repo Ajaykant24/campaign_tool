@@ -32,7 +32,7 @@ async function settleCampaignPayments(campaignId) {
   // Load this campaign's approved clips and compute effective earnings — which
   // honor the optional volume tiers (daily quota / low cpm) and monthly bonus.
   const clipsRes = await db.execute({
-    sql: `SELECT id, clipper_id, views, status, submitted_at
+    sql: `SELECT id, clipper_id, views, status, submitted_at, rate_cpm, rate_flat_rate
           FROM submissions
           WHERE campaign_id = ? AND status = 'approved'`,
     args: [campaignId],

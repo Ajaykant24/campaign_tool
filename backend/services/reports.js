@@ -40,7 +40,7 @@ async function gatherClipperReport(clipperId, campaignId) {
             c.name as campaign_name, c.payment_type, c.cpm, c.flat_rate, c.min_views,
             c.daily_quota, c.low_cpm, c.monthly_quota, c.monthly_bonus,
             ROUND(CASE WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
-              WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END, 2) as earnings
+              WHEN c.payment_type='flat' THEN COALESCE(s.rate_flat_rate, c.flat_rate) ELSE COALESCE(s.rate_cpm, c.cpm) * s.views / 1000.0 END, 2) as earnings
           FROM submissions s JOIN campaigns c ON s.campaign_id = c.id
           WHERE s.clipper_id = ? ${campaignId ? "AND s.campaign_id = ?" : ""}
           ORDER BY s.submitted_at DESC`,
@@ -83,7 +83,7 @@ async function gatherAllClippersSummary(campaignId) {
     sql: `SELECT s.id, s.clipper_id, s.campaign_id, s.views, s.status, s.submitted_at,
             c.payment_type, c.cpm, c.flat_rate, c.min_views, c.daily_quota, c.low_cpm, c.monthly_quota, c.monthly_bonus,
             ROUND(CASE WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
-              WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END, 2) as earnings
+              WHEN c.payment_type='flat' THEN COALESCE(s.rate_flat_rate, c.flat_rate) ELSE COALESCE(s.rate_cpm, c.cpm) * s.views / 1000.0 END, 2) as earnings
           FROM submissions s JOIN campaigns c ON s.campaign_id = c.id
           ${campaignId ? "WHERE s.campaign_id = ?" : ""}`,
     args: subArgs,

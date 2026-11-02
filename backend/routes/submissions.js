@@ -75,7 +75,7 @@ router.get("/admin/stats", authMiddleware, requireStaff, async (req, res) => {
       sql: `
       SELECT SUM(CASE
         WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
-        WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END) as total
+        WHEN c.payment_type='flat' THEN COALESCE(s.rate_flat_rate, c.flat_rate) ELSE COALESCE(s.rate_cpm, c.cpm) * s.views / 1000.0 END) as total
       FROM submissions s JOIN campaigns c ON s.campaign_id = c.id
       WHERE s.status='approved' AND c.org_id = ?`,
       args: [orgId],
@@ -89,7 +89,7 @@ router.get("/admin/stats", authMiddleware, requireStaff, async (req, res) => {
       SELECT u.name, u.email, SUM(s.views) as total_views,
         SUM(CASE
           WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
-          WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END) as total_earned,
+          WHEN c.payment_type='flat' THEN COALESCE(s.rate_flat_rate, c.flat_rate) ELSE COALESCE(s.rate_cpm, c.cpm) * s.views / 1000.0 END) as total_earned,
         COUNT(s.id) as submission_count
       FROM submissions s
       JOIN users u ON s.clipper_id = u.id
@@ -133,7 +133,7 @@ router.get("/", authMiddleware, async (req, res) => {
       c.daily_quota, c.low_cpm, c.monthly_quota, c.monthly_bonus,
       ROUND(CASE
         WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
-        WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END, 2) as earnings,
+        WHEN c.payment_type='flat' THEN COALESCE(s.rate_flat_rate, c.flat_rate) ELSE COALESCE(s.rate_cpm, c.cpm) * s.views / 1000.0 END, 2) as earnings,
       sa.username as ig_account
     FROM submissions s
     JOIN users u ON s.clipper_id = u.id
@@ -159,7 +159,7 @@ router.get("/:id", authMiddleware, async (req, res) => {
       c.name as campaign_name, c.cpm, c.flat_rate, c.payment_type, c.min_views, c.org_id as campaign_org_id,
       ROUND(CASE
         WHEN c.min_views > 0 AND s.views < c.min_views THEN 0
-        WHEN c.payment_type='flat' THEN c.flat_rate ELSE c.cpm * s.views / 1000.0 END, 2) as earnings
+        WHEN c.payment_type='flat' THEN COALESCE(s.rate_flat_rate, c.flat_rate) ELSE COALESCE(s.rate_cpm, c.cpm) * s.views / 1000.0 END, 2) as earnings
       FROM submissions s JOIN users u ON s.clipper_id = u.id JOIN campaigns c ON s.campaign_id = c.id
       WHERE s.id = ?`,
     args: [req.params.id]
@@ -268,9 +268,14 @@ router.post("/", authMiddleware, async (req, res) => {
   const seqRes = await db.execute({ sql: "SELECT COALESCE(MAX(clipper_seq), 0) + 1 AS n FROM submissions WHERE clipper_id = ?", args: [req.user.id] });
   const clipperSeq = Number(seqRes.rows[0].n);
 
+  // Lock in the campaign's rate as of right now — if the admin raises the
+  // CPM/flat rate later, this clip still earns at the rate that was in
+  // effect when it was submitted, whatever happens to it after (approved,
+  // rejected, left pending). Only clips submitted after a rate change get
+  // the new rate.
   const result = await db.execute({
-    sql: "INSERT INTO submissions (clipper_id, campaign_id, video_url, title, views, status, social_account_id, posted_at, clipper_seq) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?)",
-    args: [req.user.id, campaign_id, cleanUrl, title || "", initialStatus, social_account_id || null, resolvedPostedAt, clipperSeq]
+    sql: "INSERT INTO submissions (clipper_id, campaign_id, video_url, title, views, status, social_account_id, posted_at, clipper_seq, rate_cpm, rate_flat_rate) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)",
+    args: [req.user.id, campaign_id, cleanUrl, title || "", initialStatus, social_account_id || null, resolvedPostedAt, clipperSeq, campRes.rows[0].cpm, campRes.rows[0].flat_rate]
   });
 
   const newId = Number(result.lastInsertRowid);
@@ -324,14 +329,17 @@ router.post("/admin-add", authMiddleware, requirePermission("submissions"), asyn
   const clipperSeq = Number(seqRes.rows[0].n);
 
   const initialStatus = status || "pending";
+  // Locks in the campaign's CURRENT rate, same as a clipper's own submission —
+  // this is meant to look exactly like they submitted it themselves.
   const result = await db.execute({
-    sql: `INSERT INTO submissions (clipper_id, campaign_id, video_url, title, views, status, posted_at, clipper_seq, reviewed_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT INTO submissions (clipper_id, campaign_id, video_url, title, views, status, posted_at, clipper_seq, reviewed_at, rate_cpm, rate_flat_rate)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       clipper_id, campaign_id, cleanUrl, title || "",
       views !== undefined && views !== "" ? parseInt(views) : 0,
       initialStatus, posted_at || null, clipperSeq,
       initialStatus === "approved" ? new Date().toISOString() : null,
+      campRes.rows[0].cpm, campRes.rows[0].flat_rate,
     ],
   });
 
@@ -409,9 +417,11 @@ router.post("/bulk", authMiddleware, async (req, res) => {
     // Only genuinely-new URLs count against the daily budget.
     if (accepted >= remaining) { skipped.push({ url, reason: "Daily limit reached" }); continue; }
 
+    // Lock in the campaign's rate as of right now — see the identical note on
+    // the single-clip submit route above.
     const ins = await db.execute({
-      sql: "INSERT INTO submissions (clipper_id, campaign_id, video_url, title, views, status, social_account_id, posted_at, clipper_seq) VALUES (?, ?, ?, '', 0, ?, NULL, ?, ?)",
-      args: [req.user.id, campaign_id, url, initialStatus, postedAt, nextSeq],
+      sql: "INSERT INTO submissions (clipper_id, campaign_id, video_url, title, views, status, social_account_id, posted_at, clipper_seq, rate_cpm, rate_flat_rate) VALUES (?, ?, ?, '', 0, ?, NULL, ?, ?, ?, ?)",
+      args: [req.user.id, campaign_id, url, initialStatus, postedAt, nextSeq, campaign.cpm, campaign.flat_rate],
     });
     nextSeq++;
     const id = Number(ins.lastInsertRowid);
