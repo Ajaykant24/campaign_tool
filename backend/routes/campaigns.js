@@ -41,7 +41,7 @@ async function closeExpiredCampaigns() {
   try {
     const expired = await db.execute(`
       SELECT id FROM campaigns
-      WHERE status = 'active' AND duration_days > 0
+      WHERE status = 'active' AND duration_days > 0 AND deleted_at IS NULL
         AND datetime(created_at, '+' || duration_days || ' days') <= datetime('now')
     `);
     for (const row of expired.rows) {
@@ -93,7 +93,7 @@ router.get("/", authMiddleware, async (req, res) => {
           WHERE cm.campaign_id = c.id AND cm.clipper_id = ?) as my_membership
       FROM campaigns c
       LEFT JOIN submissions s ON c.id = s.campaign_id
-      WHERE c.org_id = ?${statusSql}
+      WHERE c.org_id = ? AND c.deleted_at IS NULL${statusSql}
       GROUP BY c.id
       ORDER BY c.created_at DESC`,
     args: [req.user.id, orgId],
@@ -147,7 +147,19 @@ router.get("/", authMiddleware, async (req, res) => {
 // JOIN that GET / runs — that query was being re-run by pages that never
 // show any of its stats, which is most of why Payments was slow to load.
 router.get("/list", authMiddleware, async (req, res) => {
-  const result = await db.execute({ sql: "SELECT id, name, status FROM campaigns WHERE org_id = ? ORDER BY name", args: [effectiveOrgId(req)] });
+  const result = await db.execute({ sql: "SELECT id, name, status FROM campaigns WHERE org_id = ? AND deleted_at IS NULL ORDER BY name", args: [effectiveOrgId(req)] });
+  res.json(result.rows);
+});
+
+// Trashed (soft-deleted) campaigns for this org — admin/moderator only, so
+// the Trash panel has something to restore from. No stats aggregate needed
+// here (a deleted campaign's numbers aren't the point of this view).
+router.get("/trash", authMiddleware, requireStaff, async (req, res) => {
+  const result = await db.execute({
+    sql: `SELECT id, name, description, status, payment_type, cpm, flat_rate, cover_image, created_at, deleted_at
+          FROM campaigns WHERE org_id = ? AND deleted_at IS NOT NULL ORDER BY deleted_at DESC`,
+    args: [effectiveOrgId(req)],
+  });
   res.json(result.rows);
 });
 
@@ -170,7 +182,7 @@ router.get("/:id", authMiddleware, async (req, res) => {
           WHERE cm.campaign_id = c.id AND cm.clipper_id = ?) as my_membership
       FROM campaigns c
       LEFT JOIN submissions s ON c.id = s.campaign_id
-      WHERE c.id = ? AND c.org_id = ?
+      WHERE c.id = ? AND c.org_id = ? AND c.deleted_at IS NULL
       GROUP BY c.id`,
     args: [req.user.id, req.params.id, effectiveOrgId(req)],
   });
@@ -369,10 +381,29 @@ router.patch("/:id/tracking", authMiddleware, requirePermission("campaigns"), as
   res.json({ message: enabled ? "Tracking resumed" : "Tracking stopped", tracking_enabled: enabled, settlement });
 });
 
+// Soft delete — moves the campaign to Trash instead of erasing it, so it can
+// be restored. Submissions/payments/members are untouched either way.
 router.delete("/:id", authMiddleware, requirePermission("campaigns"), async (req, res) => {
   if (!(await loadCampaignInOrg(req, res, req.params.id, "org_id"))) return;
+  await db.execute({ sql: "UPDATE campaigns SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?", args: [req.params.id] });
+  res.json({ message: "Campaign moved to trash" });
+});
+
+// Restore a trashed campaign back to normal.
+router.post("/:id/restore", authMiddleware, requirePermission("campaigns"), async (req, res) => {
+  if (!(await loadCampaignInOrg(req, res, req.params.id, "org_id"))) return;
+  await db.execute({ sql: "UPDATE campaigns SET deleted_at = NULL WHERE id = ?", args: [req.params.id] });
+  res.json({ message: "Campaign restored" });
+});
+
+// Permanently erase a trashed campaign — only reachable once it's already in
+// Trash, so there's no way to skip straight past the undo step.
+router.delete("/:id/permanent", authMiddleware, requirePermission("campaigns"), async (req, res) => {
+  const camp = await loadCampaignInOrg(req, res, req.params.id, "org_id, deleted_at");
+  if (!camp) return;
+  if (!camp.deleted_at) return res.status(400).json({ error: "Move this campaign to trash first before permanently deleting it" });
   await db.execute({ sql: "DELETE FROM campaigns WHERE id = ?", args: [req.params.id] });
-  res.json({ message: "Campaign deleted" });
+  res.json({ message: "Campaign permanently deleted" });
 });
 
 // Clipper: apply to join an approval-required campaign

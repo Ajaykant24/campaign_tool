@@ -124,6 +124,10 @@ const initDb = async () => {
   // this many days (0 = no deadline). Instagram is auto-verified; other platforms
   // use the post date the clipper enters at submit time.
   try { await db.execute("ALTER TABLE campaigns ADD COLUMN max_post_age_days INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
+  // Soft delete: "Delete" moves a campaign to trash instead of erasing it, so
+  // it can be restored. NULL = not deleted (the normal state for everything
+  // that existed before this column, via COALESCE-free ALTER default).
+  try { await db.execute("ALTER TABLE campaigns ADD COLUMN deleted_at DATETIME"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN last_view_update DATETIME"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN ext_status TEXT NOT NULL DEFAULT 'not_submitted'"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN social_account_id INTEGER"); } catch (_) {}
@@ -324,7 +328,7 @@ const seedAdmin = async () => {
 };
 
 // Bump this whenever initDb() gains a new migration so it re-runs once.
-const SCHEMA_VERSION = 18;
+const SCHEMA_VERSION = 19;
 
 // Run schema init + admin seeding exactly once per process. On a warm DB the
 // fast path is just 2 cheap queries (ensure _meta + read version), so cold

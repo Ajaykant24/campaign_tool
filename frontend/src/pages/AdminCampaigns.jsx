@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import { Plus, Pencil, Trash2, Megaphone, ImageIcon, Users, ChevronDown, ChevronUp, Check, X, HardDrive, Music, Link as LinkIcon, Settings2, Upload, Type, Radio, PauseCircle, Video, Hash, MessageSquare, ListChecks, Eye, Wallet, PlayCircle, StopCircle } from "lucide-react";
+import { Plus, Pencil, Trash2, Megaphone, ImageIcon, Users, ChevronDown, ChevronUp, Check, X, HardDrive, Music, Link as LinkIcon, Settings2, Upload, Type, Radio, PauseCircle, Video, Hash, MessageSquare, ListChecks, Eye, Wallet, PlayCircle, StopCircle, RotateCcw } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import api from "../utils/api";
 import { getCached, setCached, useCachedState } from "../utils/cache";
@@ -132,9 +132,45 @@ export default function AdminCampaigns() {
   };
 
   const handleDelete = async (id) => {
-    if (!confirm("Delete this campaign?")) return;
+    if (!confirm("Delete this campaign?\n\nIt's moved to Trash — you can restore it from there later.")) return;
     await api.delete(`/campaigns/${id}`);
     setCampaigns((prev) => prev.filter((c) => c.id !== id));
+  };
+
+  // Trash panel: deleted campaigns are recoverable, not gone. Fetched on
+  // demand (not on every page load) since it's an occasional-use view.
+  const [showTrash, setShowTrash] = useState(false);
+  const [trash, setTrash] = useState([]);
+  const [trashLoading, setTrashLoading] = useState(false);
+
+  const fetchTrash = async () => {
+    setTrashLoading(true);
+    try {
+      const res = await api.get("/campaigns/trash");
+      setTrash(res.data);
+    } catch (_) {
+    } finally {
+      setTrashLoading(false);
+    }
+  };
+
+  const toggleTrash = () => {
+    setShowTrash((v) => {
+      if (!v) fetchTrash();
+      return !v;
+    });
+  };
+
+  const handleRestore = async (c) => {
+    await api.post(`/campaigns/${c.id}/restore`);
+    setTrash((prev) => prev.filter((x) => x.id !== c.id));
+    fetchCampaigns();
+  };
+
+  const handlePermanentDelete = async (c) => {
+    if (!confirm(`Permanently delete "${c.name}"?\n\nThis cannot be undone — its submissions and payment records stay, but the campaign itself is gone for good.`)) return;
+    await api.delete(`/campaigns/${c.id}/permanent`);
+    setTrash((prev) => prev.filter((x) => x.id !== c.id));
   };
 
   // Quick status change straight from the campaign card — no need to open
@@ -296,11 +332,51 @@ export default function AdminCampaigns() {
           <h1 className="text-xl font-bold text-[var(--text-strong)] font-mono">CAMPAIGNS</h1>
           <p className="text-sm text-[var(--text-dim)]">Manage campaigns for your clippers</p>
         </div>
-        <button className="btn-primary flex items-center gap-2 shrink-0"
-          onClick={() => { setEditing(null); setForm(EMPTY_FORM); setShowForm(true); }}>
-          <Plus size={16} /> New Campaign
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button onClick={toggleTrash}
+            className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium border border-[var(--border-strong)] text-[var(--text-muted)] hover:text-[var(--text-strong)] hover:border-[var(--text-dim)] hover:bg-[var(--border)] transition-all">
+            <Trash2 size={14} /> {showTrash ? "Hide Trash" : "Trash"}
+          </button>
+          <button className="btn-primary flex items-center gap-2"
+            onClick={() => { setEditing(null); setForm(EMPTY_FORM); setShowForm(true); }}>
+            <Plus size={16} /> New Campaign
+          </button>
+        </div>
       </div>
+
+      {/* Trash — deleted campaigns, recoverable */}
+      {showTrash && (
+        <div className="card mb-4">
+          <h2 className="text-sm font-bold text-[var(--text-strong)] mb-1">Trash</h2>
+          <p className="text-xs text-[var(--text-dim)] mb-4">Deleted campaigns stay here until restored or permanently deleted.</p>
+          {trashLoading ? (
+            <div className="text-center py-8 text-[var(--text-dim)] text-sm animate-pulse">Loading…</div>
+          ) : trash.length === 0 ? (
+            <div className="text-center py-8 text-[var(--text-dim)] text-sm">Trash is empty.</div>
+          ) : (
+            <div className="space-y-2">
+              {trash.map((c) => (
+                <div key={c.id} className="flex items-center justify-between gap-3 p-3 rounded-lg bg-[var(--bg)] border border-[var(--border)]">
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-[var(--text-strong)] truncate">{c.name}</div>
+                    <div className="text-xs text-[var(--text-dim)]">Deleted {new Date(c.deleted_at).toLocaleDateString()}</div>
+                  </div>
+                  <div className="flex gap-2 shrink-0">
+                    <button onClick={() => handleRestore(c)}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-green-400 border border-green-400/30 hover:bg-green-400/10 transition-all">
+                      <RotateCcw size={13} /> Restore
+                    </button>
+                    <button onClick={() => handlePermanentDelete(c)}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-red-400 border border-red-400/30 hover:bg-red-400/10 transition-all">
+                      <Trash2 size={13} /> Delete Forever
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Form */}
       {showForm && (
