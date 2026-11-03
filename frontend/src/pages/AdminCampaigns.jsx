@@ -627,10 +627,20 @@ export default function AdminCampaigns() {
           <div className="border-t border-[var(--border)] pt-3 mb-3">
             <p className="text-xs font-semibold text-[var(--text-strong)] mb-3">Content Resources <span className="text-[var(--border-strong)] font-normal">(shown to clippers)</span></p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {/* Drive link */}
-              <div>
-                <label className="text-xs text-[var(--text-muted)] mb-1 flex items-center gap-1 block"><HardDrive size={11} /> Google Drive Link</label>
-                <input placeholder="https://drive.google.com/..." value={form.drive_link} onChange={(e) => f("drive_link", e.target.value)} />
+              {/* Drive link(s) — one per line, same convention as Tags below,
+                  so a campaign can point to several content folders/files
+                  instead of just one. Each line renders as its own resource
+                  card on the clipper's campaign page. */}
+              <div className="sm:col-span-2">
+                <label className="text-xs text-[var(--text-muted)] mb-1 flex items-center gap-1 block"><HardDrive size={11} /> Content Links <span className="text-[var(--border-strong)] font-normal ml-1">(one per line — Drive folders, files, anything)</span></label>
+                <textarea
+                  rows={3}
+                  placeholder={"https://drive.google.com/...\nhttps://drive.google.com/..."}
+                  value={form.drive_link}
+                  onChange={(e) => f("drive_link", e.target.value)}
+                  className="w-full resize-none text-sm"
+                  style={{ background: "var(--input-bg, var(--bg))", border: "1px solid var(--border-strong)", borderRadius: "0.5rem", padding: "0.5rem 0.75rem", color: "var(--text)", outline: "none" }}
+                />
               </div>
 
               {/* Audio link */}

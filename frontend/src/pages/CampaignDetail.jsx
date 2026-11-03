@@ -38,8 +38,11 @@ export default function CampaignDetail() {
   const setUrlAt = (i, v) => setUrls((u) => u.map((x, idx) => (idx === i ? v : x)));
   const setDateAt = (i, v) => setDates((d) => d.map((x, idx) => (idx === i ? v : x)));
   const addUrl = () => { setUrls((u) => [...u, ""]); setDates((d) => [...d, ""]); };
+  // With only one row left there's nothing to delete down to — clear it in
+  // place instead, so the remove button still does something useful (and
+  // can stay visible on every row, not just once a second one's been added).
   const removeUrl = (i) => {
-    if (urls.length <= 1) return;
+    if (urls.length <= 1) { setUrlAt(i, ""); setDateAt(i, ""); return; }
     setUrls((u) => u.filter((_, idx) => idx !== i));
     setDates((d) => d.filter((_, idx) => idx !== i));
   };
@@ -150,6 +153,9 @@ export default function CampaignDetail() {
   const filteredSubs = filter === "All"
     ? submissions
     : submissions.filter((s) => s.status === filter.toLowerCase().replace("accepted", "approved"));
+
+  // Admin can list several content links (one per line), not just one.
+  const driveLinks = (campaign.drive_link || "").split("\n").map((l) => l.trim()).filter(Boolean);
 
   const heroCTA = isApprovalCampaign ? (
     membership === "approved" ? (
@@ -337,12 +343,10 @@ export default function CampaignDetail() {
                       onChange={(e) => setUrlAt(i, e.target.value)}
                       className="flex-1"
                     />
-                    {urls.length > 1 && (
-                      <button onClick={() => removeUrl(i)} title="Remove"
-                        className="p-2 text-[var(--text-dim)] hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors flex-shrink-0">
-                        <X size={15} />
-                      </button>
-                    )}
+                    <button onClick={() => removeUrl(i)} title="Remove"
+                      className="p-2 text-[var(--text-dim)] hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors flex-shrink-0">
+                      <X size={15} />
+                    </button>
                   </div>
                   {needDate && (
                     <div className="flex items-center gap-2 pl-1">
@@ -507,9 +511,10 @@ export default function CampaignDetail() {
                     <span className="text-xs text-[var(--text-muted)]">Campaign Logo</span>
                   </div>
                 )}
-                {campaign.drive_link && (
+                {driveLinks.map((link, i) => (
                   <a
-                    href={campaign.drive_link}
+                    key={i}
+                    href={link}
                     target="_blank"
                     rel="noreferrer"
                     className="flex items-center gap-4 p-4 rounded-xl bg-[#0d1f35] border border-[#1a73e8]/30 hover:border-[#1a73e8]/70 transition-all group"
@@ -518,12 +523,12 @@ export default function CampaignDetail() {
                       <HardDrive size={18} className="text-[var(--text-strong)]" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="text-sm font-semibold text-[var(--text-strong)]">Content Drive</div>
+                      <div className="text-sm font-semibold text-[var(--text-strong)]">Content Drive{driveLinks.length > 1 ? ` ${i + 1}` : ""}</div>
                       <div className="text-xs text-[#4a8fc4] mt-0.5">Campaign Files &amp; Assets</div>
                     </div>
                     <ExternalLink size={14} className="text-[#4a8fc4] flex-shrink-0 opacity-60 group-hover:opacity-100 transition-opacity" />
                   </a>
-                )}
+                ))}
                 {campaign.audio_link && (
                   <a
                     href={campaign.audio_link}
