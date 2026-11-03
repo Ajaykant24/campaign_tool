@@ -90,13 +90,14 @@ export default function CampaignDetail() {
         setDates([""]);
         const subRes = await api.get(`/campaigns/${id}/submissions`);
         setSubmissions(subRes.data);
-        // A clean, fully-successful submit closes the sheet on its own after
-        // a moment — nothing left to review. If anything was skipped (e.g.
-        // a duplicate), stay open so that reason is actually seen instead of
-        // vanishing with the sheet.
-        if (!skipped?.length) {
-          setTimeout(() => { setShowSubmit(false); setSubmitSuccess(""); }, 1400);
-        }
+        // Close on its own a moment after any successful submit — at least
+        // one clip went through, so "still there" is the actual complaint
+        // this is fixing. (Previously this only closed when nothing was
+        // ALSO skipped, which in practice is close to "never", since a
+        // skip — even an unrelated one in the same batch — kept it open
+        // every time.) The success/skip summary is still visible for this
+        // same window before it closes.
+        setTimeout(() => { setShowSubmit(false); setSubmitSuccess(""); }, 1400);
       } else {
         setSubmitError(skipped?.length ? "Nothing submitted — see the skipped list below." : "Nothing submitted.");
       }
