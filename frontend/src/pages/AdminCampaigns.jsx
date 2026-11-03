@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { Plus, Pencil, Trash2, Megaphone, ImageIcon, Users, ChevronDown, ChevronUp, Check, X, HardDrive, Music, Link as LinkIcon, Settings2, Upload, Type, Radio, PauseCircle, Video, Hash, MessageSquare, ListChecks, Eye, Wallet, PlayCircle, StopCircle, RotateCcw } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import api from "../utils/api";
 import { getCached, setCached, useCachedState } from "../utils/cache";
 import { useAutoRefresh } from "../utils/useAutoRefresh";
@@ -48,6 +48,18 @@ export default function AdminCampaigns() {
   const [clipperSearch, setClipperSearch] = useState("");
   const navigate = useNavigate();
   const formRef = useRef(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Landed here via the bottom nav's "+ New Campaign" shortcut — open the
+  // form straight away instead of making them tap "New Campaign" again.
+  useEffect(() => {
+    if (searchParams.get("new") === "1") {
+      setEditing(null);
+      setForm(EMPTY_FORM);
+      setShowForm(true);
+      setSearchParams({}, { replace: true });
+    }
+  }, []);
 
   // Active campaigns load first and alone — that's what the admin actually
   // needs to see instantly. Closed/paused campaigns are the entire campaign

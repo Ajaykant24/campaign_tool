@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { Outlet, NavLink, useNavigate, Link } from "react-router-dom";
-import { LayoutDashboard, Video, Megaphone, Users, LogOut, Settings, User, Menu, X, CreditCard, AtSign, BarChart2, Database, Sun, Moon, RefreshCw, ArrowLeftRight, FileText, Building2 } from "lucide-react";
+import { LayoutDashboard, Video, Megaphone, Users, LogOut, Settings, User, Menu, X, CreditCard, AtSign, BarChart2, Database, Sun, Moon, RefreshCw, ArrowLeftRight, FileText, Building2, Plus } from "lucide-react";
 import { clearCache } from "../utils/cache";
 import { hasPerm, isStaff, isSuperAdmin } from "../utils/perms";
 import { getTheme, toggleTheme } from "../utils/theme";
@@ -124,6 +124,59 @@ function AvatarDropdown({ user, logout, navigate }) {
         </div>
       )}
     </div>
+  );
+}
+
+// Fixed bottom tab bar — mobile only. The hamburger drawer still holds
+// everything else (Prompts, full Settings, sign out, theme); this is just
+// the handful of destinations worth one tap instead of two.
+function BottomTabLink({ to, end, icon: Icon, label }) {
+  return (
+    <NavLink to={to} end={end}
+      className={({ isActive }) =>
+        `flex-1 flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium transition-colors ${
+          isActive ? "text-[#FF6B00]" : "text-[var(--text-dim)]"
+        }`
+      }>
+      <Icon size={20} />
+      {label}
+    </NavLink>
+  );
+}
+
+function ClipperBottomNav() {
+  return (
+    <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 flex border-t border-[var(--border)]"
+      style={{ background: "var(--surface)", paddingBottom: "env(safe-area-inset-bottom)" }}>
+      <BottomTabLink to="/dashboard" end icon={LayoutDashboard} label="Opportunities" />
+      <BottomTabLink to="/dashboard/submissions" icon={Video} label="Submissions" />
+      <BottomTabLink to="/dashboard/settings/payments" icon={CreditCard} label="Payments" />
+      <BottomTabLink to="/dashboard/settings/account" icon={User} label="Profile" />
+    </nav>
+  );
+}
+
+// Same idea for admin, with a raised center button for the admin's single
+// most frequent action — starting a new campaign — instead of a 5th tab.
+function AdminBottomNav({ navigate }) {
+  return (
+    <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 flex border-t border-[var(--border)]"
+      style={{ background: "var(--surface)", paddingBottom: "env(safe-area-inset-bottom)" }}>
+      <BottomTabLink to="/admin" end icon={LayoutDashboard} label="Dashboard" />
+      <BottomTabLink to="/admin/submissions" icon={Video} label="Submissions" />
+
+      <div className="flex-1 flex flex-col items-center justify-end relative" style={{ minHeight: 52 }}>
+        <button onClick={() => navigate("/admin/campaigns?new=1")} aria-label="New Campaign"
+          className="absolute -top-5 w-14 h-14 rounded-full flex items-center justify-center text-white transition-transform active:scale-95"
+          style={{ background: "#FF6B00", boxShadow: "0 4px 16px rgba(255,107,0,0.5)" }}>
+          <Plus size={26} />
+        </button>
+        <span className="text-[10px] font-medium text-[#FF6B00] pb-2">New</span>
+      </div>
+
+      <BottomTabLink to="/admin/campaigns" end icon={Megaphone} label="Campaigns" />
+      <BottomTabLink to="/admin/payments" icon={CreditCard} label="Payments" />
+    </nav>
   );
 }
 
@@ -270,8 +323,9 @@ function ClipperLayout({ user, logout }) {
       </aside>
 
       <main className="md:ml-56 min-h-screen">
-        {/* Persistent quick-access pill nav */}
-        <div className="sticky top-0 z-30 px-4 py-2.5 border-b border-[var(--border)]" style={{ background: "var(--bg)" }}>
+        {/* Persistent quick-access pill nav — desktop only now; the bottom
+            tab bar below covers this same role on mobile more directly. */}
+        <div className="hidden md:block sticky top-0 z-30 px-4 py-2.5 border-b border-[var(--border)]" style={{ background: "var(--bg)" }}>
           <div className="flex items-center gap-2 max-w-5xl mx-auto">
             <div className="flex gap-2 overflow-x-auto scrollbar-hide flex-1">
             {quickLinks.map(({ to, end, icon: Icon, label }) => (
@@ -295,12 +349,14 @@ function ClipperLayout({ user, logout }) {
           </div>
         </div>
 
-        <div className="p-4 sm:p-6">
+        <div className="p-4 sm:p-6 pb-24 md:pb-6">
           <div className="max-w-5xl mx-auto">
             <Outlet />
           </div>
         </div>
       </main>
+
+      <ClipperBottomNav />
     </div>
   );
 }
@@ -405,7 +461,7 @@ function AdminLayout({ user, logout }) {
         <NotificationBell />
       </div>
 
-      <main className="md:ml-56 p-4 sm:p-6 min-h-screen">
+      <main className="md:ml-56 p-4 sm:p-6 pb-24 md:pb-6 min-h-screen">
         {actingOrgId && (
           <div className="mb-4 flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-[#FF6B00]/10 border border-[#FF6B00]/30 text-sm">
             <span className="text-[#FF9900]">
@@ -419,6 +475,8 @@ function AdminLayout({ user, logout }) {
         )}
         <Outlet />
       </main>
+
+      <AdminBottomNav navigate={navigate} />
     </div>
   );
 }
