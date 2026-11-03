@@ -138,6 +138,42 @@ const initDb = async () => {
   // c.cpm) / COALESCE(s.rate_flat_rate, c.flat_rate).
   try { await db.execute("ALTER TABLE submissions ADD COLUMN rate_cpm REAL"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN rate_flat_rate REAL"); } catch (_) {}
+  // One-time data fix: "Politicians on Podcasts 30 oct 26" had its CPM raised
+  // from 35 to 105 on 2 Nov, in the same window the rate-lock feature above
+  // first shipped — its clips submitted before that raise never got a locked
+  // rate_cpm recorded (the column didn't exist yet when they were submitted),
+  // so they fell back to COALESCE's "use the campaign's current rate" and
+  // silently jumped to 105 instead of staying at the 35 they actually earned
+  // at. Restores the true original rate for exactly those clips. Safe to
+  // leave here permanently — matches zero rows once applied.
+  try {
+    await db.execute(`
+      UPDATE submissions SET rate_cpm = 35
+      WHERE rate_cpm IS NULL
+        AND campaign_id IN (SELECT id FROM campaigns WHERE name = 'Politicians on Podcasts 30 oct 26')
+    `);
+  } catch (_) {}
+  // General case, for every other campaign: a submission with no locked rate
+  // recorded predates this feature and has been falling back to its
+  // campaign's CURRENT rate via COALESCE — correct only for as long as that
+  // campaign's rate is never changed again. Backfilling it now, while it
+  // still matches reality for every campaign whose rate hasn't moved since,
+  // freezes that correct value permanently — so the NEXT rate change on any
+  // existing campaign can't silently repeat what happened to Politicians on
+  // Podcasts above. (Runs after the fix above, so those rows — no longer
+  // NULL — are left untouched here.)
+  try {
+    await db.execute(`
+      UPDATE submissions SET rate_cpm = (SELECT cpm FROM campaigns WHERE campaigns.id = submissions.campaign_id)
+      WHERE rate_cpm IS NULL AND campaign_id IN (SELECT id FROM campaigns)
+    `);
+  } catch (_) {}
+  try {
+    await db.execute(`
+      UPDATE submissions SET rate_flat_rate = (SELECT flat_rate FROM campaigns WHERE campaigns.id = submissions.campaign_id)
+      WHERE rate_flat_rate IS NULL AND campaign_id IN (SELECT id FROM campaigns)
+    `);
+  } catch (_) {}
   // Set once an admin has been notified this pending clip is nearing the
   // campaign's min-views bar, so the "nearing" notification fires exactly
   // once per clip instead of every time the view tracker runs.
@@ -342,7 +378,7 @@ const seedAdmin = async () => {
 };
 
 // Bump this whenever initDb() gains a new migration so it re-runs once.
-const SCHEMA_VERSION = 21;
+const SCHEMA_VERSION = 22;
 
 // Run schema init + admin seeding exactly once per process. On a warm DB the
 // fast path is just 2 cheap queries (ensure _meta + read version), so cold
