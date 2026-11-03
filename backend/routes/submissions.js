@@ -11,7 +11,7 @@ const { authMiddleware, adminOnly, requireStaff, requirePermission, effectiveOrg
 const isStaff = (req) =>
   (req.user.role === "admin" || req.user.role === "moderator") &&
   req.headers["x-view-as"] !== "clipper";
-const { fetchViews, normalizeVideoUrl } = require("../services/viewFetcher");
+const { fetchViews, normalizeVideoUrl, isValidVideoUrl } = require("../services/viewFetcher");
 const { trackSubmission } = require("../services/viewTracker");
 const { resyncIfSettled } = require("../services/paymentSync");
 const { applyTieredEarnings } = require("../services/earnings");
@@ -194,6 +194,8 @@ router.post("/", authMiddleware, async (req, res) => {
     return res.status(400).json({ error: "Campaign and video URL are required" });
 
   const cleanUrl = video_url.trim();
+  if (!isValidVideoUrl(cleanUrl))
+    return res.status(400).json({ error: "That doesn't look like a video link — paste the actual URL to your clip." });
 
   // Check campaign exists, is active, and belongs to this clipper's own org
   // (a clipper can never see or submit to another organization's campaign).
@@ -399,6 +401,7 @@ router.post("/bulk", authMiddleware, async (req, res) => {
   for (const raw of video_urls) {
     const url = String(raw || "").trim();
     if (!url) continue;
+    if (!isValidVideoUrl(url)) { skipped.push({ url, reason: "Not a valid video link" }); continue; }
     const normalized = normalizeVideoUrl(url);
     if (seen.has(normalized)) { skipped.push({ url, reason: "Duplicate in your list" }); continue; }
     seen.add(normalized);

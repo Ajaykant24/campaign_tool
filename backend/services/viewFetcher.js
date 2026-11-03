@@ -61,6 +61,28 @@ function normalizeVideoUrl(url) {
   }
 }
 
+// ─── Reject anything that isn't actually a link ──────────────────────────────
+// Nothing stopped a clipper from typing a plain phrase ("done!", "see dm")
+// into the video URL field — it would get accepted and stored as a
+// "submission" with no real video behind it. This isn't full existence
+// verification (that would mean fetching every URL from every platform at
+// submit time), but it does catch the actual complaint: a string with no
+// scheme-able domain at all isn't a URL, full stop. Any platform is allowed
+// (not just Instagram) — this app already accepts TikTok/X/etc. with manual
+// view entry.
+function isValidVideoUrl(url) {
+  const raw = String(url || "").trim();
+  if (!raw || /\s/.test(raw)) return false; // a real URL never contains whitespace
+  try {
+    const withProtocol = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`;
+    const u = new URL(withProtocol);
+    if (!["http:", "https:"].includes(u.protocol)) return false;
+    return u.hostname.includes("."); // a bare word isn't a domain
+  } catch (_) {
+    return false;
+  }
+}
+
 // ─── Browser-like headers ─────────────────────────────────────────────────────
 const BROWSER_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1";
 
@@ -425,4 +447,4 @@ async function fetchViews(videoUrl, socialAccount = null) {
   };
 }
 
-module.exports = { fetchViews, detectPlatform, extractInstagramShortcode, normalizeVideoUrl, fetchInstagramMediaMap, testGraphToken, fetchInstagramBio, exchangeForLongLivedToken };
+module.exports = { fetchViews, detectPlatform, extractInstagramShortcode, normalizeVideoUrl, isValidVideoUrl, fetchInstagramMediaMap, testGraphToken, fetchInstagramBio, exchangeForLongLivedToken };

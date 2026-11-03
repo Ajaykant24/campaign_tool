@@ -90,6 +90,13 @@ export default function CampaignDetail() {
         setDates([""]);
         const subRes = await api.get(`/campaigns/${id}/submissions`);
         setSubmissions(subRes.data);
+        // A clean, fully-successful submit closes the sheet on its own after
+        // a moment — nothing left to review. If anything was skipped (e.g.
+        // a duplicate), stay open so that reason is actually seen instead of
+        // vanishing with the sheet.
+        if (!skipped?.length) {
+          setTimeout(() => { setShowSubmit(false); setSubmitSuccess(""); }, 1400);
+        }
       } else {
         setSubmitError(skipped?.length ? "Nothing submitted — see the skipped list below." : "Nothing submitted.");
       }
