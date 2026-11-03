@@ -33,7 +33,7 @@ function resyncSubmissionCampaign(submissionId) {
 // submission by guessing its id.
 async function loadSubmissionInOrg(req, res, id) {
   const r = await db.execute({
-    sql: "SELECT s.*, c.org_id as campaign_org_id FROM submissions s JOIN campaigns c ON c.id = s.campaign_id WHERE s.id = ?",
+    sql: "SELECT s.*, c.org_id as campaign_org_id, c.payment_type as campaign_payment_type FROM submissions s JOIN campaigns c ON c.id = s.campaign_id WHERE s.id = ?",
     args: [id],
   });
   if (!r.rows.length || Number(r.rows[0].campaign_org_id) !== effectiveOrgId(req)) {
@@ -127,6 +127,7 @@ router.get("/", authMiddleware, async (req, res) => {
   let sql = `
     SELECT s.id, s.video_url, s.title, s.views, s.status, s.admin_note, s.submitted_at, s.reviewed_at, s.posted_at,
       s.last_view_update, s.ext_status, s.payment_status, s.paid_at, s.clipper_id, s.campaign_id, s.social_account_id, s.clipper_seq,
+      s.rate_cpm, s.rate_flat_rate,
       u.name as clipper_name, u.email as clipper_email,
       c.name as campaign_name, c.cpm, c.flat_rate, c.payment_type, c.min_views, c.status as campaign_status,
       c.created_at as campaign_created_at,
@@ -502,10 +503,42 @@ router.patch("/:id/views", authMiddleware, requirePermission("submissions"), asy
   res.json({ message: "Views updated" });
 });
 
+// Admin: override this one clip's rate — pays it more or less than the
+// campaign's standard CPM/flat rate (a bonus clip, a special deal with one
+// clipper, etc.) without touching the campaign's rate for everyone else.
+// Writes straight into the same rate_cpm/rate_flat_rate column the automatic
+// lock-at-submission-time uses — a "custom rate" isn't a separate concept,
+// it's just changing what's locked in for this one clip. Which column
+// depends on the campaign's payment_type, not on how the clip was submitted.
+router.patch("/:id/rate", authMiddleware, requirePermission("submissions"), async (req, res) => {
+  const sub = await loadSubmissionInOrg(req, res, req.params.id);
+  if (!sub) return;
+  // Always a concrete number, never NULL — NULL means "no locked rate yet,
+  // follow the campaign's current rate", which is exactly the unlocked state
+  // that let old clips drift when a campaign's rate changed. To "reset" a
+  // clip back to the campaign's standard rate, the frontend fills this field
+  // with that rate's current value and saves it as a real number instead.
+  const rate = parseFloat(req.body.rate);
+  if (isNaN(rate) || rate < 0) return res.status(400).json({ error: "Invalid rate" });
+
+  const isFlat = sub.campaign_payment_type === "flat";
+  await db.execute({
+    sql: isFlat ? "UPDATE submissions SET rate_flat_rate = ? WHERE id = ?" : "UPDATE submissions SET rate_cpm = ? WHERE id = ?",
+    args: [rate, req.params.id],
+  });
+
+  // A rate change affects earnings, so keep an already-settled campaign's
+  // payout in sync, same as a views or status edit does.
+  resyncSubmissionCampaign(req.params.id);
+
+  res.json({ message: "Rate updated" });
+});
+
 // Admin: review (approve/reject)
 router.patch("/:id/review", authMiddleware, requirePermission("submissions"), async (req, res) => {
-  if (!(await loadSubmissionInOrg(req, res, req.params.id))) return;
-  const { status, admin_note, views } = req.body;
+  const sub = await loadSubmissionInOrg(req, res, req.params.id);
+  if (!sub) return;
+  const { status, admin_note, views, rate } = req.body;
   if (!["approved", "rejected", "pending"].includes(status))
     return res.status(400).json({ error: "Invalid status" });
 
@@ -527,6 +560,18 @@ router.patch("/:id/review", authMiddleware, requirePermission("submissions"), as
     await db.execute({
       sql: "UPDATE submissions SET status = ?, admin_note = ?, reviewed_at = CURRENT_TIMESTAMP WHERE id = ?",
       args: [status, admin_note || null, req.params.id]
+    });
+  }
+
+  // Same guarded pattern as views above — a valid custom rate (optional
+  // per-clip override) saves alongside the status/views, a missing or
+  // invalid one just leaves the clip's existing rate untouched.
+  const parsedRate = parseFloat(rate);
+  if (rate !== undefined && rate !== null && !isNaN(parsedRate) && parsedRate >= 0) {
+    const isFlat = sub.campaign_payment_type === "flat";
+    await db.execute({
+      sql: isFlat ? "UPDATE submissions SET rate_flat_rate = ? WHERE id = ?" : "UPDATE submissions SET rate_cpm = ? WHERE id = ?",
+      args: [parsedRate, req.params.id],
     });
   }
 

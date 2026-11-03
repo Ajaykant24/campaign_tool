@@ -297,6 +297,17 @@ export default function AdminSubmissions() {
     fetchSubmissions();
   };
 
+  const onRateUpdated = (id, rate) => {
+    // Same reasoning as onViewsUpdated — patch locally for instant feedback,
+    // then refetch so earnings (rate × views server-side) reconcile.
+    setSubmissions((prev) =>
+      prev.map((s) => s.id === id
+        ? (s.payment_type === "flat" ? { ...s, rate_flat_rate: rate } : { ...s, rate_cpm: rate })
+        : s)
+    );
+    fetchSubmissions();
+  };
+
   const onExtStatusUpdated = (id, ext_status) => {
     // Same fade-out treatment: marking a clip "submitted"/"skipped" while
     // viewing the Ext. Queue tab would otherwise instantly remove it (the
@@ -768,6 +779,7 @@ export default function AdminSubmissions() {
           onClose={() => setSelected(null)}
           onReviewed={onReviewed}
           onViewsUpdated={onViewsUpdated}
+          onRateUpdated={onRateUpdated}
           onOpenLink={() => markOpened(selected.id)}
           onDeleted={onDeleted}
         />

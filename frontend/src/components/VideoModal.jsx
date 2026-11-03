@@ -9,11 +9,19 @@ const statusColors = {
   rejected: "badge-rejected",
 };
 
-export default function VideoModal({ submission, onClose, onReviewed, onViewsUpdated, onOpenLink, onDeleted }) {
+export default function VideoModal({ submission, onClose, onReviewed, onViewsUpdated, onRateUpdated, onOpenLink, onDeleted }) {
   const [note, setNote] = useState(submission.admin_note || "");
   const [manualViews, setManualViews] = useState(submission.views || 0);
+  const isFlat = submission.payment_type === "flat";
+  // The campaign's current standard rate — used as the fallback shown when
+  // this clip has no locked rate of its own yet, and as what "Use campaign
+  // rate" fills in.
+  const campaignRate = isFlat ? submission.flat_rate : submission.cpm;
+  const lockedRate = isFlat ? submission.rate_flat_rate : submission.rate_cpm;
+  const [rate, setRate] = useState(lockedRate != null ? lockedRate : (campaignRate ?? 0));
   const [loading, setLoading] = useState(false);
   const [savingViews, setSavingViews] = useState(false);
+  const [savingRate, setSavingRate] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [shown, setShown] = useState(false);
 
@@ -37,6 +45,20 @@ export default function VideoModal({ submission, onClose, onReviewed, onViewsUpd
     finally { setSavingViews(false); }
   };
 
+  // Save just this clip's rate — pays it more or less than the campaign's
+  // standard rate without touching the campaign itself.
+  const saveRate = async () => {
+    const r = parseFloat(rate);
+    if (isNaN(r) || r < 0) return;
+    setSavingRate(true);
+    try {
+      await api.patch(`/submissions/${submission.id}/rate`, { rate: r });
+      onRateUpdated && onRateUpdated(submission.id, r);
+      close();
+    } catch (err) { alert(err.response?.data?.error || "Failed to save rate"); }
+    finally { setSavingRate(false); }
+  };
+
   // Review = set status AND save the entered views in one go. The views
   // field only gets sent when it actually holds a valid number — sending an
   // empty field as NaN used to crash the request (the backend now guards
@@ -47,11 +69,14 @@ export default function VideoModal({ submission, onClose, onReviewed, onViewsUpd
     setLoading(true);
     try {
       const v = parseInt(manualViews);
+      const r = parseFloat(rate);
       const payload = { status, admin_note: note };
       if (!isNaN(v)) payload.views = v;
+      if (!isNaN(r) && r >= 0) payload.rate = r;
       await api.patch(`/submissions/${submission.id}/review`, payload);
       onReviewed(submission.id, status, note);
       if (!isNaN(v)) onViewsUpdated && onViewsUpdated(submission.id, v);
+      if (!isNaN(r) && r >= 0) onRateUpdated && onRateUpdated(submission.id, r);
       close();
     } catch (err) {
       alert(err.response?.data?.error || "Failed to update status");
@@ -130,6 +155,36 @@ export default function VideoModal({ submission, onClose, onReviewed, onViewsUpd
                 {savingViews ? "Saving…" : "Save"}
               </button>
             </div>
+          </div>
+
+          {/* Custom rate — overrides what THIS clip earns, independent of the
+              campaign's standard rate. Prefilled with whatever's already
+              locked for this clip (or the campaign's current rate if none is
+              locked yet), so leaving it alone and saving elsewhere is a no-op. */}
+          <div>
+            <label className="text-xs text-[var(--text-muted)] mb-1.5 block">
+              {isFlat ? "Rate — ₹ per video" : "CPM — ₹ per 1,000 views"}
+            </label>
+            <div className="flex gap-2">
+              <div className="flex-1">
+                <input
+                  type="number"
+                  value={rate}
+                  onChange={(e) => setRate(e.target.value)}
+                  placeholder={isFlat ? "e.g. 500" : "e.g. 35"}
+                  className="w-full text-base font-mono"
+                />
+              </div>
+              <button onClick={saveRate} disabled={savingRate} className="btn-primary px-5 flex-shrink-0">
+                {savingRate ? "Saving…" : "Save"}
+              </button>
+            </div>
+            {campaignRate != null && Number(rate) !== Number(campaignRate) && (
+              <button type="button" onClick={() => setRate(campaignRate)}
+                className="text-[10px] text-[var(--text-dim)] hover:text-[var(--text-muted)] mt-1">
+                Use campaign's current rate (₹{campaignRate})
+              </button>
+            )}
           </div>
 
           {/* Open video — marks this clip so its row is found again after scrolling back */}
