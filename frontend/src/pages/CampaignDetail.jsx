@@ -520,10 +520,15 @@ export default function CampaignDetail() {
                     className="flex items-center gap-4 p-4 rounded-xl bg-[#0d1f35] border border-[#1a73e8]/30 hover:border-[#1a73e8]/70 transition-all group"
                   >
                     <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: "linear-gradient(135deg,#1a73e8,#4285f4)" }}>
-                      <HardDrive size={18} className="text-[var(--text-strong)]" />
+                      <HardDrive size={18} className="text-white" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="text-sm font-semibold text-[var(--text-strong)]">Content Drive{driveLinks.length > 1 ? ` ${i + 1}` : ""}</div>
+                      {/* Fixed white, not var(--text-strong) — this card's
+                          background is a hardcoded dark navy in BOTH themes
+                          (an intentional "Drive blue" branded card), but
+                          --text-strong flips to near-black in light mode,
+                          which made the title unreadable against it. */}
+                      <div className="text-sm font-semibold text-white">Content Drive{driveLinks.length > 1 ? ` ${i + 1}` : ""}</div>
                       <div className="text-xs text-[#4a8fc4] mt-0.5">Campaign Files &amp; Assets</div>
                     </div>
                     <ExternalLink size={14} className="text-[#4a8fc4] flex-shrink-0 opacity-60 group-hover:opacity-100 transition-opacity" />
@@ -537,10 +542,12 @@ export default function CampaignDetail() {
                     className="flex items-center gap-4 p-4 rounded-xl bg-[#1a0f1f] border border-[#833ab4]/30 hover:border-[#fd1d1d]/50 transition-all group"
                   >
                     <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: "linear-gradient(135deg,#833ab4,#fd1d1d,#fcb045)" }}>
-                      <Music size={18} className="text-[var(--text-strong)]" />
+                      <Music size={18} className="text-white" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="text-sm font-semibold text-[var(--text-strong)]">Instagram Audio</div>
+                      {/* Same fixed-dark-card-needs-fixed-light-text fix as
+                          the Drive card above. */}
+                      <div className="text-sm font-semibold text-white">Instagram Audio</div>
                       <div className="text-xs text-[#c47ab4] mt-0.5">Campaign Music Track</div>
                     </div>
                     <ExternalLink size={14} className="text-[#c47ab4] flex-shrink-0 opacity-60 group-hover:opacity-100 transition-opacity" />
