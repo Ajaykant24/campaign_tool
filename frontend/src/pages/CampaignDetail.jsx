@@ -442,6 +442,12 @@ export default function CampaignDetail() {
             </div>
           )}
 
+          {/* Video Guidelines — shown first so clippers see the rules before
+              anything else (what counts, what gets rejected). */}
+          {resourcesVisible && campaign.video_guidelines && campaign.video_guidelines.trim() && (
+            <BulletSection title="Video Guidelines" text={campaign.video_guidelines} />
+          )}
+
           {/* Campaign Guidelines */}
           {resourcesVisible && campaign.content_notes && (
             <div className="card">
@@ -450,7 +456,8 @@ export default function CampaignDetail() {
             </div>
           )}
 
-          {/* Text on Screen */}
+          {/* Text on Screen — a small scrollable box, not a full preview.
+              Clippers only need to copy this, not read it on the page. */}
           {resourcesVisible && campaign.screen_text && (
             <div className="card">
               <div className="flex items-center justify-between mb-3">
@@ -462,7 +469,7 @@ export default function CampaignDetail() {
                   {copied ? <><CheckIcon size={11} className="text-green-400" /> Copied!</> : <><Copy size={11} /> Copy</>}
                 </button>
               </div>
-              <pre className="text-sm text-[var(--text)] font-mono whitespace-pre-wrap leading-relaxed bg-[var(--bg)] border border-[var(--border)] rounded-xl p-4 overflow-x-auto">{campaign.screen_text}</pre>
+              <pre className="text-sm text-[var(--text)] font-mono whitespace-pre-wrap leading-relaxed bg-[var(--bg)] border border-[var(--border)] rounded-xl p-4 overflow-y-auto overflow-x-auto max-h-28">{campaign.screen_text}</pre>
             </div>
           )}
 
@@ -471,14 +478,9 @@ export default function CampaignDetail() {
             <BulletSection title="Tags" intro="Must tag the following:" text={campaign.tags} />
           )}
 
-          {/* Captions */}
+          {/* Captions — same small scrollable box as Text on Screen. */}
           {resourcesVisible && campaign.captions && campaign.captions.trim() && (
             <CopyableTextCard title="Captions" text={campaign.captions} />
-          )}
-
-          {/* Video Guidelines */}
-          {resourcesVisible && campaign.video_guidelines && campaign.video_guidelines.trim() && (
-            <BulletSection title="Video Guidelines" text={campaign.video_guidelines} />
           )}
 
           {/* Campaign Resources */}
@@ -696,7 +698,7 @@ function CopyableTextCard({ title, text }) {
           {copied ? <><CheckIcon size={11} className="text-green-400" /> Copied!</> : <><Copy size={11} /> Copy</>}
         </button>
       </div>
-      <pre className="text-sm text-[var(--text)] font-mono whitespace-pre-wrap leading-relaxed bg-[var(--bg)] border border-[var(--border)] rounded-xl p-4 overflow-x-auto">{text}</pre>
+      <pre className="text-sm text-[var(--text)] font-mono whitespace-pre-wrap leading-relaxed bg-[var(--bg)] border border-[var(--border)] rounded-xl p-4 overflow-y-auto overflow-x-auto max-h-28">{text}</pre>
     </div>
   );
 }

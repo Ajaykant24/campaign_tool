@@ -127,18 +127,29 @@ function AvatarDropdown({ user, logout, navigate }) {
   );
 }
 
-// Fixed bottom tab bar — mobile only. The hamburger drawer still holds
-// everything else (Prompts, full Settings, sign out, theme); this is just
-// the handful of destinations worth one tap instead of two.
+// Floating "liquid glass" tab bar — mobile only. Sits a bit off every edge
+// (not flush to the bottom) with a frosted, translucent, blurred material
+// like iOS's floating tab bars, instead of a flat opaque strip. The
+// hamburger drawer still holds everything else (Prompts, full Settings,
+// sign out, theme); this is just the handful of destinations worth one tap.
+const GLASS_BAR_STYLE = {
+  background: "var(--glass-bg)",
+  backdropFilter: "blur(24px) saturate(180%)",
+  WebkitBackdropFilter: "blur(24px) saturate(180%)",
+  border: "1px solid var(--glass-border)",
+  boxShadow: "var(--glass-shadow)",
+  bottom: "calc(16px + env(safe-area-inset-bottom))",
+};
+
 function BottomTabLink({ to, end, icon: Icon, label }) {
   return (
     <NavLink to={to} end={end}
       className={({ isActive }) =>
-        `flex-1 flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium transition-colors ${
+        `flex-1 flex flex-col items-center justify-center gap-1 py-3 text-[11px] font-medium transition-colors ${
           isActive ? "text-[#FF6B00]" : "text-[var(--text-dim)]"
         }`
       }>
-      <Icon size={20} />
+      <Icon size={22} />
       {label}
     </NavLink>
   );
@@ -146,8 +157,8 @@ function BottomTabLink({ to, end, icon: Icon, label }) {
 
 function ClipperBottomNav() {
   return (
-    <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 flex border-t border-[var(--border)]"
-      style={{ background: "var(--surface)", paddingBottom: "env(safe-area-inset-bottom)" }}>
+    <nav className="md:hidden fixed inset-x-4 z-30 flex items-center rounded-[28px]"
+      style={GLASS_BAR_STYLE}>
       <BottomTabLink to="/dashboard" end icon={LayoutDashboard} label="Opportunities" />
       <BottomTabLink to="/dashboard/submissions" icon={Video} label="Submissions" />
       <BottomTabLink to="/dashboard/settings/payments" icon={CreditCard} label="Payments" />
@@ -158,23 +169,24 @@ function ClipperBottomNav() {
 
 // Same idea for admin, with a raised center button for the admin's single
 // most frequent action — starting a new campaign — instead of a 5th tab.
+// Order: Campaigns, Users, [+ create], Dashboard, Payments.
 function AdminBottomNav({ navigate }) {
   return (
-    <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 flex border-t border-[var(--border)]"
-      style={{ background: "var(--surface)", paddingBottom: "env(safe-area-inset-bottom)" }}>
-      <BottomTabLink to="/admin" end icon={LayoutDashboard} label="Dashboard" />
-      <BottomTabLink to="/admin/submissions" icon={Video} label="Submissions" />
+    <nav className="md:hidden fixed inset-x-4 z-30 flex items-center rounded-[28px]"
+      style={GLASS_BAR_STYLE}>
+      <BottomTabLink to="/admin/campaigns" end icon={Megaphone} label="Campaigns" />
+      <BottomTabLink to="/admin/users" icon={Users} label="Users" />
 
-      <div className="flex-1 flex flex-col items-center justify-end relative" style={{ minHeight: 52 }}>
+      <div className="flex-1 flex flex-col items-center justify-end relative" style={{ minHeight: 56 }}>
         <button onClick={() => navigate("/admin/campaigns?new=1")} aria-label="New Campaign"
-          className="absolute -top-5 w-14 h-14 rounded-full flex items-center justify-center text-white transition-transform active:scale-95"
-          style={{ background: "#FF6B00", boxShadow: "0 4px 16px rgba(255,107,0,0.5)" }}>
-          <Plus size={26} />
+          className="absolute -top-6 flex items-center justify-center text-white transition-transform active:scale-95"
+          style={{ width: 60, height: 60, borderRadius: "50%", background: "#FF6B00", boxShadow: "0 6px 20px rgba(255,107,0,0.55)" }}>
+          <Plus size={28} />
         </button>
-        <span className="text-[10px] font-medium text-[#FF6B00] pb-2">New</span>
+        <span className="text-[11px] font-medium text-[#FF6B00] pb-2.5">Create</span>
       </div>
 
-      <BottomTabLink to="/admin/campaigns" end icon={Megaphone} label="Campaigns" />
+      <BottomTabLink to="/admin" end icon={LayoutDashboard} label="Dashboard" />
       <BottomTabLink to="/admin/payments" icon={CreditCard} label="Payments" />
     </nav>
   );
@@ -349,7 +361,7 @@ function ClipperLayout({ user, logout }) {
           </div>
         </div>
 
-        <div className="p-4 sm:p-6 pb-24 md:pb-6">
+        <div className="p-4 sm:p-6 pb-32 md:pb-6">
           <div className="max-w-5xl mx-auto">
             <Outlet />
           </div>
@@ -461,7 +473,7 @@ function AdminLayout({ user, logout }) {
         <NotificationBell />
       </div>
 
-      <main className="md:ml-56 p-4 sm:p-6 pb-24 md:pb-6 min-h-screen">
+      <main className="md:ml-56 p-4 sm:p-6 pb-32 md:pb-6 min-h-screen">
         {actingOrgId && (
           <div className="mb-4 flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-[#FF6B00]/10 border border-[#FF6B00]/30 text-sm">
             <span className="text-[#FF9900]">
