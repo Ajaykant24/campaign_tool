@@ -68,6 +68,16 @@ router.get("/", authMiddleware, async (req, res) => {
   let statusSql = "";
   if (req.query.status === "active") statusSql = " AND c.status = 'active'";
   else if (req.query.status === "inactive") statusSql = " AND c.status != 'active'";
+  // ?images=0 drops the base64 cover_image from every row. The frontend's
+  // useAutoRefresh backstop (3-minute interval + refetch on every tab
+  // focus/visibility change) was re-downloading every campaign's full cover
+  // image on every single tick, for every logged-in admin and clipper — the
+  // dominant driver of this app's Vercel "Fast Origin Transfer" cost. Once a
+  // session already has the images (first load), there's never a reason to
+  // re-transfer bytes that haven't changed just to refresh the view/earnings
+  // counters — the frontend keeps the image it already has and only asks for
+  // the rest.
+  const includeImages = req.query.images !== "0";
   // Note: this list intentionally leaves out logo_image, content_notes, screen_text,
   // tags, captions, drive_link, audio_link and video_guidelines — those are only
   // rendered on the single-campaign detail/edit views (GET /:id, which selects c.*),
@@ -76,7 +86,7 @@ router.get("/", authMiddleware, async (req, res) => {
   const result = await db.execute({
     sql: `
       SELECT c.id, c.name, c.description, c.cpm, c.flat_rate, c.payment_type,
-        c.max_payout, c.min_views, c.cover_image, c.status, c.created_at,
+        c.max_payout, c.min_views, ${includeImages ? "c.cover_image" : "'' as cover_image"}, c.status, c.created_at,
         c.approval_type, c.join_type, c.tracking_enabled,
         c.daily_quota, c.low_cpm, c.monthly_quota, c.monthly_bonus,
         c.duration_days, c.max_per_day, c.max_post_age_days,

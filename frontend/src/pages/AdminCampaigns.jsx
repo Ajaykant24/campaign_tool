@@ -66,14 +66,31 @@ export default function AdminCampaigns() {
   // history (aggregated across every submission ever made to them), so
   // they're fetched separately right after and merged in whenever they
   // arrive, without making the first paint wait on them.
-  const fetchCampaigns = () => {
-    api.get("/campaigns?status=active")
+  //
+  // Cover images are base64 (up to ~200KB each) and only need to be
+  // transferred once per browser session — they never change out from under
+  // a mounted tab. Every refresh after the first (the 3-min backstop timer,
+  // and every tab focus/visibility change) asks the server to skip them
+  // (?images=0) and keeps whatever image it already has for that campaign
+  // id, instead of re-downloading every cover image on every tick. Saving a
+  // campaign (which can change its cover image) always does a `full` refetch
+  // so an edited image shows up immediately.
+  const fetchCampaigns = (full = campaigns.length === 0) => {
+    const q = full ? "" : "&images=0";
+    const keepImage = (fresh, prev) => full ? fresh : { ...fresh, cover_image: prev?.cover_image || "" };
+    api.get(`/campaigns?status=active${q}`)
       .then((res) => {
-        setCampaigns((prev) => [...res.data, ...prev.filter((c) => c.status !== "active")]);
+        setCampaigns((prev) => {
+          const prevById = new Map(prev.map((c) => [c.id, c]));
+          return [...res.data.map((c) => keepImage(c, prevById.get(c.id))), ...prev.filter((c) => c.status !== "active")];
+        });
       })
       .finally(() => setLoading(false));
-    api.get("/campaigns?status=inactive").then((res) => {
-      setCampaigns((prev) => [...prev.filter((c) => c.status === "active"), ...res.data]);
+    api.get(`/campaigns?status=inactive${q}`).then((res) => {
+      setCampaigns((prev) => {
+        const prevById = new Map(prev.map((c) => [c.id, c]));
+        return [...prev.filter((c) => c.status === "active"), ...res.data.map((c) => keepImage(c, prevById.get(c.id)))];
+      });
     }).catch(() => {});
     api.get("/submissions/queue-stats").then((res) => {
       const map = {};
@@ -83,8 +100,8 @@ export default function AdminCampaigns() {
     }).catch(() => {});
   };
 
-  useEffect(() => { fetchCampaigns(); }, []);
-  useAutoRefresh(fetchCampaigns);
+  useEffect(() => { fetchCampaigns(true); }, []);
+  useAutoRefresh(() => fetchCampaigns());
 
   // Clicking "Edit" (or "New Campaign") on a campaign further down the grid
   // opens the form at the TOP of the page — without this it's invisible
@@ -126,7 +143,7 @@ export default function AdminCampaigns() {
       setShowForm(false);
       setEditing(null);
       setForm(EMPTY_FORM);
-      fetchCampaigns();
+      fetchCampaigns(true);
       announceSettlement(settlement);
     } catch (err) {
       const e = err.response?.data?.error;
@@ -177,7 +194,7 @@ export default function AdminCampaigns() {
   const handleRestore = async (c) => {
     await api.post(`/campaigns/${c.id}/restore`);
     setTrash((prev) => prev.filter((x) => x.id !== c.id));
-    fetchCampaigns();
+    fetchCampaigns(true);
   };
 
   const handlePermanentDelete = async (c) => {

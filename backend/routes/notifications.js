@@ -34,8 +34,12 @@ router.patch("/read", authMiddleware, async (req, res) => {
   res.json({ message: "Marked read" });
 });
 
-// GET /vapid-public-key — public key the browser needs to subscribe to push
+// GET /vapid-public-key — public key the browser needs to subscribe to push.
+// Fixed for the life of a deployment (it comes straight from an env var), so
+// unlike the rest of /api it's safe to let the browser cache it instead of
+// re-fetching on every push-subscribe attempt.
 router.get("/vapid-public-key", authMiddleware, (req, res) => {
+  res.set("Cache-Control", "private, max-age=3600");
   res.json({ key: process.env.VAPID_PUBLIC_KEY || "" });
 });
 
