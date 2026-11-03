@@ -472,6 +472,27 @@ router.patch("/:id/views", authMiddleware, requirePermission("submissions"), asy
     args: [req.params.id, views],
   });
 
+  // Tell admins when this pending clip is close to (but hasn't reached) the
+  // min-views bar — same "nearing" notification the background tracker
+  // sends, now also covering a manual views edit. Fires once per clip.
+  const nearRow = await db.execute({
+    sql: `SELECT c.min_views, c.name AS campaign_name, c.org_id, u.name AS clipper_name
+          FROM submissions s JOIN campaigns c ON s.campaign_id = c.id JOIN users u ON s.clipper_id = u.id
+          WHERE s.id = ? AND s.status = 'pending' AND c.min_views > 0 AND s.near_min_notified = 0
+            AND ? >= c.min_views * 0.8 AND ? < c.min_views`,
+    args: [req.params.id, views, views],
+  });
+  if (nearRow.rows.length) {
+    const row = nearRow.rows[0];
+    notifyRole("admin", {
+      type: "near_min_views",
+      title: "Clip nearing min views",
+      body: `${row.clipper_name}'s clip for ${row.campaign_name} is at ${views.toLocaleString()}/${row.min_views.toLocaleString()} views`,
+      link: "/admin/submissions",
+    }, row.org_id).catch(() => {});
+    await db.execute({ sql: "UPDATE submissions SET near_min_notified = 1 WHERE id = ?", args: [req.params.id] });
+  }
+
   // If this clip's campaign was already settled, keep its payout in sync.
   resyncSubmissionCampaign(req.params.id);
 

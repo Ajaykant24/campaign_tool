@@ -138,6 +138,33 @@ async function runTracker() {
       });
       console.log(`✅ [ViewTracker] Auto-approved submission #${row.id}`);
     }
+
+    // Tell admins when a pending clip is CLOSE to the min-views bar but
+    // hasn't reached it yet — worth knowing about before it either clears
+    // the bar or stalls out, not just after. Fires once per clip
+    // (near_min_notified), not on every tracker run while it sits in the
+    // "near" zone.
+    const nearRes = await db.execute(`
+      SELECT s.id, s.views, c.min_views, c.name AS campaign_name, c.org_id, u.name AS clipper_name
+      FROM submissions s
+      JOIN campaigns c ON s.campaign_id = c.id
+      JOIN users u ON s.clipper_id = u.id
+      WHERE s.status = 'pending' AND c.status = 'active'
+        AND c.min_views > 0 AND s.near_min_notified = 0
+        AND s.views >= c.min_views * 0.8 AND s.views < c.min_views
+    `);
+    if (nearRes.rows.length) {
+      const { notifyRole } = require("./notify");
+      for (const row of nearRes.rows) {
+        notifyRole("admin", {
+          type: "near_min_views",
+          title: "Clip nearing min views",
+          body: `${row.clipper_name}'s clip for ${row.campaign_name} is at ${row.views.toLocaleString()}/${row.min_views.toLocaleString()} views`,
+          link: "/admin/submissions",
+        }, row.org_id).catch(() => {});
+        await db.execute({ sql: "UPDATE submissions SET near_min_notified = 1 WHERE id = ?", args: [row.id] });
+      }
+    }
   } catch (err) {
     console.error("[ViewTracker] Run failed:", err.message);
     return { skipped: false, checked, updated, error: err.message };

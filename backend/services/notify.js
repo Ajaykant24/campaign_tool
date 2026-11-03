@@ -42,7 +42,12 @@ async function sendPush(userId, payload) {
       await withTimeout(
         webpush.sendNotification(
           { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-          data
+          data,
+          // High urgency tells the push service (and the OS on the phone) to
+          // wake the device and deliver this right away instead of batching
+          // it for later — without this, "normal" urgency pushes can sit
+          // for a while on a phone in Doze/low-power mode before showing up.
+          { urgency: "high", TTL: 86400 }
         ),
         8000
       );

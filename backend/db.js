@@ -138,6 +138,10 @@ const initDb = async () => {
   // c.cpm) / COALESCE(s.rate_flat_rate, c.flat_rate).
   try { await db.execute("ALTER TABLE submissions ADD COLUMN rate_cpm REAL"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN rate_flat_rate REAL"); } catch (_) {}
+  // Set once an admin has been notified this pending clip is nearing the
+  // campaign's min-views bar, so the "nearing" notification fires exactly
+  // once per clip instead of every time the view tracker runs.
+  try { await db.execute("ALTER TABLE submissions ADD COLUMN near_min_notified INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN last_view_update DATETIME"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN ext_status TEXT NOT NULL DEFAULT 'not_submitted'"); } catch (_) {}
   try { await db.execute("ALTER TABLE submissions ADD COLUMN social_account_id INTEGER"); } catch (_) {}
@@ -338,7 +342,7 @@ const seedAdmin = async () => {
 };
 
 // Bump this whenever initDb() gains a new migration so it re-runs once.
-const SCHEMA_VERSION = 20;
+const SCHEMA_VERSION = 21;
 
 // Run schema init + admin seeding exactly once per process. On a warm DB the
 // fast path is just 2 cheap queries (ensure _meta + read version), so cold

@@ -10,6 +10,14 @@ self.addEventListener('push', (e) => {
     icon: '/icon.svg',
     badge: '/icon.svg',
     data: { link: data.link || '/' },
+    // Vibrate so it registers even with the phone in a pocket/muted, and
+    // stay on screen (requireInteraction) instead of auto-dismissing after
+    // a few seconds — this is real "you got paid" / "clip rejected" news,
+    // not something that should be easy to miss. No `tag` is set, so
+    // several notifications arriving close together all stack instead of
+    // silently replacing each other.
+    vibrate: [200, 100, 200],
+    requireInteraction: true,
   };
   e.waitUntil(self.registration.showNotification(title, options));
 });

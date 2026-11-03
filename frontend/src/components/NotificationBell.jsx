@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell, Check, BellRing, XCircle, CheckCircle, Wallet, Video, UserCheck, Megaphone, FileText, AlertTriangle } from "lucide-react";
+import { Bell, Check, BellRing, XCircle, CheckCircle, Wallet, Video, UserCheck, Megaphone, FileText, AlertTriangle, Eye } from "lucide-react";
 import api from "../utils/api";
 import { formatDateTime } from "../utils/format";
 import { enablePush, tryAutoEnablePush } from "../utils/push";
@@ -21,6 +21,7 @@ const TYPE_STYLE = {
   campaign: { icon: Megaphone, color: "text-[#FF6B00]", bg: "bg-[#FF6B00]/10" },
   prompt: { icon: FileText, color: "text-[var(--text-muted)]", bg: "bg-[var(--border)]" },
   tracking: { icon: AlertTriangle, color: "text-yellow-500", bg: "bg-yellow-500/10" },
+  near_min_views: { icon: Eye, color: "text-yellow-500", bg: "bg-yellow-500/10" },
 };
 const DEFAULT_STYLE = { icon: Bell, color: "text-[var(--text-muted)]", bg: "bg-[var(--border)]" };
 
