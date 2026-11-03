@@ -310,18 +310,21 @@ export default function SocialAccounts() {
         </div>
       )}
 
-      {/* Info box — Graph API setup */}
+      {/* Info box — Graph API setup. Fixed dark navy background in both
+          themes, so the text is fixed light/gray too — var(--text-*) here
+          flipped to near-black in light mode and disappeared against it,
+          same bug as the Campaign Resources cards. */}
       <div className="mt-6 rounded-xl p-4 border border-blue-900/40 bg-[#0d1b2a]">
         <div className="text-blue-400 text-xs font-semibold mb-2">Enable automatic view tracking (Meta Graph API)</div>
-        <ol className="space-y-1 text-xs text-[var(--text-muted)] list-decimal list-inside">
-          <li>The Instagram account must be a <span className="text-[var(--text-strong)]">Professional</span> (Business/Creator) account you control, linked to a Facebook Page.</li>
-          <li>Create a Meta app at developers.facebook.com and add the <span className="text-[var(--text-strong)]">Instagram Graph API</span> product.</li>
-          <li>Copy the account's <span className="text-[var(--text-strong)]">Instagram Business Account ID</span> (a numeric ID).</li>
-          <li>In the Graph API Explorer, generate a <span className="text-[var(--text-strong)]">User token</span> with these permissions:
-            <span className="text-[var(--text-muted)]"> instagram_basic, instagram_manage_insights, pages_show_list, pages_read_engagement, business_management</span>.</li>
+        <ol className="space-y-1 text-xs text-gray-300 list-decimal list-inside">
+          <li>The Instagram account must be a <span className="text-white">Professional</span> (Business/Creator) account you control, linked to a Facebook Page.</li>
+          <li>Create a Meta app at developers.facebook.com and add the <span className="text-white">Instagram Graph API</span> product.</li>
+          <li>Copy the account's <span className="text-white">Instagram Business Account ID</span> (a numeric ID).</li>
+          <li>In the Graph API Explorer, generate a <span className="text-white">User token</span> with these permissions:
+            <span className="text-gray-300"> instagram_basic, instagram_manage_insights, pages_show_list, pages_read_engagement, business_management</span>.</li>
           <li>Paste the token + ID above and Save — we automatically upgrade it to a ~60-day long-lived token and warn you before it expires.</li>
         </ol>
-        <div className="text-[10px] text-[var(--text-dim)] mt-2">
+        <div className="text-[10px] text-gray-400 mt-2">
           Only Professional accounts you control can be auto-tracked — the Graph API can't read views on arbitrary public reels. Without a token, the admin enters views manually.
         </div>
       </div>
