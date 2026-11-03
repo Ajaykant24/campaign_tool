@@ -535,7 +535,7 @@ router.patch("/:id/members/:userId", authMiddleware, requirePermission("campaign
     const c = await db.execute({ sql: "SELECT name FROM campaigns WHERE id = ?", args: [req.params.id] });
     const cname = c.rows[0]?.name || "a campaign";
     await createNotification(req.params.userId, {
-      type: "application",
+      type: status === "approved" ? "application_approved" : "application_rejected",
       title: status === "approved" ? "Application approved 🎉" : "Application not approved",
       body: status === "approved" ? `You can now submit clips to ${cname}` : `Your application to ${cname} was declined`,
       link: `/dashboard/campaign/${req.params.id}`,

@@ -171,6 +171,20 @@ router.patch("/:id", authMiddleware, requirePermission("payments"), async (req, 
       ],
     });
 
+    // Tell the clipper the moment this flips to completed — being paid is
+    // the one thing in this whole flow they actually need to know about,
+    // and nothing notified them of it before now.
+    if (status === "completed" && rec.status !== "completed") {
+      const finalEarning = num(earning) !== null ? num(earning) : Number(rec.earning || 0);
+      const finalCampaignName = campaign_name || rec.campaign_name;
+      createNotification(rec.clipper_id, {
+        type: "payment_completed",
+        title: "Payment received 💸",
+        body: `₹${finalEarning.toFixed(2)} for ${finalCampaignName} has been marked as paid`,
+        link: "/dashboard/settings/payments",
+      }).catch(() => {});
+    }
+
     res.json({ message: "Payment record updated" });
   } catch (err) {
     console.error("PATCH /payments/:id error:", err.message);

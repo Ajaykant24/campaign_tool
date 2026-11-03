@@ -514,7 +514,7 @@ router.patch("/:id/review", authMiddleware, requirePermission("submissions"), as
       if (r.rows.length) {
         const row = r.rows[0];
         await createNotification(row.clipper_id, {
-          type: "review",
+          type: status === "approved" ? "clip_approved" : "clip_rejected",
           title: status === "approved" ? "Clip approved ✅" : "Clip rejected",
           body: (admin_note && String(admin_note).trim())
             ? `${row.campaign_name}: ${admin_note}`
