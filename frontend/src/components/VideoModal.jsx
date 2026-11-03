@@ -33,20 +33,28 @@ export default function VideoModal({ submission, onClose, onReviewed, onViewsUpd
       await api.patch(`/submissions/${submission.id}/views`, { views: v });
       onViewsUpdated && onViewsUpdated(submission.id, v);
       close();
-    } catch { alert("Failed to save views"); }
+    } catch (err) { alert(err.response?.data?.error || "Failed to save views"); }
     finally { setSavingViews(false); }
   };
 
-  // Review = set status AND save the entered views in one go.
+  // Review = set status AND save the entered views in one go. The views
+  // field only gets sent when it actually holds a valid number — sending an
+  // empty field as NaN used to crash the request (the backend now guards
+  // against that too, but there's no reason to send a meaningless value in
+  // the first place, and omitting it keeps "status changed" and "views
+  // changed" from getting conflated locally).
   const review = async (status) => {
     setLoading(true);
     try {
-      await api.patch(`/submissions/${submission.id}/review`, { status, admin_note: note, views: parseInt(manualViews) });
+      const v = parseInt(manualViews);
+      const payload = { status, admin_note: note };
+      if (!isNaN(v)) payload.views = v;
+      await api.patch(`/submissions/${submission.id}/review`, payload);
       onReviewed(submission.id, status, note);
-      onViewsUpdated && onViewsUpdated(submission.id, parseInt(manualViews) || 0);
+      if (!isNaN(v)) onViewsUpdated && onViewsUpdated(submission.id, v);
       close();
     } catch (err) {
-      alert("Failed to update status");
+      alert(err.response?.data?.error || "Failed to update status");
     } finally {
       setLoading(false);
     }

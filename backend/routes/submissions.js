@@ -506,11 +506,19 @@ router.patch("/:id/review", authMiddleware, requirePermission("submissions"), as
   if (!["approved", "rejected", "pending"].includes(status))
     return res.status(400).json({ error: "Invalid status" });
 
-  // If admin provides views during review, update them too
-  if (views !== undefined) {
+  // If admin provides a VALID views number during review, update it too.
+  // An empty/blank field arrives as null (JSON.stringify drops NaN to null),
+  // and parseInt(null) is NaN — passing that straight to the DB as a bind
+  // argument crashed the whole request ("Only finite numbers... can be
+  // passed"), which is exactly what made approve/reject/pending fail
+  // whenever the views field happened to be empty. Just skip the views
+  // update in that case instead of crashing — the status change still goes
+  // through.
+  const parsedViews = parseInt(views);
+  if (views !== undefined && views !== null && !isNaN(parsedViews)) {
     await db.execute({
       sql: "UPDATE submissions SET status = ?, admin_note = ?, views = ?, reviewed_at = CURRENT_TIMESTAMP WHERE id = ?",
-      args: [status, admin_note || null, parseInt(views), req.params.id]
+      args: [status, admin_note || null, parsedViews, req.params.id]
     });
   } else {
     await db.execute({
