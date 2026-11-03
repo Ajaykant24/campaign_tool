@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import { Plus, Pencil, Trash2, Megaphone, ImageIcon, Users, ChevronDown, ChevronUp, Check, X, HardDrive, Music, Link as LinkIcon, Settings2, Upload, Type, Radio, PauseCircle, Video, Hash, MessageSquare, ListChecks, Eye, Wallet, PlayCircle, StopCircle, RotateCcw } from "lucide-react";
+import { Plus, Pencil, Trash2, Megaphone, ImageIcon, Users, ChevronDown, ChevronUp, Check, X, HardDrive, Music, Link as LinkIcon, Settings2, Upload, Type, Radio, PauseCircle, Video, Hash, MessageSquare, ListChecks, Eye, Wallet, PlayCircle, StopCircle, RotateCcw, Search } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import api from "../utils/api";
 import { getCached, setCached, useCachedState } from "../utils/cache";
@@ -151,6 +151,7 @@ export default function AdminCampaigns() {
 
   // Trash panel: deleted campaigns are recoverable, not gone. Fetched on
   // demand (not on every page load) since it's an occasional-use view.
+  const [search, setSearch] = useState("");
   const [showTrash, setShowTrash] = useState(false);
   const [trash, setTrash] = useState([]);
   const [trashLoading, setTrashLoading] = useState(false);
@@ -337,6 +338,10 @@ export default function AdminCampaigns() {
     }
   };
 
+  const filteredCampaigns = search.trim()
+    ? campaigns.filter((c) => c.name.toLowerCase().includes(search.trim().toLowerCase()))
+    : campaigns;
+
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
@@ -354,6 +359,16 @@ export default function AdminCampaigns() {
             <Plus size={16} /> New Campaign
           </button>
         </div>
+      </div>
+
+      <div className="relative mb-4">
+        <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-dim)]" />
+        <input
+          placeholder="Search campaigns by name..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          style={{ paddingLeft: "2.25rem" }}
+        />
       </div>
 
       {/* Trash — deleted campaigns, recoverable */}
@@ -732,9 +747,14 @@ export default function AdminCampaigns() {
           <Megaphone size={32} className="mx-auto text-[var(--border-strong)] mb-3" />
           <p className="text-[var(--text-dim)] text-sm">No campaigns yet. Create your first one!</p>
         </div>
+      ) : filteredCampaigns.length === 0 ? (
+        <div className="text-center py-16">
+          <Search size={32} className="mx-auto text-[var(--border-strong)] mb-3" />
+          <p className="text-[var(--text-dim)] text-sm">No campaigns match "{search}"</p>
+        </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {[...campaigns].sort((a, b) => (STATUS_RANK[a.status] ?? 1) - (STATUS_RANK[b.status] ?? 1)).map((c, i) => {
+          {[...filteredCampaigns].sort((a, b) => (STATUS_RANK[a.status] ?? 1) - (STATUS_RANK[b.status] ?? 1)).map((c, i) => {
             const totalPaid = parseFloat(c.total_earned || 0);
             const maxPayout = parseFloat(c.max_payout || 0);
             const progress = maxPayout > 0 ? Math.min((totalPaid / maxPayout) * 100, 100) : 8;
