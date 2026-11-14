@@ -120,7 +120,7 @@ export default function Opportunities() {
           {showActive && filterList(active).length > 0 && (
             <section className="mb-8">
               <h2 className="text-sm font-semibold text-[var(--text-strong)] mb-3">Active Campaigns</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
                 {filterList(active).map((c, i) => (
                   <CampaignCard key={c.id} campaign={c} gradient={GRADIENTS[i % GRADIENTS.length]}
                     onClick={() => navigate(`/dashboard/campaign/${c.id}`)} />
@@ -132,7 +132,7 @@ export default function Opportunities() {
           {showCompleted && filterList(completed).length > 0 && (
             <section>
               <h2 className="text-sm font-semibold text-[var(--text-strong)] mb-3">Completed Campaigns</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
                 {filterList(completed).map((c, i) => (
                   <CampaignCard key={c.id} campaign={c} gradient={GRADIENTS[(i + 4) % GRADIENTS.length]}
                     onClick={() => navigate(`/dashboard/campaign/${c.id}`)} dim />
@@ -154,61 +154,68 @@ function CampaignCard({ campaign: c, gradient, onClick, dim }) {
   const totalPaid = parseFloat(c.total_earned || 0);
   const rateLabel = c.payment_type === "flat"
     ? `₹${c.flat_rate}/video`
-    : `₹${c.cpm}/1K views`;
+    : `₹${c.cpm}/1K`;
   const dleft = daysLeft(c.created_at, c.duration_days);
 
   return (
-    <div onClick={onClick} className={`card cursor-pointer hover:border-[#FF6B00]/40 transition-all ${dim ? "opacity-60" : ""}`}>
-      {/* Header row — small thumbnail, not a full-card background */}
-      <div className="flex items-start gap-3 mb-3">
-        <div className="relative w-16 h-16 rounded-xl overflow-hidden flex-shrink-0">
-          {c.cover_image ? (
+    <div onClick={onClick} className={`rounded-xl overflow-hidden cursor-pointer group transition-transform hover:-translate-y-0.5 ${dim ? "opacity-60" : ""}`}
+      style={{ border: "1px solid var(--border)", background: "var(--surface)" }}>
+      {/* Poster — 3:4, cover image or gradient, title/rate overlaid at the bottom */}
+      <div style={{ aspectRatio: "3 / 4", position: "relative" }}>
+        {c.cover_image ? (
+          <>
             <img src={c.cover_image} alt="" className="absolute inset-0 w-full h-full object-cover"
               onError={(e) => { e.target.style.display = "none"; }} />
-          ) : (
-            <div className="absolute inset-0" style={{ background: gradient }} />
+            <div className="absolute inset-0" style={{ background: "linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.15) 55%, transparent 100%)" }} />
+          </>
+        ) : (
+          <div className="absolute inset-0" style={{ background: gradient }} />
+        )}
+
+        {/* Badges */}
+        <div className="absolute top-2 left-2 right-2 flex flex-wrap gap-1">
+          {c.status !== "active" && (
+            <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-black/50 text-white/80 capitalize">{c.status}</span>
+          )}
+          {c.fully_paid && (
+            <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-green-900/70 text-green-300">✓ Paid</span>
+          )}
+          {dleft !== null && (
+            <span className={`text-[9px] px-1.5 py-0.5 rounded-full ${dleft <= 3 ? "bg-red-900/70 text-red-200" : "bg-black/50 text-[#FFD9B0]"}`}>
+              ⏳ {deadlineLabel(dleft)}
+            </span>
           )}
         </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-start justify-between gap-2">
-            <div className="text-sm font-semibold text-[var(--text-strong)] leading-tight truncate">{c.name}</div>
-            {c.status !== "active" ? (
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--border)] text-[var(--text-muted)] flex-shrink-0 capitalize">{c.status}</span>
-            ) : c.fully_paid ? (
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-green-400/10 text-green-400 border border-green-400/20 flex-shrink-0">✓ Paid</span>
-            ) : null}
+
+        {/* Title + rate */}
+        <div className="absolute bottom-0 left-0 right-0 p-2.5">
+          <div className="text-white font-semibold text-xs leading-tight mb-0.5 group-hover:text-[#FF9900] transition-colors" style={{ textShadow: "0 1px 3px rgba(0,0,0,0.6)" }}>
+            {c.name}
           </div>
-          <div className="text-[#FF6B00] text-xs font-medium mt-0.5">{rateLabel}</div>
-          <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-            {c.join_type === "approval" && (
-              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-blue-400/10 text-blue-400 border border-blue-400/20">Apply to Join</span>
-            )}
-            {dleft !== null && (
-              <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${dleft <= 3 ? "bg-red-400/10 text-red-400 border border-red-400/20" : "bg-[var(--bg)] text-[var(--text-dim)] border border-[var(--border)]"}`}>
-                ⏳ {deadlineLabel(dleft)}
-              </span>
-            )}
-          </div>
+          <div className="text-[#FFB65C] text-[11px] font-medium">{rateLabel}</div>
+          {c.join_type === "approval" && (
+            <div className="text-[9px] text-blue-300 mt-0.5">Apply to Join</div>
+          )}
         </div>
       </div>
 
-      {/* Stats grid */}
-      <div className="grid grid-cols-2 gap-3 pt-3 border-t border-[var(--border)]">
+      {/* Compact details footer */}
+      <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 px-2.5 py-2">
         <div>
-          <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider mb-0.5">Total Views</div>
-          <div className="text-sm font-bold font-mono text-[var(--text-strong)]">{(c.total_views || 0).toLocaleString()}</div>
+          <div className="text-[8px] text-[var(--text-dim)] uppercase tracking-wider">Views</div>
+          <div className="text-xs font-bold font-mono text-[var(--text-strong)]">{(c.total_views || 0).toLocaleString()}</div>
         </div>
         <div>
-          <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider mb-0.5">Paid Out</div>
-          <div className="text-sm font-bold font-mono text-[var(--text-strong)]">₹{totalPaid.toFixed(2)}</div>
+          <div className="text-[8px] text-[var(--text-dim)] uppercase tracking-wider">Paid</div>
+          <div className="text-xs font-bold font-mono text-[var(--text-strong)]">₹{totalPaid.toFixed(0)}</div>
         </div>
         <div>
-          <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider mb-0.5">Clippers</div>
-          <div className="text-sm font-bold font-mono text-[var(--text-strong)]">{c.total_clippers || 0}</div>
+          <div className="text-[8px] text-[var(--text-dim)] uppercase tracking-wider">Clippers</div>
+          <div className="text-xs font-bold font-mono text-[var(--text-strong)]">{c.total_clippers || 0}</div>
         </div>
         <div>
-          <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider mb-0.5">Max Payout</div>
-          <div className="text-sm font-bold font-mono text-[var(--text-strong)]">{parseFloat(c.max_payout || 0) > 0 ? `₹${parseFloat(c.max_payout).toLocaleString()}` : "—"}</div>
+          <div className="text-[8px] text-[var(--text-dim)] uppercase tracking-wider">Max</div>
+          <div className="text-xs font-bold font-mono text-[var(--text-strong)]">{parseFloat(c.max_payout || 0) > 0 ? `₹${parseFloat(c.max_payout).toLocaleString()}` : "—"}</div>
         </div>
       </div>
     </div>

@@ -141,7 +141,7 @@ export default function MySubmissions() {
       ) : filteredGroups.length === 0 ? (
         <div className="text-center py-24 text-[var(--text-dim)] text-sm">No campaigns match "{search}"</div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
           {filteredGroups.map((g, i) => (
             <CampaignSummaryCard
               key={g.id}
@@ -157,49 +157,50 @@ export default function MySubmissions() {
 }
 
 function CampaignSummaryCard({ group: g, gradient, onClick }) {
-  const rateLabel = g.payment_type === "flat" ? `₹${g.flat_rate}/video` : `₹${g.cpm}/1K views`;
+  const rateLabel = g.payment_type === "flat" ? `₹${g.flat_rate}/video` : `₹${g.cpm}/1K`;
 
   return (
-    <div onClick={onClick} className="card cursor-pointer hover:border-[#FF6B00]/40 transition-all group">
-      {/* Header row — small thumbnail, title + rate, same layout as Opportunities' cards */}
-      <div className="flex items-start gap-3 mb-3">
-        <div className="w-16 h-16 rounded-xl flex-shrink-0" style={{ background: gradient }} />
-        <div className="flex-1 min-w-0">
-          <div className="text-sm font-semibold text-[var(--text-strong)] leading-tight truncate group-hover:text-[#FF9900] transition-colors">
+    <div onClick={onClick} className="rounded-xl overflow-hidden cursor-pointer group transition-transform hover:-translate-y-0.5"
+      style={{ border: "1px solid var(--border)", background: "var(--surface)" }}>
+      {/* Poster — 3:4, title/rate overlaid at the bottom, same pattern as Opportunities' cards */}
+      <div style={{ aspectRatio: "3 / 4", position: "relative", background: gradient }}>
+        <div className="absolute inset-0" style={{ background: "linear-gradient(to top, rgba(0,0,0,0.55) 0%, transparent 60%)" }} />
+        <div className="absolute bottom-0 left-0 right-0 p-2.5">
+          <div className="text-white font-semibold text-xs leading-tight mb-0.5 group-hover:text-[#FF9900] transition-colors" style={{ textShadow: "0 1px 3px rgba(0,0,0,0.6)" }}>
             {g.name}
           </div>
-          <div className="text-[#FF6B00] text-xs font-medium mt-0.5">{rateLabel}</div>
-          {g.pendingViews > 0 && (
-            <div className="text-[10px] text-[#e3b341] mt-1.5 flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#e3b341] inline-block" />
-              {g.pendingViews} need {g.minViews.toLocaleString()} min views
-            </div>
-          )}
+          <div className="text-[#FFB65C] text-[11px] font-medium">{rateLabel}</div>
         </div>
+        {g.pendingViews > 0 && (
+          <div className="absolute top-2 left-2 right-2 text-[9px] px-1.5 py-0.5 rounded-full bg-[#e3b341]/90 text-black font-medium w-fit">
+            {g.pendingViews} need {g.minViews.toLocaleString()} views
+          </div>
+        )}
       </div>
 
-      {/* Stats grid — mirrors the reference's Payable Views / Paid Out / Approval Rate / Videos */}
-      <div className="grid grid-cols-2 gap-3 pt-3 border-t border-[var(--border)]">
+      {/* Compact details footer — mirrors the reference's Payable Views / Paid Out / Approval Rate / Videos */}
+      <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 px-2.5 py-2">
         <div>
-          <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider mb-0.5">Payable Views</div>
-          <div className="text-sm font-bold font-mono text-[var(--text-strong)]">{g.totalViews.toLocaleString()}</div>
+          <div className="text-[8px] text-[var(--text-dim)] uppercase tracking-wider">Views</div>
+          <div className="text-xs font-bold font-mono text-[var(--text-strong)]">{g.totalViews.toLocaleString()}</div>
         </div>
         <div>
-          <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider mb-0.5">Paid Out</div>
-          <div className="text-sm font-bold font-mono text-[#FF6B00]">₹{g.totalEarned.toFixed(2)}</div>
+          <div className="text-[8px] text-[var(--text-dim)] uppercase tracking-wider">Paid</div>
+          <div className="text-xs font-bold font-mono text-[#FF6B00]">₹{g.totalEarned.toFixed(0)}</div>
         </div>
         <div>
-          <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider mb-0.5">Approval Rate</div>
-          <div className="text-sm font-bold font-mono text-[var(--text-strong)]">{g.approvalRate}%</div>
-          <div className="text-[10px] text-[var(--text-dim)] mt-0.5">{g.approvedCount} of {g.clipCount} approved</div>
+          <div className="text-[8px] text-[var(--text-dim)] uppercase tracking-wider">Approval</div>
+          <div className="text-xs font-bold font-mono text-[var(--text-strong)]">{g.approvalRate}%</div>
         </div>
         <div>
-          <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider mb-0.5">Clips</div>
-          <div className="text-sm font-bold font-mono text-[var(--text-strong)]">{g.clipCount}</div>
-          <div className="flex items-center gap-2 mt-0.5 text-[10px] text-[var(--text-dim)]">
-            <span className="flex items-center gap-0.5"><span className="w-1.5 h-1.5 rounded-full bg-green-400 inline-block" />{g.approvedCount}</span>
-            <span className="flex items-center gap-0.5"><span className="w-1.5 h-1.5 rounded-full bg-yellow-400 inline-block" />{g.pendingCount}</span>
-            <span className="flex items-center gap-0.5"><span className="w-1.5 h-1.5 rounded-full bg-red-400 inline-block" />{g.rejectedCount}</span>
+          <div className="text-[8px] text-[var(--text-dim)] uppercase tracking-wider">Clips</div>
+          <div className="text-xs font-bold font-mono text-[var(--text-strong)] flex items-center gap-1">
+            {g.clipCount}
+            <span className="flex items-center gap-0.5">
+              <span className="w-1 h-1 rounded-full bg-green-400 inline-block" />
+              <span className="w-1 h-1 rounded-full bg-yellow-400 inline-block" />
+              <span className="w-1 h-1 rounded-full bg-red-400 inline-block" />
+            </span>
           </div>
         </div>
       </div>
