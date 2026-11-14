@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search, Eye } from "lucide-react";
+import { Search, Eye, Radio, TrendingUp } from "lucide-react";
 import api from "../utils/api";
 import { getCached, useCachedState } from "../utils/cache";
 import { useAutoRefresh } from "../utils/useAutoRefresh";
@@ -82,11 +82,32 @@ export default function Opportunities() {
         />
       </div>
 
+      {/* Stat summary */}
+      <div className="grid grid-cols-2 gap-3 mb-5">
+        <div className="stat-tile">
+          <div className="stat-tile-icon bg-green-400/10"><Radio size={14} className="text-green-400" /></div>
+          <div className="text-lg font-bold font-mono text-[var(--text-strong)]">{loading ? "—" : active.length}</div>
+          <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider">Active Campaigns</div>
+        </div>
+        <div className="stat-tile">
+          <div className="stat-tile-icon bg-[#FF6B00]/10"><TrendingUp size={14} className="text-[#FF6B00]" /></div>
+          <div className="text-lg font-bold font-mono text-[var(--text-strong)]">
+            {loading ? "—" : (() => {
+              const rates = active.filter((c) => c.payment_type !== "flat").map((c) => parseFloat(c.cpm || 0));
+              return rates.length ? `₹${Math.max(...rates)}/1K` : "—";
+            })()}
+          </div>
+          <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider">Top CPM</div>
+        </div>
+      </div>
+
       {/* Filter tabs */}
-      <div className="flex gap-1.5 mb-6">
+      <div className="grid grid-cols-3 sm:flex sm:w-fit gap-1 p-1 mb-6 bg-[var(--surface)] border border-[var(--border)] rounded-xl">
         {["All", "Active", "Completed"].map((t) => (
           <button key={t} onClick={() => setFilter(t)}
-            className={`tab-pill ${filter === t ? "active" : ""}`}>
+            className={`px-3.5 py-2 rounded-lg text-sm font-medium transition-all ${
+              filter === t ? "bg-[#FF6B00] text-white" : "text-[var(--text-muted)] hover:text-[var(--text-strong)]"
+            }`}>
             {t}
           </button>
         ))}

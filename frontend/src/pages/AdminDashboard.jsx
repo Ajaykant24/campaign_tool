@@ -82,8 +82,8 @@ function StatCard({ icon, label, value, color }) {
     red: "text-red-400 bg-red-900/20",
   };
   return (
-    <div className="card">
-      <div className={`w-8 h-8 rounded-lg flex items-center justify-center mb-3 ${colors[color]}`}>
+    <div className="stat-tile">
+      <div className={`stat-tile-icon ${colors[color]}`}>
         {icon}
       </div>
       <div className="text-xl font-bold text-[var(--text-strong)] font-mono">{value}</div>
