@@ -126,7 +126,18 @@ export default function AdminSubmissions() {
   // (or a clipper's new submission) changes while this tab is in the
   // background shows up as soon as you come back to it, not just on the
   // next full navigation.
-  useAutoRefresh(fetchSubmissions);
+  //
+  // Longer interval than the app default (10 min, not 3) — this is the
+  // single heaviest poll in the app: it has no pagination by design (the
+  // campaign-overview counts, status-tab counts, and the "find this link
+  // anywhere" search all depend on having every submission the org has ever
+  // had), so every tick re-downloads the full history. The admin's OWN
+  // actions (approve/reject/views/rate edits) already trigger their own
+  // immediate refetch regardless of this interval — this timer only exists
+  // to catch a CHANGE SOMEONE ELSE MADE while this tab sat in the
+  // background, which doesn't need to happen every 3 minutes to still feel
+  // responsive.
+  useAutoRefresh(fetchSubmissions, { intervalMs: 600000 });
 
   const uniqueCampaigns = [...new Set([
     ...submissions.map((s) => s.campaign_name),

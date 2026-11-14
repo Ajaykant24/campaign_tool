@@ -202,6 +202,16 @@ router.get("/:id", authMiddleware, async (req, res) => {
   if (!isStaff(req) && camp.join_type === "private" && camp.my_membership !== "approved") {
     return res.status(404).json({ error: "Campaign not found" });
   }
+  // ?images=0 drops the base64 cover_image/logo_image — this is the page a
+  // clipper opens to view a campaign and submit a clip, so it's visited far
+  // more often than the admin list ever is. The frontend fetches images once
+  // per campaign per device (cached in localStorage) and asks for the
+  // trimmed response on every subsequent visit, the same technique already
+  // used on GET /campaigns (list).
+  if (req.query.images === "0") {
+    camp.cover_image = "";
+    camp.logo_image = "";
+  }
   res.json(camp);
 });
 

@@ -6,6 +6,7 @@ import {
   Trophy, Film, Lock, Copy, Check as CheckIcon, X, Plus,
 } from "lucide-react";
 import api from "../utils/api";
+import { getCached, setCached } from "../utils/cache";
 import { formatDateTime, daysLeft, deadlineLabel } from "../utils/format";
 
 const STATUS_TABS = ["All", "Pending", "Accepted", "Rejected"];
@@ -47,18 +48,35 @@ export default function CampaignDetail() {
     setDates((d) => d.filter((_, idx) => idx !== i));
   };
 
-  const loadData = () =>
-    Promise.all([
-      api.get(`/campaigns/${id}`),
+  // Cover/logo images are base64 (up to ~350KB combined) and never change out
+  // from under an already-open campaign — they only need to be downloaded
+  // once per device. getCached persists across app restarts (localStorage,
+  // see utils/cache.js), so once this campaign's images have been fetched on
+  // this device, every later visit (today, next week, after a PWA relaunch)
+  // asks the server to skip them (?images=0) and reuses what's cached
+  // instead of re-downloading them on every single open.
+  const imageCacheKey = `campaign_images_${id}`;
+  const loadData = () => {
+    const cachedImages = getCached(imageCacheKey);
+    const q = cachedImages ? "?images=0" : "";
+    return Promise.all([
+      api.get(`/campaigns/${id}${q}`),
       api.get(`/campaigns/${id}/submissions`),
       api.get(`/campaigns/${id}/leaderboard`),
     ]).then(([campRes, subRes, lbRes]) => {
       if (!campRes.data) { navigate("/dashboard"); return; }
-      setCampaign(campRes.data);
-      setMembership(campRes.data.my_membership || null);
+      const camp = cachedImages
+        ? { ...campRes.data, cover_image: cachedImages.cover_image, logo_image: cachedImages.logo_image }
+        : campRes.data;
+      if (!cachedImages) {
+        setCached(imageCacheKey, { cover_image: camp.cover_image || "", logo_image: camp.logo_image || "" });
+      }
+      setCampaign(camp);
+      setMembership(camp.my_membership || null);
       setSubmissions(subRes.data);
       setLeaderboard(lbRes.data);
     }).catch(() => navigate("/dashboard")).finally(() => setLoading(false));
+  };
 
   useEffect(() => { loadData(); }, [id]);
 

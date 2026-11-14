@@ -1,9 +1,22 @@
 // Tiny stale-while-revalidate cache.
 //
-// Backed by an in-memory Map plus sessionStorage, so when you navigate back to
-// a page it shows its last-known data *instantly* instead of flashing a
-// "Loading…" spinner while it refetches in the background. The fetch still runs
-// every time — the cache only removes the empty-state flash.
+// Backed by an in-memory Map plus localStorage, so when you navigate back to
+// a page — or reopen the app entirely, e.g. the mobile PWA closed and
+// relaunched later — it shows its last-known data *instantly* instead of
+// flashing a "Loading…" spinner while it refetches in the background. The
+// fetch still runs every time — the cache only removes the empty-state flash.
+//
+// localStorage (not sessionStorage) deliberately: cached campaign rows carry
+// their base64 cover_image/logo_image, and AdminCampaigns.jsx/Opportunities.jsx
+// only re-request those images when this cache has none yet for a given
+// campaign (see their fetchCampaigns `full` flag). sessionStorage reset that
+// "already have the images" memory every time a tab/PWA session ended, which
+// meant mobile clippers closing and reopening the app kept re-downloading
+// every cover image — this was a real driver of Vercel's Fast Origin Transfer
+// cost. localStorage survives the app actually closing, so that cost is paid
+// once per device instead of once per app-open. clearCache() below still
+// wipes it on login/logout so a shared device can never leak one user's
+// cached data into another's session.
 import { useCallback, useState } from "react";
 
 const mem = new Map();
@@ -11,7 +24,7 @@ const mem = new Map();
 export function getCached(key) {
   if (mem.has(key)) return mem.get(key);
   try {
-    const raw = sessionStorage.getItem("ct_cache:" + key);
+    const raw = localStorage.getItem("ct_cache:" + key);
     if (raw != null) {
       const v = JSON.parse(raw);
       mem.set(key, v);
@@ -24,7 +37,7 @@ export function getCached(key) {
 export function setCached(key, value) {
   mem.set(key, value);
   try {
-    sessionStorage.setItem("ct_cache:" + key, JSON.stringify(value));
+    localStorage.setItem("ct_cache:" + key, JSON.stringify(value));
   } catch (_) {}
 }
 
@@ -58,8 +71,8 @@ export function useCachedState(key, initial) {
 export function clearCache() {
   mem.clear();
   try {
-    Object.keys(sessionStorage)
+    Object.keys(localStorage)
       .filter((k) => k.startsWith("ct_cache:"))
-      .forEach((k) => sessionStorage.removeItem(k));
+      .forEach((k) => localStorage.removeItem(k));
   } catch (_) {}
 }
