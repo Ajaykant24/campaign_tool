@@ -110,7 +110,6 @@ export default function SocialAccounts() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-[var(--text-strong)] mb-1">Social Accounts</h1>
       <p className="text-sm text-[var(--text-muted)] mb-6">
         Link your Instagram pages here. Adding a Page Access Token enables automatic view tracking.
       </p>
@@ -131,39 +130,21 @@ export default function SocialAccounts() {
           </div>
         ) : (
           accounts.map((acct) => (
-            <div key={acct.id} className="bg-[var(--surface)] border border-[var(--border)] rounded-xl overflow-hidden">
+            <div key={acct.id} className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl overflow-hidden">
               <div className="flex items-center gap-3 p-4">
-                <div className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 bg-[#E1306C]/15 text-[#E1306C]">
+                <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-[#E1306C]/15 text-[#E1306C]">
                   {IG_ICON}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="text-sm font-semibold text-[var(--text-strong)] flex items-center gap-1.5">
-                    @{acct.username}
-                    {acct.verified ? (
-                      <span className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full bg-green-400/10 text-green-400 border border-green-400/20"><ShieldCheck size={9} /> Verified</span>
-                    ) : (
-                      <span className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full bg-yellow-400/10 text-yellow-400 border border-yellow-400/20"><ShieldAlert size={9} /> Unverified</span>
-                    )}
-                  </div>
-                  <div className="text-xs text-[var(--text-dim)] mt-0.5">
-                    {!acct.has_token ? (
-                      "No token — views tracked manually only"
-                    ) : acct.token_expired ? (
-                      <span className="flex items-center gap-1 text-red-400">
-                        <AlertTriangle size={10} /> Token expired — reconnect to resume tracking
-                      </span>
-                    ) : acct.token_expiring_soon ? (
-                      <span className="flex items-center gap-1 text-yellow-400">
-                        <Clock size={10} /> Token expires in {daysUntil(acct.token_expires_at)}d — regenerate soon
-                      </span>
-                    ) : (
-                      <span className="flex items-center gap-1 text-green-400">
-                        <CheckCircle size={10} /> Auto view tracking on{acct.token_expires_at ? ` · expires in ${daysUntil(acct.token_expires_at)}d` : ""}
-                      </span>
-                    )}
-                  </div>
+                  <div className="text-sm font-semibold text-[var(--text-strong)]">@{acct.username}</div>
+                  <div className="text-xs text-[var(--text-dim)] mt-0.5">Instagram</div>
                 </div>
-                <div className="flex items-center gap-1">
+                {acct.verified ? (
+                  <span className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full bg-green-400/10 text-green-400 border border-green-400/20 flex-shrink-0"><ShieldCheck size={11} /> Verified</span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full bg-yellow-400/10 text-yellow-400 border border-yellow-400/20 flex-shrink-0"><ShieldAlert size={11} /> Unverified</span>
+                )}
+                <div className="flex items-center gap-1 flex-shrink-0">
                   {acct.has_token && (
                     <button onClick={() => testAccount(acct.id)} disabled={testing === acct.id}
                       title="Test this token" className="p-2 text-[var(--text-dim)] hover:text-[#FF6B00] hover:bg-[#FF6B00]/10 rounded-lg transition-colors disabled:opacity-50">
@@ -179,6 +160,25 @@ export default function SocialAccounts() {
                     <Trash2 size={13} />
                   </button>
                 </div>
+              </div>
+
+              {/* Tracking status — its own row, like the reference card's stats footer */}
+              <div className="mx-4 mb-4 px-3 py-2.5 rounded-xl bg-[var(--bg)] border border-[var(--border)] text-xs">
+                {!acct.has_token ? (
+                  <span className="text-[var(--text-dim)]">No token — views tracked manually only</span>
+                ) : acct.token_expired ? (
+                  <span className="flex items-center gap-1.5 text-red-400">
+                    <AlertTriangle size={11} /> Token expired — reconnect to resume tracking
+                  </span>
+                ) : acct.token_expiring_soon ? (
+                  <span className="flex items-center gap-1.5 text-yellow-400">
+                    <Clock size={11} /> Token expires in {daysUntil(acct.token_expires_at)}d — regenerate soon
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-1.5 text-green-400">
+                    <CheckCircle size={11} /> Auto view tracking on{acct.token_expires_at ? ` · expires in ${daysUntil(acct.token_expires_at)}d` : ""}
+                  </span>
+                )}
               </div>
 
               {/* Token test result */}

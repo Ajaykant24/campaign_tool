@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Eye, Film, Info } from "lucide-react";
+import { Eye, Film, Info, Search, Wallet, CheckCircle2, Megaphone } from "lucide-react";
 import api from "../utils/api";
 import { getCached, useCachedState } from "../utils/cache";
 import { useAutoRefresh } from "../utils/useAutoRefresh";
@@ -18,6 +18,7 @@ export default function MySubmissions() {
   const [submissions, setSubmissions] = useCachedState("my_submissions", []);
   const [loading, setLoading] = useState(() => getCached("my_submissions") === undefined);
   const [sort, setSort] = useState("recent");
+  const [search, setSearch] = useState("");
   const navigate = useNavigate();
   const user = JSON.parse(localStorage.getItem("ct_user") || "{}");
 
@@ -66,18 +67,53 @@ export default function MySubmissions() {
   if (sort === "views") groups.sort((a, b) => b.totalViews - a.totalViews);
   else if (sort === "earnings") groups.sort((a, b) => b.totalEarned - a.totalEarned);
 
+  const filteredGroups = search
+    ? groups.filter((g) => g.name?.toLowerCase().includes(search.toLowerCase()))
+    : groups;
+
+  // Org-wide-for-this-clipper totals across every campaign, for the summary bar.
+  const allApproved = submissions.filter((s) => s.status === "approved");
+  const grandTotalEarned = allApproved.reduce((a, s) => a + parseFloat(s.earnings || 0), 0);
+  const grandTotalViews = allApproved.reduce((a, s) => a + parseInt(s.views || 0), 0);
+  const approvalRate = submissions.length > 0 ? Math.round((allApproved.length / submissions.length) * 100) : 0;
+
   return (
     <div>
+      {/* Summary bar */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+        <div className="stat-tile">
+          <div className="stat-tile-icon bg-[#FF6B00]/10"><Wallet size={14} className="text-[#FF6B00]" /></div>
+          <div className="text-lg font-bold font-mono text-[var(--text-strong)]">{loading ? "—" : `₹${grandTotalEarned.toFixed(2)}`}</div>
+          <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider">Total Earned</div>
+        </div>
+        <div className="stat-tile">
+          <div className="stat-tile-icon bg-blue-400/10"><Eye size={14} className="text-blue-400" /></div>
+          <div className="text-lg font-bold font-mono text-[var(--text-strong)]">{loading ? "—" : grandTotalViews.toLocaleString()}</div>
+          <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider">Total Views</div>
+        </div>
+        <div className="stat-tile">
+          <div className="stat-tile-icon bg-green-400/10"><CheckCircle2 size={14} className="text-green-400" /></div>
+          <div className="text-lg font-bold font-mono text-[var(--text-strong)]">{loading ? "—" : `${approvalRate}%`}</div>
+          <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider">Approval Rate</div>
+        </div>
+        <div className="stat-tile">
+          <div className="stat-tile-icon bg-purple-400/10"><Megaphone size={14} className="text-purple-400" /></div>
+          <div className="text-lg font-bold font-mono text-[var(--text-strong)]">{loading ? "—" : groups.length}</div>
+          <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider">Campaigns</div>
+        </div>
+      </div>
+
       {/* Info banner */}
       <div className="info-banner mb-5">
         <Info size={14} />
         <span>Views are only counted after clips are accepted by a moderator. Stats refresh when admin reviews — changes won't appear immediately.</span>
       </div>
 
-      {/* Header row */}
-      <div className="flex items-center justify-between mb-4">
-        <div className="text-sm text-[var(--text-muted)]">
-          {groups.length} campaign{groups.length !== 1 ? "s" : ""}
+      {/* Search + sort */}
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        <div className="relative flex-1 min-w-[180px]">
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-dim)]" />
+          <input style={{ paddingLeft: "2rem" }} placeholder="Search campaigns by title..." value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         <select value={sort} onChange={(e) => setSort(e.target.value)} style={{ width: "auto" }}>
           <option value="recent">Most Recent</option>
@@ -96,9 +132,11 @@ export default function MySubmissions() {
             Browse opportunities →
           </button>
         </div>
+      ) : filteredGroups.length === 0 ? (
+        <div className="text-center py-24 text-[var(--text-dim)] text-sm">No campaigns match "{search}"</div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {groups.map((g, i) => (
+          {filteredGroups.map((g, i) => (
             <CampaignSummaryCard
               key={g.id}
               group={g}

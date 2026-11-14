@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Camera, Loader } from "lucide-react";
+import { Camera, Loader, Eye, Film, CheckCircle2, Wallet } from "lucide-react";
 import api from "../../utils/api";
 
 export default function AccountInfo() {
@@ -10,6 +10,7 @@ export default function AccountInfo() {
   const [saved, setSaved] = useState(false);
 
   const [submissions, setSubmissions] = useState([]);
+  const [payments, setPayments] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -18,17 +19,30 @@ export default function AccountInfo() {
       setName(res.data.name || "");
       setAvatar(res.data.avatar || "");
     }).catch(() => {});
-    api.get("/submissions").then((res) => setSubmissions(res.data)).finally(() => setLoading(false));
+    Promise.all([
+      api.get("/submissions"),
+      api.get("/payments").catch(() => ({ data: [] })),
+    ]).then(([subRes, payRes]) => {
+      setSubmissions(subRes.data);
+      setPayments(payRes.data);
+    }).finally(() => setLoading(false));
   }, []);
 
   const approved = submissions.filter((s) => s.status === "approved");
   const totalEarned = approved.reduce((a, s) => a + parseFloat(s.earnings || 0), 0);
+  const totalViews = approved.reduce((a, s) => a + parseInt(s.views || 0), 0);
   const approvalRate = submissions.length > 0 ? Math.round((approved.length / submissions.length) * 100) : 0;
-  const avgPerSub = approved.length > 0 ? totalEarned / approved.length : 0;
+
+  // Real payout state (from payment_records), not a fabricated time-based
+  // breakdown — "Available Balance" is what's actually been settled and is
+  // owed to you right now; "Lifetime Earnings" is every approved clip ever,
+  // whether or not a campaign has settled its payout yet.
+  const totalPending = payments.filter((p) => p.status === "pending").reduce((a, p) => a + parseFloat(p.earning || 0), 0);
+  const totalPaidOut = payments.filter((p) => p.status === "completed").reduce((a, p) => a + parseFloat(p.earning || 0), 0);
 
   const memberSince = me.created_at
     ? new Date(me.created_at.includes("T") ? me.created_at : me.created_at.replace(" ", "T") + "Z")
-        .toLocaleDateString("en-US", { month: "numeric", day: "numeric", year: "numeric" })
+        .toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
     : "—";
 
   const handleAvatarUpload = (e) => {
@@ -66,7 +80,6 @@ export default function AccountInfo() {
     try {
       const res = await api.patch("/users/me", { name: name.trim(), avatar });
       setMe(res.data);
-      // Keep the cached user (nav avatar/name) in sync without a full reload.
       const cached = JSON.parse(localStorage.getItem("ct_user") || "{}");
       localStorage.setItem("ct_user", JSON.stringify({ ...cached, name: res.data.name, avatar: res.data.avatar }));
       setSaved(true);
@@ -79,14 +92,10 @@ export default function AccountInfo() {
   };
 
   return (
-    <div>
-      <h1 className="text-2xl font-bold text-[var(--text-strong)] mb-1">Account Info</h1>
-      <p className="text-sm text-[var(--text-muted)] mb-6">View and manage your account information</p>
-
-      {/* Profile */}
-      <div className="card mb-4">
-        <h2 className="text-sm font-semibold text-[var(--text-strong)] mb-4">Profile</h2>
-        <div className="flex items-center gap-4 mb-4">
+    <div className="space-y-4">
+      {/* Profile hero */}
+      <div className="profile-hero">
+        <div className="relative z-10 flex items-center gap-4">
           <div className="relative flex-shrink-0">
             {avatar ? (
               <img src={avatar} alt="" className="w-16 h-16 rounded-full object-cover border border-[var(--border)]" />
@@ -104,58 +113,61 @@ export default function AccountInfo() {
           </div>
           <div className="flex-1 min-w-0">
             <label className="text-xs text-[var(--text-dim)] mb-1 block">Name</label>
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" className="w-full" />
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" className="w-full max-w-xs" />
+            <div className="text-xs text-[var(--text-dim)] mt-2">{me.email} · Member since {memberSince}</div>
+          </div>
+          <div className="flex-shrink-0 self-start flex items-center gap-2">
+            <button onClick={handleSave} disabled={saving || !hasChanges} className="btn-primary disabled:opacity-40">
+              {saving ? <><Loader size={14} className="animate-spin" /> Saving...</> : "Save"}
+            </button>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <button onClick={handleSave} disabled={saving || !hasChanges} className="btn-primary disabled:opacity-40">
-            {saving ? <><Loader size={14} className="animate-spin" /> Saving...</> : "Save Changes"}
-          </button>
-          {saved && <span className="text-xs text-green-400">Saved!</span>}
+        {saved && <div className="relative z-10 text-xs text-green-400 mt-3">Saved!</div>}
+      </div>
+
+      {/* Stat tiles */}
+      <div className="grid grid-cols-3 gap-3">
+        <div className="stat-tile">
+          <div className="stat-tile-icon bg-[#FF6B00]/10"><Film size={14} className="text-[#FF6B00]" /></div>
+          <div className="text-lg font-bold font-mono text-[var(--text-strong)]">{loading ? "—" : submissions.length}</div>
+          <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider">Total Clips</div>
+        </div>
+        <div className="stat-tile">
+          <div className="stat-tile-icon bg-green-400/10"><CheckCircle2 size={14} className="text-green-400" /></div>
+          <div className="text-lg font-bold font-mono text-[var(--text-strong)]">{loading ? "—" : `${approvalRate}%`}</div>
+          <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider">Approval Rate</div>
+        </div>
+        <div className="stat-tile">
+          <div className="stat-tile-icon bg-blue-400/10"><Eye size={14} className="text-blue-400" /></div>
+          <div className="text-lg font-bold font-mono text-[var(--text-strong)]">{loading ? "—" : totalViews.toLocaleString()}</div>
+          <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider">Total Views</div>
         </div>
       </div>
 
-      {/* Basic info */}
-      <div className="card mb-4">
-        <h2 className="text-sm font-semibold text-[var(--text-strong)] mb-4">Basic Information</h2>
-        <div className="grid grid-cols-2 gap-x-8 gap-y-4">
-          <InfoField label="Email" value={me.email} />
-          <InfoField label="Member Since" value={memberSince} />
-          <InfoField label="Account Balance" value={`₹${totalEarned.toFixed(2)}`} highlight />
-        </div>
-      </div>
-
-      {/* Stats */}
-      <div className="card">
-        <h2 className="text-sm font-semibold text-[var(--text-strong)] mb-4">Statistics</h2>
-        {loading ? (
-          <div className="text-center py-6 text-[var(--text-dim)] text-sm animate-pulse">Loading...</div>
-        ) : (
-          <div className="grid grid-cols-3 gap-4 text-center">
-            <StatCell value={submissions.length} label="Total Submissions" color="text-[#FF6B00]" />
-            <StatCell value={`${approvalRate}%`} label="Approval Rate" color="text-green-400" />
-            <StatCell value={`₹${avgPerSub.toFixed(2)}`} label="Avg per Submission" color="text-blue-400" />
+      {/* Earnings panel — fixed-dark in both themes, text colors below are
+          deliberately literal (not var(--text-strong)/muted), see the
+          .earnings-panel comment in index.css for why. */}
+      <div className="earnings-panel">
+        <div className="relative z-10">
+          <div className="flex items-center gap-1.5 text-xs text-gray-400 mb-1">
+            <Wallet size={12} /> Your Earnings
           </div>
-        )}
+          <div className="text-xs text-gray-500 mb-3">Available to be paid out</div>
+          <div className="text-3xl font-bold font-mono text-[#5fe85f]">
+            {loading ? "—" : `₹${totalPending.toFixed(2)}`}
+          </div>
+          <div className="grid grid-cols-2 gap-3 mt-5 pt-4 border-t border-white/10">
+            <div>
+              <div className="text-base font-bold font-mono text-white">{loading ? "—" : `₹${totalEarned.toFixed(2)}`}</div>
+              <div className="text-[10px] text-gray-500 uppercase tracking-wider mt-0.5">Lifetime Earnings</div>
+            </div>
+            <div>
+              <div className="text-base font-bold font-mono text-white">{loading ? "—" : `₹${totalPaidOut.toFixed(2)}`}</div>
+              <div className="text-[10px] text-gray-500 uppercase tracking-wider mt-0.5">Paid Out</div>
+            </div>
+          </div>
+        </div>
       </div>
-    </div>
-  );
-}
-
-function InfoField({ label, value, highlight }) {
-  return (
-    <div>
-      <div className="text-xs text-[var(--text-dim)] mb-1">{label}</div>
-      <div className={`text-sm font-medium ${highlight ? "text-[#FF6B00]" : "text-[var(--text-strong)]"}`}>{value}</div>
-    </div>
-  );
-}
-
-function StatCell({ value, label, color }) {
-  return (
-    <div>
-      <div className={`text-2xl font-bold font-mono mb-1 ${color}`}>{value}</div>
-      <div className="text-xs text-[var(--text-muted)]">{label}</div>
     </div>
   );
 }

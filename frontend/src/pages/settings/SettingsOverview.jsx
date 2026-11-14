@@ -25,9 +25,6 @@ export default function SettingsOverview() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-[var(--text-strong)] mb-1">Settings</h1>
-      <p className="text-sm text-[var(--text-muted)] mb-5">Manage your account preferences and integrations</p>
-
       {/* Stat cards */}
       <div className="grid grid-cols-3 gap-3 mb-6">
         <StatCard

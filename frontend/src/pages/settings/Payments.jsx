@@ -96,7 +96,6 @@ export default function Payments() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-[var(--text-strong)] mb-1">Payments</h1>
       <p className="text-sm text-[var(--text-muted)] mb-4">Your earnings and payout status</p>
 
       {/* Download my report — PDF of my submissions + payments */}

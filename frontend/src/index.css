@@ -242,6 +242,76 @@ input::placeholder, textarea::placeholder { color: var(--text-dim) !important; }
 .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
 .scrollbar-hide::-webkit-scrollbar { display: none; }
 
+/* Profile hero — same radial-glow-on-dark-surface treatment as .campaign-hero,
+   reused for a clipper's own profile header card. */
+.profile-hero {
+  background: linear-gradient(135deg, var(--surface) 0%, var(--surface-2) 100%);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 1.5rem;
+  position: relative;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+.profile-hero::before {
+  content: '';
+  position: absolute;
+  top: -70px;
+  right: -70px;
+  width: 220px;
+  height: 220px;
+  background: radial-gradient(circle, rgba(255,107,0,0.18) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+/* Earnings panel — a deliberate fixed-dark "money" card (like promote.fun's),
+   not tied to the light/dark theme toggle, with a diagonal shine sweep.
+   Because it's fixed-dark in BOTH themes, every text color inside it must be
+   a literal light value, never var(--text-strong)/var(--text-muted) — those
+   flip to near-black in light mode and go invisible against this card. This
+   is the exact bug class fixed earlier on the Content Drive/Audio cards. */
+.earnings-panel {
+  background: linear-gradient(135deg, #15120f 0%, #0a0908 100%);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 18px;
+  padding: 1.5rem;
+  position: relative;
+  overflow: hidden;
+}
+.earnings-panel::before {
+  content: '';
+  position: absolute;
+  top: 0; left: -20%; right: -20%; bottom: 0;
+  background: linear-gradient(115deg, transparent 42%, rgba(255,255,255,0.05) 50%, transparent 58%);
+  pointer-events: none;
+}
+.earnings-panel::after {
+  content: '';
+  position: absolute;
+  top: -80px; right: -80px;
+  width: 220px; height: 220px;
+  background: radial-gradient(circle, rgba(255,107,0,0.16) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+/* Stat tile — icon-forward number block, promote.fun style. Sits on the
+   normal themed surface (not fixed-dark), so it uses the usual var(--text-*). */
+.stat-tile {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 0.9rem 1rem;
+}
+.stat-tile .stat-tile-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.6rem;
+}
+
 /* Avatar circle */
 .avatar {
   width: 32px;

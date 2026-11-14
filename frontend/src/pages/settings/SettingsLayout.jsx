@@ -11,11 +11,15 @@ const tabs = [
 export default function SettingsLayout() {
   return (
     <div>
-      <div className="flex gap-2 overflow-x-auto pb-1 mb-6 scrollbar-hide">
+      <h1 className="text-2xl font-bold text-[var(--text-strong)] mb-1">Account Settings</h1>
+      <p className="text-sm text-[var(--text-muted)] mb-5">Your account, your preferences — all in one place.</p>
+      <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-1 p-1 mb-6 bg-[var(--surface)] border border-[var(--border)] rounded-xl sm:w-fit">
         {tabs.map(({ to, end, icon: Icon, label }) => (
           <NavLink key={to} to={to} end={end}
             className={({ isActive }) =>
-              `tab-pill whitespace-nowrap flex-shrink-0 flex items-center gap-1.5 ${isActive ? "active" : ""}`
+              `px-3.5 py-2 rounded-lg text-sm font-medium whitespace-nowrap flex items-center justify-center sm:justify-start gap-1.5 transition-all ${
+                isActive ? "bg-[#FF6B00] text-white" : "text-[var(--text-muted)] hover:text-[var(--text-strong)]"
+              }`
             }>
             <Icon size={13} />
             {label}
