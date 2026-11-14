@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search, Eye, Radio, TrendingUp } from "lucide-react";
+import { Search, Radio, TrendingUp } from "lucide-react";
 import api from "../utils/api";
 import { getCached, useCachedState } from "../utils/cache";
 import { useAutoRefresh } from "../utils/useAutoRefresh";
@@ -152,106 +152,65 @@ export default function Opportunities() {
 
 function CampaignCard({ campaign: c, gradient, onClick, dim }) {
   const totalPaid = parseFloat(c.total_earned || 0);
-  const maxPayout = parseFloat(c.max_payout || 0);
-  const progress = maxPayout > 0 ? Math.min((totalPaid / maxPayout) * 100, 100) : 8;
-
   const rateLabel = c.payment_type === "flat"
     ? `₹${c.flat_rate}/video`
     : `₹${c.cpm}/1K views`;
   const dleft = daysLeft(c.created_at, c.duration_days);
 
   return (
-    <div
-      onClick={onClick}
-      className="rounded-xl cursor-pointer overflow-hidden group transition-transform hover:-translate-y-0.5"
-      style={{
-        border: "1px solid rgba(255,107,0,0.15)",
-        opacity: dim ? 0.6 : 1,
-        aspectRatio: "3 / 4",
-        display: "flex",
-        flexDirection: "column",
-        justifyContent: "flex-end",
-        position: "relative",
-      }}
-    >
-      {/* Background: cover image or gradient */}
-      {c.cover_image ? (
-        <>
-          <img
-            src={c.cover_image}
-            alt=""
-            className="absolute inset-0 w-full h-full object-cover"
-            onError={(e) => { e.target.style.display = "none"; }}
-          />
-          {/* Dark overlay so text is readable */}
-          <div className="absolute inset-0" style={{ background: "linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.3) 50%, rgba(0,0,0,0.15) 100%)" }} />
-        </>
-      ) : (
-        <div className="absolute inset-0" style={{ background: gradient }} />
-      )}
-
-      {/* Platform icons top-right */}
-      <div className="absolute top-3 right-3 flex gap-1">
-        <PlatformDot color="#ff0050" />
-        <PlatformDot color="#E1306C" />
-        <PlatformDot color="#FF0000" />
+    <div onClick={onClick} className={`card cursor-pointer hover:border-[#FF6B00]/40 transition-all ${dim ? "opacity-60" : ""}`}>
+      {/* Header row — small thumbnail, not a full-card background */}
+      <div className="flex items-start gap-3 mb-3">
+        <div className="relative w-16 h-16 rounded-xl overflow-hidden flex-shrink-0">
+          {c.cover_image ? (
+            <img src={c.cover_image} alt="" className="absolute inset-0 w-full h-full object-cover"
+              onError={(e) => { e.target.style.display = "none"; }} />
+          ) : (
+            <div className="absolute inset-0" style={{ background: gradient }} />
+          )}
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-start justify-between gap-2">
+            <div className="text-sm font-semibold text-[var(--text-strong)] leading-tight truncate">{c.name}</div>
+            {c.status !== "active" ? (
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--border)] text-[var(--text-muted)] flex-shrink-0 capitalize">{c.status}</span>
+            ) : c.fully_paid ? (
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-green-400/10 text-green-400 border border-green-400/20 flex-shrink-0">✓ Paid</span>
+            ) : null}
+          </div>
+          <div className="text-[#FF6B00] text-xs font-medium mt-0.5">{rateLabel}</div>
+          <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+            {c.join_type === "approval" && (
+              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-blue-400/10 text-blue-400 border border-blue-400/20">Apply to Join</span>
+            )}
+            {dleft !== null && (
+              <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${dleft <= 3 ? "bg-red-400/10 text-red-400 border border-red-400/20" : "bg-[var(--bg)] text-[var(--text-dim)] border border-[var(--border)]"}`}>
+                ⏳ {deadlineLabel(dleft)}
+              </span>
+            )}
+          </div>
+        </div>
       </div>
 
-      {/* Status / access badge */}
-      <div className="absolute top-3 left-3 flex flex-col gap-1">
-        {c.status !== "active" && (
-          <div className="text-[10px] bg-[var(--border)] text-[var(--text-muted)] px-2 py-0.5 rounded-full border border-[var(--border-strong)]">
-            {c.status}
-          </div>
-        )}
-        {c.join_type === "approval" && (
-          <div className="text-[10px] bg-blue-900/60 text-blue-300 px-2 py-0.5 rounded-full border border-blue-700/40">
-            Apply to Join
-          </div>
-        )}
-        {dleft !== null && (
-          <div className={`text-[10px] px-2 py-0.5 rounded-full border ${dleft <= 3 ? "bg-red-900/70 text-red-200 border-red-700/50" : "bg-black/50 text-[#FFD9B0] border-[#FF6B00]/40"}`}>
-            ⏳ {deadlineLabel(dleft)}
-          </div>
-        )}
-        {c.fully_paid && (
-          <div className="text-[10px] bg-green-900/60 text-green-300 px-2 py-0.5 rounded-full border border-green-700/40">
-            ✓ Paid
-          </div>
-        )}
-      </div>
-
-      {/* Bottom content — this card's background is always a dark gradient/image
-          regardless of the app's light/dark theme, so its text stays fixed
-          white/light rather than following the theme text tokens (which flip to
-          dark navy in light mode and were unreadable here). */}
-      <div className="relative z-10 p-3.5">
-        <div className="text-white font-semibold text-sm leading-tight mb-1 group-hover:text-[#FF9900] transition-colors" style={{ textShadow: "0 1px 3px rgba(0,0,0,0.5)" }}>
-          {c.name}
+      {/* Stats grid */}
+      <div className="grid grid-cols-2 gap-3 pt-3 border-t border-[var(--border)]">
+        <div>
+          <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider mb-0.5">Total Views</div>
+          <div className="text-sm font-bold font-mono text-[var(--text-strong)]">{(c.total_views || 0).toLocaleString()}</div>
         </div>
-        <div className="text-[#FFB65C] text-xs font-medium mb-2.5">
-          {rateLabel}
+        <div>
+          <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider mb-0.5">Paid Out</div>
+          <div className="text-sm font-bold font-mono text-[var(--text-strong)]">₹{totalPaid.toFixed(2)}</div>
         </div>
-
-        {/* Progress bar */}
-        <div className="h-1.5 rounded-full overflow-hidden mb-1.5" style={{ background: "rgba(255,255,255,0.15)" }}>
-          <div className="h-full rounded-full" style={{ width: `${progress}%`, background: "linear-gradient(90deg,#FF6B00,#FF9900)" }} />
+        <div>
+          <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider mb-0.5">Clippers</div>
+          <div className="text-sm font-bold font-mono text-[var(--text-strong)]">{c.total_clippers || 0}</div>
         </div>
-
-        <div className="flex items-center justify-between text-[10px] text-white/70">
-          <span className="flex items-center gap-1">
-            <Eye size={10} />
-            {(c.total_views || 0).toLocaleString()} views
-          </span>
-          <span>₹{totalPaid.toFixed(0)} paid</span>
+        <div>
+          <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider mb-0.5">Max Payout</div>
+          <div className="text-sm font-bold font-mono text-[var(--text-strong)]">{parseFloat(c.max_payout || 0) > 0 ? `₹${parseFloat(c.max_payout).toLocaleString()}` : "—"}</div>
         </div>
       </div>
     </div>
-  );
-}
-
-function PlatformDot({ color }) {
-  return (
-    <div className="w-4 h-4 rounded-full" style={{ background: color, opacity: 0.85 }} />
   );
 }
